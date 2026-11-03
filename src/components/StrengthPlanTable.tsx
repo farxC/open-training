@@ -81,28 +81,28 @@ export function StrengthPlanTable({
                   width: 22,
                   height: 22,
                   borderRadius: 11,
-                  backgroundColor: colors["brand-500"],
+                  backgroundColor: colors["ink"],
                   alignItems: "center",
                   justifyContent: "center",
                   flexShrink: 0,
                 }}
               >
-                <Text style={{ color: colors["brand-ink"], fontSize: 10, fontWeight: "700" }}>{i + 1}</Text>
+                <Text className="font-sans" style={{ color: colors["surface-card"], fontSize: 10, fontWeight: "700" }}>{i + 1}</Text>
               </View>
 
-              <Text className="text-ink text-sm font-medium" style={{ flex: 1 }} numberOfLines={1}>
+              <Text className="font-sans text-ink text-sm font-medium" style={{ flex: 1 }} numberOfLines={1}>
                 {unit.label}
               </Text>
 
               <Text
-                className="text-ink-mute text-xs"
+                className="font-sans text-ink-mute text-xs"
                 numberOfLines={1}
                 style={{ maxWidth: 160, flexShrink: 1 }}
               >
                 {summary}
               </Text>
 
-              <Text className="text-ink-faint text-xs" style={{ flexShrink: 0 }}>
+              <Text className="font-sans text-ink-faint text-xs" style={{ flexShrink: 0 }}>
                 {expanded ? "▲" : "▼"}
               </Text>
             </TouchableOpacity>
@@ -120,16 +120,16 @@ export function StrengthPlanTable({
                     onChangeText={(label) => onRename(unit.id, label)}
                     placeholder="Nome do treino"
                     placeholderTextColor={colors["ink-faint"]}
-                    className="flex-1 text-ink text-sm bg-surface-elevated rounded-lg px-3 py-2"
+                    className="font-sans flex-1 text-ink text-sm bg-surface-elevated rounded-lg px-3 py-2"
                   />
                   {onMoveUp && i > 0 && (
                     <TouchableOpacity onPress={() => onMoveUp(unit.id)} className="px-1">
-                      <Text className="text-ink-mute text-base">↑</Text>
+                      <Text className="font-sans text-ink-mute text-base">↑</Text>
                     </TouchableOpacity>
                   )}
                   {onMoveDown && i < units.length - 1 && (
                     <TouchableOpacity onPress={() => onMoveDown(unit.id)} className="px-1">
-                      <Text className="text-ink-mute text-base">↓</Text>
+                      <Text className="font-sans text-ink-mute text-base">↓</Text>
                     </TouchableOpacity>
                   )}
                   {onDelete && (
@@ -148,11 +148,11 @@ export function StrengthPlanTable({
                       <View className="flex-row items-center justify-between mb-2">
                         <DragHandle style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
                           {dragHandleIcon}
-                          <Text className="text-ink-mute text-xs" style={{ width: 20 }}>{index + 1}.</Text>
-                          <Text className="text-ink text-sm flex-1">{ex.exercise_name}</Text>
+                          <Text className="font-sans text-ink-mute text-xs" style={{ width: 20 }}>{index + 1}.</Text>
+                          <Text className="font-sans text-ink text-sm flex-1">{ex.exercise_name}</Text>
                         </DragHandle>
                         <TouchableOpacity onPress={() => onRemoveExercise(ex.id)} className="px-2">
-                          <MaterialCommunityIcons name="trash-can-outline" size={16} color={colors["ink-mute"]} />
+                          <MaterialCommunityIcons name="trash-can-outline" size={16} color={colors["ink-soft"]} />
                         </TouchableOpacity>
                       </View>
                       <View className="flex-row items-center flex-wrap" style={{ gap: 8 }}>
@@ -162,13 +162,13 @@ export function StrengthPlanTable({
                           suffix="séries"
                           integer
                         />
-                        <Text className="text-ink-faint text-sm">×</Text>
+                        <Text className="font-sans text-ink-faint text-sm">×</Text>
                         <NumField
                           value={ex.target_reps}
                           onChange={(n) => onUpdateTargets(ex.id, { target_reps: n ?? 0 })}
                           integer
                         />
-                        <Text className="text-ink-faint text-xs">–</Text>
+                        <Text className="font-sans text-ink-faint text-xs">–</Text>
                         <NumField
                           value={ex.target_reps_max}
                           onChange={(n) => onUpdateTargets(ex.id, { target_reps_max: n })}
@@ -186,15 +186,15 @@ export function StrengthPlanTable({
                 />
 
                 {exercises.length === 0 && (
-                  <Text className="text-ink-faint text-xs mb-3">Sem exercícios definidos</Text>
+                  <Text className="font-sans text-ink-faint text-xs mb-3">Sem exercícios definidos</Text>
                 )}
 
                 <TouchableOpacity
                   className="mt-3 py-2 rounded-xl items-center"
-                  style={{ borderWidth: 1, borderColor: colors["surface-border-strong"], borderStyle: "dashed" }}
+                  style={{ borderWidth: 1, borderColor: colors["surface-border"], borderStyle: "dashed" }}
                   onPress={() => onAddExercise(unit.id)}
                 >
-                  <Text className="text-ink text-xs font-medium">+ Adicionar exercício</Text>
+                  <Text className="font-sans text-ink text-xs font-medium">+ Adicionar exercício</Text>
                 </TouchableOpacity>
               </View>
             )}

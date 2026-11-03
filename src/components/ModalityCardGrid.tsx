@@ -29,7 +29,7 @@ export function ModalityCardGrid({ value, onSelect }: Props) {
       {MODALITY_CATEGORIES.map((cat) => (
         <View key={cat.key} className="mb-4">
           <Text
-            className="text-ink-faint mb-2"
+            className="font-sans text-ink-faint mb-2"
             style={{ fontSize: 10, letterSpacing: 1, fontWeight: "700" }}
           >
             {cat.label.toUpperCase()}
@@ -46,8 +46,8 @@ export function ModalityCardGrid({ value, onSelect }: Props) {
                     paddingVertical: 18,
                     gap: 8,
                     borderWidth: 1,
-                    borderColor: on ? colors["brand-500"] : colors["surface-border"],
-                    backgroundColor: on ? colors["brand-500"] : colors["surface-card"],
+                    borderColor: on ? colors["ink"] : colors["surface-border"],
+                    backgroundColor: on ? colors["ink"] : colors["surface-card"],
                   }}
                   onPress={() => onSelect(m.key)}
                   activeOpacity={0.85}
@@ -65,10 +65,10 @@ export function ModalityCardGrid({ value, onSelect }: Props) {
                     <MaterialCommunityIcons
                       name={m.icon as MciName}
                       size={24}
-                      color={on ? colors["brand-ink"] : colors["ink-soft"]}
+                      color={on ? colors["surface-card"] : colors["ink-soft"]}
                     />
                   </View>
-                  <Text style={{ color: on ? colors["brand-ink"] : colors["ink-soft"], fontSize: 13, fontWeight: "600" }}>
+                  <Text className="font-sans" style={{ color: on ? colors["surface-card"] : colors["ink-soft"], fontSize: 13, fontWeight: "600" }}>
                     {m.label}
                   </Text>
                 </TouchableOpacity>

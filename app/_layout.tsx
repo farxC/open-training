@@ -3,6 +3,12 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Stack } from "expo-router";
+import { useFonts } from "expo-font";
+import { HankenGrotesk_400Regular } from "@expo-google-fonts/hanken-grotesk/400Regular";
+import { Fraunces_600SemiBold } from "@expo-google-fonts/fraunces/600SemiBold";
+import { JetBrainsMono_400Regular } from "@expo-google-fonts/jetbrains-mono/400Regular";
+import { GluestackUIProvider } from "@/components/ui/gluestack-ui-provider";
+import { AppShell } from "@/components/ui/AppShell";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppModalHost } from "@/components/AppModal";
@@ -14,11 +20,15 @@ import { ThemeProvider, useTheme } from "@/theme";
 
 /**
  * Split out from RootLayout so the boot and error screens sit *inside*
- * ThemeProvider. Both persistence backends read synchronously, so the theme is
- * known on the very first render — the spinner already appears in the right
- * colors instead of flashing paper-white on a dark device.
+ * ThemeProvider: the theme is known on the very first render, so the spinner
+ * already appears in the right colors instead of flashing paper on a dark device.
  */
 function RootLayoutInner() {
+  const [fontsLoaded, fontError] = useFonts({
+    "Hanken Grotesk": HankenGrotesk_400Regular,
+    Fraunces: Fraunces_600SemiBold,
+    "JetBrains Mono": JetBrainsMono_400Regular,
+  });
   const [dbReady, setDbReady] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
   const { colors, scheme } = useTheme();
@@ -49,23 +59,48 @@ function RootLayoutInner() {
 
   if (initError) {
     return (
-      <View className="flex-1 items-center justify-center bg-surface" style={{ padding: 24 }}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors["surface"],
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 24,
+        }}
+      >
         {statusBar}
-        <Text style={{ color: colors["accent-red"], fontWeight: "bold", marginBottom: 8 }}>
-          Database error
+        <Text
+          className="font-sans"
+          style={{
+            color: colors["accent-red"],
+            fontWeight: "bold",
+            marginBottom: 8,
+          }}
+        >
+          Erro ao abrir os dados
         </Text>
-        <Text style={{ color: colors["ink-soft"], fontSize: 12, textAlign: "center" }}>
+        <Text
+          className="font-sans"
+          style={{ color: colors["ink-soft"], fontSize: 12, textAlign: "center" }}
+        >
           {initError}
         </Text>
       </View>
     );
   }
 
-  if (!dbReady) {
+  if (!dbReady || (!fontsLoaded && !fontError)) {
     return (
-      <View className="flex-1 items-center justify-center bg-surface">
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors["surface"],
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
         {statusBar}
-        <ActivityIndicator color={colors.ink} />
+        <ActivityIndicator color={colors["ink"]} />
       </View>
     );
   }
@@ -73,40 +108,50 @@ function RootLayoutInner() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <SessionRecorderProvider>
-          {statusBar}
-          <AppModalHost />
-          {/* Without contentStyle the native container behind a push or a modal
-              is whatever the platform defaults to — white — so every navigation
-              flashed in dark mode. */}
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.surface },
-            }}
-          >
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="settings" />
-            <Stack.Screen
-              name="session/new"
-              options={{ presentation: "modal", animation: "slide_from_bottom" }}
-            />
-            <Stack.Screen name="session/[id]" />
-            <Stack.Screen name="exercises/[id]" />
-            <Stack.Screen name="exercises/[id]/variations" />
-            <Stack.Screen
-              name="routine/new-split"
-              options={{ presentation: "modal", animation: "slide_from_bottom" }}
-            />
-            <Stack.Screen name="routine/[id]" />
-            <Stack.Screen
-              name="routine/program/new"
-              options={{ presentation: "modal", animation: "slide_from_bottom" }}
-            />
-            <Stack.Screen name="routine/program/[id]" />
-            <Stack.Screen name="routine/program/week/[id]" />
-          </Stack>
-        </SessionRecorderProvider>
+        <GluestackUIProvider>
+          <SessionRecorderProvider>
+            <AppShell>
+              {statusBar}
+              <AppModalHost />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors["surface"] },
+                }}
+              >
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="settings" />
+                <Stack.Screen
+                  name="session/new"
+                  options={{
+                    presentation: "modal",
+                    animation: "slide_from_bottom",
+                  }}
+                />
+                <Stack.Screen name="session/[id]" />
+                <Stack.Screen name="exercises/[id]" />
+                <Stack.Screen name="exercises/[id]/variations" />
+                <Stack.Screen
+                  name="routine/new-split"
+                  options={{
+                    presentation: "modal",
+                    animation: "slide_from_bottom",
+                  }}
+                />
+                <Stack.Screen name="routine/[id]" />
+                <Stack.Screen
+                  name="routine/program/new"
+                  options={{
+                    presentation: "modal",
+                    animation: "slide_from_bottom",
+                  }}
+                />
+                <Stack.Screen name="routine/program/[id]" />
+                <Stack.Screen name="routine/program/week/[id]" />
+              </Stack>
+            </AppShell>
+          </SessionRecorderProvider>
+        </GluestackUIProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

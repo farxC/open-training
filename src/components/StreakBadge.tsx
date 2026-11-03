@@ -5,65 +5,84 @@ interface Props {
   days: number;
   recentDates?: string[];
 }
-
-function buildGrid(recentDates: string[]): { date: string; trained: boolean; isToday: boolean }[] {
-  const trainedSet = new Set(recentDates);
-  const today = new Date();
-  return Array.from({ length: 14 }, (_, i) => {
-    const d = new Date(today);
-    d.setDate(d.getDate() - (13 - i));
-    const dateStr = d.toISOString().slice(0, 10);
-    return { date: dateStr, trained: trainedSet.has(dateStr), isToday: i === 13 };
-  });
-}
-
-export function StreakBadge({ days, recentDates }: Props) {
+export function StreakBadge({ days, recentDates = [] }: Props) {
   const { colors } = useTheme();
-  const grid = buildGrid(recentDates ?? []);
-
+  const trained = new Set(recentDates);
+  const today = new Date();
+  const grid = Array.from({ length: 14 }, (_, index) => {
+    const date = new Date(today);
+    date.setDate(date.getDate() - (13 - index));
+    return { date: date.toISOString().slice(0, 10), isToday: index === 13 };
+  });
   return (
-    <View className="bg-surface-card rounded-2xl p-4 mb-4">
-      <View className="flex-row items-center justify-between mb-4">
-        <View className="flex-row items-center" style={{ gap: 8 }}>
-          <View style={{ width: 2, height: 14, backgroundColor: colors["brand-500"], borderRadius: 1 }} />
-          <Text style={{ color: colors["ink-mute"], fontSize: 10, fontWeight: '600', letterSpacing: 1.5 }}>
-            TRAINING STREAK
-          </Text>
-        </View>
-        <View className="flex-row items-baseline" style={{ gap: 4 }}>
-          <Text style={{ color: colors.ink, fontSize: 28, fontWeight: '700', fontFamily: 'JetBrains Mono, Menlo, Courier New, monospace', lineHeight: 32 }}>
-            {days}
-          </Text>
-          <Text className="text-ink-mute text-xs">days</Text>
-        </View>
+    <View
+      style={{
+        backgroundColor: colors["surface-card"],
+        borderWidth: 1,
+        borderColor: colors["surface-border"],
+        borderRadius: 12,
+        padding: 16,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: 12,
+        }}
+      >
+        <Text
+          className="font-sans"
+          style={{ fontSize: 13, color: colors["ink-soft"] }}
+        >
+          Sequência atual
+        </Text>
+        <Text
+          className="font-sans"
+          style={{ fontSize: 14, fontWeight: "600", color: colors["ink"] }}
+        >
+          {days} {days === 1 ? "dia" : "dias"}
+        </Text>
       </View>
-
-      {/* 14-day grid */}
-      <View className="flex-row flex-wrap" style={{ gap: 5 }}>
-        {grid.map(({ date, trained, isToday }) => (
+      <View style={{ flexDirection: "row", gap: 5, maxWidth: 400 }}>
+        {grid.map((day) => (
           <View
-            key={date}
+            key={day.date}
+            accessibilityLabel={`${day.date}: ${trained.has(day.date) ? "treino realizado" : "sem treino"}`}
             style={{
-              width: 18,
-              height: 18,
+              flex: 1,
+              height: 14,
               borderRadius: 4,
-              backgroundColor: trained ? colors["brand-500"] : colors["surface-elevated"],
-              borderWidth: isToday ? 1.5 : 0,
+              backgroundColor: trained.has(day.date)
+                ? colors["accent-green"]
+                : colors["surface-elevated"],
+              borderWidth: day.isToday ? 1 : 0,
               borderColor: colors["brand-500"],
-              opacity: trained ? 1 : 1,
             }}
           />
         ))}
       </View>
-
-      <View className="flex-row items-center justify-between mt-3">
-        <Text className="text-ink-faint text-xs">14 days ago</Text>
-        <Text className="text-ink-faint text-xs">today</Text>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          marginTop: 8,
+        }}
+      >
+        <Text
+          className="font-sans"
+          style={{ color: colors["ink-soft"], fontSize: 11 }}
+        >
+          Últimos 14 dias
+        </Text>
+        <Text
+          className="font-sans"
+          style={{ color: colors["ink-soft"], fontSize: 11 }}
+        >
+          Hoje
+        </Text>
       </View>
-
-      {days === 0 && (
-        <Text className="text-ink-mute text-xs mt-2">Train today to start your streak</Text>
-      )}
     </View>
   );
 }

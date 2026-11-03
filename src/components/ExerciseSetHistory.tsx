@@ -25,7 +25,7 @@ import {
   type HistorySet,
 } from "@/utils/exerciseHistory";
 
-const MONO = "JetBrains Mono, Menlo, Courier New, monospace";
+const MONO = "JetBrains Mono";
 
 /** Opens on the current block of training — the rest is one tap away. */
 const INITIAL_MONTHS = 2;
@@ -77,11 +77,11 @@ export function ExerciseSetHistory({ history, modality, todayISO, onOpenSession 
           borderStyle: "dashed",
         }}
       >
-        <MaterialCommunityIcons name="notebook-outline" size={22} color={colors["brand-200"]} />
-        <Text className="text-ink-mute text-xs" style={{ marginTop: 8 }}>
+        <MaterialCommunityIcons name="notebook-outline" size={22} color={colors["surface-border"]} />
+        <Text className="font-sans text-ink-mute text-xs" style={{ marginTop: 8 }}>
           Nenhum set registrado ainda.
         </Text>
-        <Text className="text-ink-faint text-xs" style={{ marginTop: 2 }}>
+        <Text className="font-sans text-ink-faint text-xs" style={{ marginTop: 2 }}>
           Ele aparece aqui na primeira vez que você treinar.
         </Text>
       </View>
@@ -112,7 +112,7 @@ export function ExerciseSetHistory({ history, modality, todayISO, onOpenSession 
     // recessed drawer that opens under a line has something to be recessed from.
     <View
       className="bg-surface-card rounded-xl overflow-hidden"
-      style={{ borderWidth: 1, borderColor: colors["brand-100"] }}
+      style={{ borderWidth: 1, borderColor: colors["surface-border"] }}
     >
       {shown.map((session, index) => {
         const month = session.date.slice(0, 7);
@@ -165,12 +165,12 @@ function MonthRule({ month, first }: { month: string; first: boolean }) {
         paddingVertical: 5,
         backgroundColor: colors["surface"],
         borderTopWidth: first ? 0 : 1,
-        borderTopColor: colors["brand-100"],
+        borderTopColor: colors["surface-border"],
         borderBottomWidth: 1,
-        borderBottomColor: colors["brand-100"],
+        borderBottomColor: colors["surface-border"],
       }}
     >
-      <Text style={{ color: colors["ink-mute"], fontSize: 8.5, fontWeight: "700", letterSpacing: 1.3 }}>
+      <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 8.5, fontWeight: "700", letterSpacing: 1.3 }}>
         {monthStamp(month)}
       </Text>
     </View>
@@ -232,10 +232,10 @@ function SessionLine({
         }}
       >
         <View className="flex-row items-baseline" style={{ width: DATE_COL, gap: 4 }}>
-          <Text style={{ color: colors["ink-faint"], fontSize: 9, fontWeight: "700", letterSpacing: 0.5 }}>
+          <Text className="font-sans" style={{ color: colors["ink-faint"], fontSize: 9, fontWeight: "700", letterSpacing: 0.5 }}>
             {stamp[0]}
           </Text>
-          <Text style={{ color: expanded ? colors.ink : colors["ink-soft"], fontSize: 11.5, fontFamily: MONO }}>
+          <Text style={{ color: expanded ? colors["ink"] : colors["ink-soft"], fontSize: 11.5, fontFamily: MONO }}>
             {stamp[1]}
           </Text>
         </View>
@@ -245,7 +245,7 @@ function SessionLine({
             in full ink. */}
         <Text style={{ flex: 1, fontSize: 11.5, fontFamily: MONO, lineHeight: 17 }} numberOfLines={2}>
           {session.sets.map((item, index) => (
-            <Text
+            <Text className="font-sans"
               key={item.set.id}
               style={{
                 color: item.isTopSet ? colors.ink : colors["ink-mute"],
@@ -271,7 +271,7 @@ function SessionLine({
         <MaterialCommunityIcons
           name={expanded ? "chevron-up" : "chevron-down"}
           size={13}
-          color={expanded ? colors["ink-mute"] : colors["surface-border"]}
+          color={expanded ? colors["ink-soft"] : colors["surface-border-strong"]}
         />
       </Pressable>
 
@@ -336,7 +336,7 @@ function SessionDetail({
           borderTopColor: withAlpha(colors.ink, 0.07),
         }}
       >
-        <Text style={{ color: colors["ink-mute"], fontSize: 10, flex: 1 }} numberOfLines={1}>
+        <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 10, flex: 1 }} numberOfLines={1}>
           {totals}
         </Text>
         <SessionLink onPress={onOpenSession} />
@@ -370,7 +370,7 @@ function SetLine({
         gap: 8,
       }}
     >
-      <Text style={{ color: colors["brand-200"], fontSize: 9.5, fontFamily: MONO, width: 9 }}>
+      <Text style={{ color: colors["surface-border"], fontSize: 9.5, fontFamily: MONO, width: 9 }}>
         {set.set_number}
       </Text>
 
@@ -379,7 +379,7 @@ function SetLine({
           <Text style={{ color: colors.ink, fontSize: 12.5, fontWeight: "700", fontFamily: MONO }}>
             {formatDistanceValue(set.distance_km, modality) ?? "—"}
           </Text>
-          <Text style={{ color: colors["ink-mute"], fontSize: 9.5 }} numberOfLines={1}>
+          <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 9.5 }} numberOfLines={1}>
             {formatEffort(set.pace_sec, modality) ?? ""}
           </Text>
         </View>
@@ -397,8 +397,8 @@ function SetLine({
           >
             {formatKg(set.weight_kg)}
           </Text>
-          <Text style={{ color: colors["ink-mute"], fontSize: 9, marginLeft: 2 }}>kg</Text>
-          <Text style={{ color: colors["brand-200"], fontSize: 9, marginLeft: 5 }}>×</Text>
+          <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 9, marginLeft: 2 }}>kg</Text>
+          <Text className="font-sans" style={{ color: colors["surface-border"], fontSize: 9, marginLeft: 5 }}>×</Text>
           <Text style={{ color: colors["ink-soft"], fontSize: 11.5, fontFamily: MONO, marginLeft: 4 }}>
             {set.reps}
           </Text>
@@ -446,7 +446,7 @@ function IntensityBar({
   }, [target, delay, fill]);
 
   const fillStyle = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
-  const color = emphasis === "record" ? colors["accent-amber"] : emphasis === "top" ? colors.ink : colors["surface-border-strong"];
+  const color = emphasis === "record" ? colors["accent-amber"] : emphasis === "top" ? colors["ink"] : colors["surface-border-strong"];
 
   return (
     <View style={{ height: 3, borderRadius: 2, backgroundColor: colors["surface-tint"], overflow: "hidden" }}>
@@ -465,13 +465,13 @@ function Tag({ label, tone }: { label: string; tone: "plain" | "danger" }) {
         paddingHorizontal: 4,
         paddingVertical: 1,
         borderWidth: 1,
-        borderColor: danger ? colors["accent-red-soft"] : colors["brand-100"],
+        borderColor: danger ? colors["accent-red-soft"] : colors["surface-border"],
         backgroundColor: danger ? colors["accent-red-soft"] : colors["surface-card"],
       }}
     >
       <Text
         style={{
-          color: danger ? colors["accent-red"] : colors["ink-mute"],
+          color: danger ? colors["accent-red"] : colors["ink-soft"],
           fontSize: 8.5,
           fontWeight: "700",
           fontFamily: MONO,
@@ -489,7 +489,7 @@ function Tag({ label, tone }: { label: string; tone: "plain" | "danger" }) {
 function Delta({ kg }: { kg: number }) {
   const { colors } = useTheme();
   const up = kg > 0;
-  const color = up ? colors["accent-green-ink"] : colors["accent-red-ink"];
+  const color = up ? colors["accent-green"] : colors["accent-red-ink"];
 
   return (
     <View
@@ -520,9 +520,9 @@ function SessionLink({ onPress }: { onPress: () => void }) {
       className="flex-row items-center rounded"
       style={{ gap: 2, paddingVertical: 2, paddingHorizontal: 3 }}
     >
-      <Text
+      <Text className="font-sans"
         style={{
-          color: hovered ? colors.ink : colors["ink-soft"],
+          color: hovered ? colors["ink"] : colors["ink-soft"],
           fontSize: 10,
           fontWeight: "600",
           textDecorationLine: hovered ? "underline" : "none",
@@ -530,7 +530,7 @@ function SessionLink({ onPress }: { onPress: () => void }) {
       >
         ver sessão
       </Text>
-      <MaterialCommunityIcons name="arrow-right" size={11} color={hovered ? colors.ink : colors["ink-mute"]} />
+      <MaterialCommunityIcons name="arrow-right" size={11} color={hovered ? colors["ink"] : colors["ink-soft"]} />
     </Pressable>
   );
 }
@@ -611,8 +611,8 @@ function FoldRow({ children }: { children: ReactNode }) {
         paddingVertical: 6,
         gap: 4,
         borderTopWidth: 1,
-        borderTopColor: colors["brand-100"],
-        backgroundColor: colors["surface-raised"],
+        borderTopColor: colors["surface-border"],
+        backgroundColor: colors["surface"],
       }}
     >
       {children}
@@ -648,10 +648,10 @@ function FoldAction({
         backgroundColor: hovered ? colors["surface-elevated"] : "transparent",
       }}
     >
-      <MaterialCommunityIcons name={icon} size={13} color={strong ? colors["ink-soft"] : colors["brand-300"]} />
-      <Text
+      <MaterialCommunityIcons name={icon} size={13} color={strong ? colors["ink-soft"] : colors["ink-faint"]} />
+      <Text className="font-sans"
         style={{
-          color: hovered ? colors.ink : strong ? colors["ink-soft"] : colors["ink-mute"],
+          color: hovered ? colors["ink"] : strong ? colors["ink-soft"] : colors["ink-soft"],
           fontSize: 11,
           fontWeight: strong ? "700" : "600",
         }}

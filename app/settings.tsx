@@ -12,7 +12,7 @@ import { useTheme } from "@/theme";
 function SectionLabel({ children }: { children: string }) {
   return (
     <Text
-      className="text-ink-mute"
+      className="font-sans text-ink-mute"
       style={{ fontSize: 10, fontWeight: "700", letterSpacing: 1.2, marginBottom: 10 }}
     >
       {children}
@@ -61,8 +61,8 @@ export default function SettingsScreen() {
       <ScrollView contentContainerStyle={{ padding: 16 }}>
         <SectionLabel>APARÊNCIA</SectionLabel>
         <View className={card} style={{ marginBottom: 24 }}>
-          <Text className="text-ink font-semibold text-base">Tema</Text>
-          <Text className="text-ink-mute text-xs mt-1 mb-3">
+          <Text className="font-sans text-ink font-semibold text-base">Tema</Text>
+          <Text className="font-sans text-ink-mute text-xs mt-1 mb-3">
             {/* Only "Sistema" needs the resolved scheme spelled out — under a
                 fixed choice the chip already says which one is on. */}
             {preference === "system"
@@ -80,19 +80,19 @@ export default function SettingsScreen() {
           onPress={handleExport}
           disabled={busy !== null}
         >
-          <Text className="text-ink font-semibold text-base">Exportar dados</Text>
-          <Text className="text-ink-mute text-xs mt-1">
+          <Text className="font-sans text-ink font-semibold text-base">Exportar dados</Text>
+          <Text className="font-sans text-ink-mute text-xs mt-1">
             Gera um arquivo com todo o seu histórico de treinos, exercícios e rotinas.
           </Text>
-          {busy === "export" && <ActivityIndicator style={{ marginTop: 8 }} color={colors.ink} />}
+          {busy === "export" && <ActivityIndicator style={{ marginTop: 8 }} color={colors["ink"]} />}
         </TouchableOpacity>
 
         <TouchableOpacity className={card} onPress={handleImport} disabled={busy !== null}>
-          <Text className="text-ink font-semibold text-base">Importar dados</Text>
-          <Text className="text-ink-mute text-xs mt-1">
+          <Text className="font-sans text-ink font-semibold text-base">Importar dados</Text>
+          <Text className="font-sans text-ink-mute text-xs mt-1">
             Sessões, exercícios e rotinas do arquivo serão adicionados aos seus dados atuais.
           </Text>
-          {busy === "import" && <ActivityIndicator style={{ marginTop: 8 }} color={colors.ink} />}
+          {busy === "import" && <ActivityIndicator style={{ marginTop: 8 }} color={colors["ink"]} />}
         </TouchableOpacity>
       </ScrollView>
     </View>

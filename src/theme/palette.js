@@ -6,17 +6,17 @@
  * (expo/tsconfig.base sets allowJs), and palette.d.ts next door supplies the
  * types, so there is exactly one place a color is written down.
  *
- * The light column is byte-identical to the palette that shipped before dark
- * mode existed — see palette.test.ts, which freezes it. Dark is the "Caderno"
+ * The light column is the editorial palette (carmine actions, slate charts,
+ * gold records, green progress) — see palette.test.ts, which freezes it. Dark is the "Caderno"
  * direction from docs/design/2026-09-21-ui-directions.html: the same warm paper,
  * at night. Not blue-grey.
  */
 
 const light = {
   // ─── Surfaces ───────────────────────────────────────────────────────────────
-  surface: "#f4f2ee",
-  "surface-card": "#ffffff",
-  "surface-elevated": "#ebe7df",
+  surface: "#f6f2eb",
+  "surface-card": "#fffdf8",
+  "surface-elevated": "#ede6dc",
   /** The open/expanded panel inside a card — ExerciseSpecSheet's body,
    *  MuscleExerciseList's expanded rows. Absorbs the #f7f5f1 / #fdfcfa /
    *  #faf9f5 / #fffdf6 drift around the same intent. */
@@ -24,28 +24,27 @@ const light = {
   /** Warm recess a step BELOW the page: the hover fill on a ghost chip.
    *  Absorbs #f0ede6 / #efece5, which were the same color typed twice. */
   "surface-tint": "#f0ede6",
-  "surface-border": "#ddd8ce",
+  "surface-border": "#e3dcd1",
   /** The heavier rule used on inputs and pickers. Absorbed the #c9c3b6 /
    *  #c9c4b6 / #c9c3b7 / #c4bfb1 family, which differed by a single digit. */
   "surface-border-strong": "#c9c3b6",
 
   // ─── Text ───────────────────────────────────────────────────────────────────
-  ink: "#26241f",
-  "ink-soft": "#5c594f",
-  "ink-mute": "#928d80",
-  "ink-faint": "#bdb8aa",
+  ink: "#302b2b",
+  "ink-soft": "#706963",
+  "ink-mute": "#706963",
+  "ink-faint": "#91877e",
 
   // ─── Brand: the fill scale (buttons, active chips, filled badges) ───────────
-  // Shares #26241f with `ink` in light and diverges in dark, which is the whole
-  // reason the two names exist. A fill inverts to a light slab; text inverts to
-  // a light face. Classifying a call site as one or the other is the judgement
-  // call of this migration.
-  "brand-100": "#e7e4dc",
-  "brand-200": "#cfcabf",
-  "brand-300": "#a8a293",
-  "brand-400": "#6f6b5f",
-  "brand-500": "#26241f",
-  "brand-600": "#1a1815",
+  // Carmine: actions and selection. 500 is the fill, 600 its pressed/hover
+  // state, 100 the pale wash behind a selected row. In dark the fill lightens
+  // rather than inverting, so it stays recognisably the same red.
+  "brand-100": "#f4e8e7",
+  "brand-200": "#e3dcd1",
+  "brand-300": "#91877e",
+  "brand-400": "#706963",
+  "brand-500": "#aa4a56",
+  "brand-600": "#943e49",
   "brand-900": "#000000",
   /** Foreground ON a brand fill. Spelled 23× as `text-white` and ~40× as
    *  "#ffffff" today — the half of those #ffffff that are NOT card backgrounds. */
@@ -54,16 +53,16 @@ const light = {
   // ─── Semantic accents ───────────────────────────────────────────────────────
   // Each is a triple: the saturated color, a tinted background, and a darkened
   // text color legible on that tint.
-  "accent-green": "#2f9e6e",
-  "accent-green-soft": "#e3efe8",
+  "accent-green": "#3e6b54",
+  "accent-green-soft": "#e6eee7",
   "accent-green-ink": "#227a54",
-  "accent-amber": "#b9791f",
-  "accent-amber-soft": "#faf1de",
+  "accent-amber": "#876319",
+  "accent-amber-soft": "#f4ebd2",
   "accent-amber-ink": "#8a5a12",
   /** Destructive. Absorbs the stray #dc2626 (Tailwind red-600) that six files
    *  used instead, and the one-off #d94f4f on the live-session dot. */
-  "accent-red": "#bf3b30",
-  "accent-red-soft": "#e8c9c5",
+  "accent-red": "#b33e36",
+  "accent-red-soft": "#f8e7e4",
   "accent-red-ink": "#a8382d",
 
   // ─── Podium metals (records / trophy case) ──────────────────────────────────
@@ -90,11 +89,20 @@ const light = {
   "cold-soft": "#e9edf0",
   "cold-ink": "#6f7b85",
 
+  // ─── Editorial secondaries ──────────────────────────────────────────────────
+  /** Slate blue: charts and data marks. Carmine is reserved for actions. */
+  secondary: "#486576",
+  "secondary-soft": "#dfe8ed",
+  "secondary-light": "#8da4b1",
+  /** Cool neutral chip fill and its rule, outside the warm paper scale. */
+  neutral: "#f2f2f2",
+  "neutral-line": "#d4d4d4",
+
   // ─── Modality dots ──────────────────────────────────────────────────────────
   // Blue, cyan and tan exist nowhere else in the palette, so they are their own
   // tokens rather than reuses. Musculação deliberately matches the ink/fill
   // color — it is the default modality and reads as "unmarked".
-  "dot-musculacao": "#26241f",
+  "dot-musculacao": "#302b2b",
   "dot-corrida": "#2f9e6e",
   "dot-ciclismo": "#2b6cb0",
   "dot-natacao": "#0e8ba8",
@@ -104,7 +112,7 @@ const light = {
    *  shadowOpacity — an rgba here would apply alpha twice. Unlike everything
    *  else in the palette this does not invert: a shadow is still a shadow at
    *  night, just deeper. */
-  shadow: "#26241f",
+  shadow: "#302b2b",
 };
 
 const dark = {
@@ -132,12 +140,12 @@ const dark = {
   // 100-200 are tints that stay recessive, so they go darker. 300-400 are
   // mid-greys used as foregrounds, so they go lighter. 500+ are fills and fully
   // invert.
-  "brand-100": "#2b2921",
+  "brand-100": "#3a2226",
   "brand-200": "#3a3730",
   "brand-300": "#6d675c",
   "brand-400": "#948d80",
-  "brand-500": "#f0ece1",
-  "brand-600": "#f7f5ef",
+  "brand-500": "#d27884",
+  "brand-600": "#e08f99",
   "brand-900": "#ffffff",
   "brand-ink": "#15140f",
 
@@ -170,6 +178,12 @@ const dark = {
   "cold-ink": "#9db0bd",
 
   "on-media": "#ffffff",
+
+  secondary: "#8fb0c2",
+  "secondary-soft": "#1d272d",
+  "secondary-light": "#5d7b8c",
+  neutral: "#24231c",
+  "neutral-line": "#4a4537",
 
   // ─── Modality dots ──────────────────────────────────────────────────────────
   // The light values are unusable here: musculação's #26241f scores 1.11:1

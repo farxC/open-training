@@ -58,11 +58,11 @@ function Chip({
       className="px-3 py-1.5 rounded-full"
       style={{
         borderWidth: 1,
-        borderColor: active ? colors["brand-500"] : colors["surface-border"],
-        backgroundColor: active ? colors["brand-500"] : hovered ? colors["surface"] : "transparent",
+        borderColor: active ? colors["ink"] : colors["surface-border"],
+        backgroundColor: active ? colors["ink"] : hovered ? colors["surface"] : "transparent",
       }}
     >
-      <Text style={{ color: active ? colors["brand-ink"] : colors["ink-mute"], fontSize: 12, fontWeight: "600" }}>
+      <Text className="font-sans" style={{ color: active ? colors["surface-card"] : colors["ink-soft"], fontSize: 12, fontWeight: "600" }}>
         {label}
       </Text>
     </Pressable>
@@ -85,11 +85,11 @@ function Section({
   return (
     <View
       className="bg-surface-card rounded-2xl mb-2"
-      style={{ borderWidth: 1, borderColor: colors["brand-100"], padding: 12 }}
+      style={{ borderWidth: 1, borderColor: colors["surface-border"], padding: 12 }}
     >
       <View className="flex-row items-center mb-3" style={{ gap: 6 }}>
-        <MaterialCommunityIcons name={icon as MciName} size={13} color={colors["ink-mute"]} />
-        <Text style={{ color: colors["ink-soft"], fontSize: 10, fontWeight: "700", letterSpacing: 1.2 }}>
+        <MaterialCommunityIcons name={icon as MciName} size={13} color={colors["ink-soft"]} />
+        <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 10, fontWeight: "700", letterSpacing: 1.2 }}>
           {title.toUpperCase()}
         </Text>
       </View>
@@ -125,9 +125,9 @@ function DimensionGroup<T extends string>({
   const { colors } = useTheme();
   return (
     <View style={{ marginBottom: last ? 0 : 14 }}>
-      <Text style={{ color: colors["ink"], fontSize: 11.5, fontWeight: "600" }}>{title}</Text>
+      <Text className="font-sans" style={{ color: colors["ink"], fontSize: 11.5, fontWeight: "600" }}>{title}</Text>
       {hint ? (
-        <Text style={{ color: colors["brand-300"], fontSize: 10, marginTop: 1 }}>{hint}</Text>
+        <Text className="font-sans" style={{ color: colors["ink-faint"], fontSize: 10, marginTop: 1 }}>{hint}</Text>
       ) : null}
       <View className="flex-row flex-wrap" style={{ gap: 8, marginTop: 7 }}>
         {onSelectNone && (
@@ -164,8 +164,8 @@ function ToggleGroup({
   const { colors } = useTheme();
   return (
     <View style={{ marginBottom: last ? 0 : 14 }}>
-      <Text style={{ color: colors["ink"], fontSize: 11.5, fontWeight: "600" }}>{title}</Text>
-      {hint ? <Text style={{ color: colors["brand-300"], fontSize: 10, marginTop: 1 }}>{hint}</Text> : null}
+      <Text className="font-sans" style={{ color: colors["ink"], fontSize: 11.5, fontWeight: "600" }}>{title}</Text>
+      {hint ? <Text className="font-sans" style={{ color: colors["ink-faint"], fontSize: 10, marginTop: 1 }}>{hint}</Text> : null}
       <View className="flex-row flex-wrap" style={{ gap: 8, marginTop: 7 }}>
         <Chip label={offLabel} active={!on} onPress={() => onSet(0)} />
         <Chip label={onLabel} active={on} onPress={() => onSet(1)} />
@@ -214,8 +214,8 @@ function BenchAngles({
       {customOpen && (
         <View className="flex-row items-center" style={{ gap: 8, marginTop: 8 }}>
           <TextInput
-            className="text-ink rounded-xl px-3 py-2"
-            style={{ width: 100, backgroundColor: colors["surface"], borderWidth: 1, borderColor: colors["brand-100"] }}
+            className="font-sans text-ink rounded-xl px-3 py-2"
+            style={{ width: 100, backgroundColor: colors["surface"], borderWidth: 1, borderColor: colors["surface-border"] }}
             placeholder="Graus"
             placeholderTextColor={colors["ink-faint"]}
             keyboardType="numbers-and-punctuation"
@@ -225,7 +225,7 @@ function BenchAngles({
             onSubmitEditing={commitCustom}
             autoFocus
           />
-          <Text className="text-ink-faint text-xs">graus (negativo = declinado)</Text>
+          <Text className="font-sans text-ink-faint text-xs">graus (negativo = declinado)</Text>
         </View>
       )}
     </View>
@@ -266,10 +266,10 @@ export function ExerciseConfigEditor({ value, onChange }: Props) {
         className="rounded-2xl mb-2"
         style={{ backgroundColor: colors["surface-tint"], padding: 11 }}
       >
-        <Text style={{ color: colors["brand-300"], fontSize: 8.5, fontWeight: "700", letterSpacing: 0.8 }}>
+        <Text className="font-sans" style={{ color: colors["ink-faint"], fontSize: 8.5, fontWeight: "700", letterSpacing: 0.8 }}>
           RESUMO
         </Text>
-        <Text style={{ color: colors["ink"], fontSize: 12, marginTop: 4, lineHeight: 17 }}>
+        <Text className="font-sans" style={{ color: colors["ink"], fontSize: 12, marginTop: 4, lineHeight: 17 }}>
           {exerciseConfigSummary(value)}
         </Text>
       </View>
@@ -347,7 +347,7 @@ export function ExerciseConfigEditor({ value, onChange }: Props) {
                 />
               ))}
             </View>
-            <Text style={{ color: colors["brand-300"], fontSize: 10, marginTop: 7, lineHeight: 14 }}>
+            <Text className="font-sans" style={{ color: colors["ink-faint"], fontSize: 10, marginTop: 7, lineHeight: 14 }}>
               Como ler a carga registrada: o peso total movido, o peso extra somado ao corpo, ou a
               assistência subtraída dele.
             </Text>

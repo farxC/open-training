@@ -12,7 +12,6 @@ import {
 import type { DateRange, DistanceRecords, Modality } from "@/types";
 import type { MuscleRecordGroup } from "@/utils/analyticsRecords";
 import { achievedInRange } from "@/utils/recordsGamification";
-import { useTheme } from "@/theme";
 
 interface Props {
   modality: Modality;
@@ -88,7 +87,7 @@ export function AnalyticsRecords({
 
   return (
     <View>
-      <SectionHeader title="Records" />
+      <SectionHeader title="Recordes" />
       {isStrength ? (
         <RecordsByMuscleGroup
           groups={recordsByGroup}
@@ -110,7 +109,7 @@ export function AnalyticsRecords({
               />
             ))
           ) : (
-            <Text className="text-ink-mute text-xs">Nenhum record ainda</Text>
+            <Text className="font-sans text-ink-mute text-xs">Nenhum record ainda</Text>
           );
         })()
       )}

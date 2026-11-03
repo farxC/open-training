@@ -31,7 +31,7 @@ export function VariationSwapModal({ visible, currentExerciseId, family, onSelec
             Trocar variação
           </Text>
           <TouchableOpacity onPress={onClose} hitSlop={10} style={{ padding: 4 }}>
-            <Text className="text-ink-soft text-base">Fechar</Text>
+            <Text className="font-sans text-ink-soft text-base">Fechar</Text>
           </TouchableOpacity>
         </View>
 
@@ -46,17 +46,17 @@ export function VariationSwapModal({ visible, currentExerciseId, family, onSelec
                 className="flex-row items-center rounded-2xl mb-2"
                 style={{
                   borderWidth: 1,
-                  borderColor: colors["brand-100"],
+                  borderColor: colors["surface-border"],
                   padding: 14,
                   gap: 10,
                   opacity: isCurrent ? 0.5 : 1,
                 }}
               >
-                <Text className="text-ink flex-1" style={{ fontSize: 14 }}>
+                <Text className="font-sans text-ink flex-1" style={{ fontSize: 14 }}>
                   {exercise.name}
                 </Text>
                 {isCurrent ? (
-                  <MaterialCommunityIcons name="check" size={16} color={colors["ink-mute"]} />
+                  <MaterialCommunityIcons name="check" size={16} color={colors["ink-soft"]} />
                 ) : (
                   <MaterialCommunityIcons name="chevron-right" size={16} color={colors["ink-faint"]} />
                 )}

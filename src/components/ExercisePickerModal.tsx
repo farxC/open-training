@@ -243,7 +243,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
         >
           <Animated.View
-            style={{ flex: 1, backgroundColor: colors["brand-500"], opacity: backdropOpacity.interpolate({
+            style={{ flex: 1, backgroundColor: colors["ink"], opacity: backdropOpacity.interpolate({
               inputRange: [0, 1],
               outputRange: [0, 0.45],
             }) }}
@@ -277,7 +277,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                   {editingExercise ? "Editar grupos musculares" : creating ? "Novo exercício" : "Selecionar exercícios"}
                 </Text>
                 {!creating && !editingExercise && (
-                  <Text className="text-ink-mute text-xs mt-0.5">
+                  <Text className="font-sans text-ink-mute text-xs mt-0.5">
                     Toque para escolher — pode selecionar vários
                   </Text>
                 )}
@@ -287,13 +287,13 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                 hitSlop={10}
                 style={{ padding: 4 }}
               >
-                <Text className="text-ink-soft text-base">{editingExercise || creating ? "Voltar" : "Fechar"}</Text>
+                <Text className="font-sans text-ink-soft text-base">{editingExercise || creating ? "Voltar" : "Fechar"}</Text>
               </TouchableOpacity>
             </View>
 
             {editingExercise ? (
               <View className="mx-4 flex-1">
-                <Text className="text-ink text-sm font-medium mb-3">{editingExercise.name}</Text>
+                <Text className="font-sans text-ink text-sm font-medium mb-3">{editingExercise.name}</Text>
                 <MuscleGroupEditor value={editMuscles} onChange={setEditMuscles} />
                 <TouchableOpacity
                   className="py-3 rounded-xl items-center bg-brand-500"
@@ -301,13 +301,13 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                   disabled={editMuscles.size === 0}
                   onPress={handleSaveEdit}
                 >
-                  <Text className="text-brand-ink font-semibold text-sm">Salvar</Text>
+                  <Text className="font-sans text-brand-ink font-semibold text-sm">Salvar</Text>
                 </TouchableOpacity>
               </View>
             ) : creating ? (
               <View className="mx-4 flex-1">
                 <TextInput
-                  className="bg-surface-card text-ink rounded-xl px-4 py-3 mb-3"
+                  className="font-sans bg-surface-card text-ink rounded-xl px-4 py-3 mb-3"
                   placeholder="Nome do exercício"
                   placeholderTextColor={colors["ink-faint"]}
                   value={name}
@@ -317,13 +317,13 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
 
                 {!modality && (
                   <>
-                    <Text className="text-ink-mute text-xs mb-2" style={{ letterSpacing: 1, fontWeight: "700" }}>
+                    <Text className="font-sans text-ink-mute text-xs mb-2" style={{ letterSpacing: 1, fontWeight: "700" }}>
                       MODALIDADE
                     </Text>
                     {MODALITY_CATEGORIES.map((cat) => (
                       <View key={cat.key} className="mb-3">
                         <Text
-                          className="text-ink-faint mb-1.5"
+                          className="font-sans text-ink-faint mb-1.5"
                           style={{ fontSize: 10, letterSpacing: 1, fontWeight: "700" }}
                         >
                           {cat.label.toUpperCase()}
@@ -339,12 +339,12 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                                   flexGrow: 1,
                                   flexBasis: 90,
                                   borderWidth: 1,
-                                  borderColor: on ? colors["brand-500"] : colors["surface-border"],
-                                  backgroundColor: on ? colors["brand-500"] : "transparent",
+                                  borderColor: on ? colors["ink"] : colors["surface-border"],
+                                  backgroundColor: on ? colors["ink"] : "transparent",
                                 }}
                                 onPress={() => setFormModality(m.key)}
                               >
-                                <Text style={{ color: on ? colors["brand-ink"] : colors["ink-mute"], fontSize: 13, fontWeight: "600" }}>
+                                <Text className="font-sans" style={{ color: on ? colors["surface-card"] : colors["ink-soft"], fontSize: 13, fontWeight: "600" }}>
                                   {m.label}
                                 </Text>
                               </TouchableOpacity>
@@ -358,7 +358,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
 
                 {isStrengthCategory(effModality) && (
                   <>
-                    <Text className="text-ink-mute text-xs mb-2" style={{ letterSpacing: 1, fontWeight: "700" }}>
+                    <Text className="font-sans text-ink-mute text-xs mb-2" style={{ letterSpacing: 1, fontWeight: "700" }}>
                       GRUPO MUSCULAR
                     </Text>
                     <View className="flex-row flex-wrap mb-4" style={{ gap: 8 }}>
@@ -370,12 +370,12 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                             className="px-3 py-1.5 rounded-full"
                             style={{
                               borderWidth: 1,
-                              borderColor: on ? colors["brand-500"] : colors["surface-border"],
-                              backgroundColor: on ? colors["brand-500"] : "transparent",
+                              borderColor: on ? colors["ink"] : colors["surface-border"],
+                              backgroundColor: on ? colors["ink"] : "transparent",
                             }}
                             onPress={() => toggleFormMuscle(mg)}
                           >
-                            <Text style={{ color: on ? colors["brand-ink"] : colors["ink-mute"], fontSize: 12, fontWeight: "600" }}>
+                            <Text className="font-sans" style={{ color: on ? colors["surface-card"] : colors["ink-soft"], fontSize: 12, fontWeight: "600" }}>
                               {MUSCLE_LABELS[mg]}
                             </Text>
                           </TouchableOpacity>
@@ -385,7 +385,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                   </>
                 )}
 
-                <Text className="text-ink-faint text-xs mb-4">
+                <Text className="font-sans text-ink-faint text-xs mb-4">
                   Modalidade: {modalityLabel(effModality)}
                 </Text>
 
@@ -395,14 +395,14 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                   disabled={!name.trim() || (isStrengthCategory(effModality) && formMuscles.size === 0)}
                   onPress={handleCreate}
                 >
-                  <Text className="text-brand-ink font-semibold text-sm">Criar e selecionar</Text>
+                  <Text className="font-sans text-brand-ink font-semibold text-sm">Criar e selecionar</Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <>
                 <View className="mx-4 mb-3 flex-row" style={{ gap: 8 }}>
                   <TextInput
-                    className="bg-surface-card text-ink rounded-xl px-4 py-3 flex-1"
+                    className="font-sans bg-surface-card text-ink rounded-xl px-4 py-3 flex-1"
                     placeholder="Buscar…"
                     placeholderTextColor={colors["ink-faint"]}
                     value={search}
@@ -412,7 +412,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                     className="rounded-xl items-center justify-center px-4 bg-brand-500"
                     onPress={() => setCreating(true)}
                   >
-                    <Text className="text-brand-ink text-sm font-medium">+ Novo</Text>
+                    <Text className="font-sans text-brand-ink text-sm font-medium">+ Novo</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -428,7 +428,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                   renderItem={({ item }) => {
                     if (item.kind === "header") {
                       return (
-                        <Text className="text-ink-mute text-xs font-semibold uppercase tracking-wider px-4 pt-4 pb-1">
+                        <Text className="font-sans text-ink-mute text-xs font-semibold uppercase tracking-wider px-4 pt-4 pb-1">
                           {item.label}
                         </Text>
                       );
@@ -455,17 +455,17 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                               height: 22,
                               borderRadius: 11,
                               borderWidth: selected ? 0 : 1.5,
-                              borderColor: colors["surface-border-strong"],
-                              backgroundColor: selected ? colors["brand-500"] : "transparent",
+                              borderColor: colors["surface-border"],
+                              backgroundColor: selected ? colors["ink"] : "transparent",
                               alignItems: "center",
                               justifyContent: "center",
                             }}
                           >
-                            {selected && <MaterialCommunityIcons name="check" size={13} color={colors["brand-ink"]} />}
+                            {selected && <MaterialCommunityIcons name="check" size={13} color={colors["surface-card"]} />}
                           </View>
                           <View className="flex-1">
-                            <Text className="text-ink text-sm">{item.root.name}</Text>
-                            <Text className="text-ink-mute text-xs">{defaultVariation.name}</Text>
+                            <Text className="font-sans text-ink text-sm">{item.root.name}</Text>
+                            <Text className="font-sans text-ink-mute text-xs">{defaultVariation.name}</Text>
                           </View>
                           <TouchableOpacity
                             onPress={(e) => {
@@ -478,7 +478,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                             <MaterialCommunityIcons
                               name={item.expanded ? "chevron-up" : "chevron-down"}
                               size={20}
-                              color={colors["ink-mute"]}
+                              color={colors["ink-soft"]}
                             />
                           </TouchableOpacity>
                         </TouchableOpacity>
@@ -504,17 +504,17 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                             height: 22,
                             borderRadius: 11,
                             borderWidth: selected ? 0 : 1.5,
-                            borderColor: colors["surface-border-strong"],
-                            backgroundColor: selected ? colors["brand-500"] : "transparent",
+                            borderColor: colors["surface-border"],
+                            backgroundColor: selected ? colors["ink"] : "transparent",
                             alignItems: "center",
                             justifyContent: "center",
                           }}
                         >
-                          {selected && <MaterialCommunityIcons name="check" size={13} color={colors["brand-ink"]} />}
+                          {selected && <MaterialCommunityIcons name="check" size={13} color={colors["surface-card"]} />}
                         </View>
                         <View className="flex-1">
-                          <Text className="text-ink text-sm">{item.exercise.name}</Text>
-                          <Text className="text-ink-mute text-xs capitalize">
+                          <Text className="font-sans text-ink text-sm">{item.exercise.name}</Text>
+                          <Text className="font-sans text-ink-mute text-xs capitalize">
                             {[
                               item.exercise.muscle_groups.map((g) => muscleGroupLabel(g.muscle_group)).join(", "),
                               item.exercise.equipment,
@@ -533,7 +533,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                             hitSlop={10}
                             style={{ padding: 6 }}
                           >
-                            <MaterialCommunityIcons name="pencil-outline" size={18} color={colors["ink-mute"]} />
+                            <MaterialCommunityIcons name="pencil-outline" size={18} color={colors["ink-soft"]} />
                           </TouchableOpacity>
                         )}
                       </TouchableOpacity>
@@ -558,7 +558,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                       onPress={handleConfirm}
                       activeOpacity={0.85}
                     >
-                      <Text className="text-brand-ink font-semibold text-sm">
+                      <Text className="font-sans text-brand-ink font-semibold text-sm">
                         Adicionar {selectedIds.size} exercício{selectedIds.size > 1 ? "s" : ""}
                       </Text>
                     </TouchableOpacity>

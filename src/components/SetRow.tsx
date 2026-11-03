@@ -1,12 +1,17 @@
 import { useState } from "react";
-import { Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { Button } from "@/components/ui/button";
 import type { WorkoutSet } from "@/types";
 import { useTheme } from "@/theme";
 
 interface Props {
   set: WorkoutSet;
-  onChange: (patch: Partial<Pick<WorkoutSet, "reps" | "weight_kg" | "rpe" | "rir" | "failure">>) => void;
+  onChange: (
+    patch: Partial<
+      Pick<WorkoutSet, "reps" | "weight_kg" | "rpe" | "rir" | "failure">
+    >,
+  ) => void;
   onDelete: () => void;
 }
 
@@ -30,9 +35,15 @@ function sanitizeDecimalInput(raw: string, maxDecimals: number | null): string {
 
 export function SetRow({ set, onChange, onDelete }: Props) {
   const { colors } = useTheme();
-  const [weightText, setWeightText] = useState(set.weight_kg > 0 ? String(set.weight_kg) : "");
-  const [repsText, setRepsText] = useState(set.reps > 0 ? String(set.reps) : "");
-  const [rpeText, setRpeText] = useState(set.rpe != null ? String(set.rpe) : "");
+  const [weightText, setWeightText] = useState(
+    set.weight_kg > 0 ? String(set.weight_kg) : "",
+  );
+  const [repsText, setRepsText] = useState(
+    set.reps > 0 ? String(set.reps) : "",
+  );
+  const [rpeText, setRpeText] = useState(
+    set.rpe != null ? String(set.rpe) : "",
+  );
 
   const handleWeightChange = (raw: string) => {
     const cleaned = sanitizeDecimalInput(raw, null);
@@ -60,72 +71,134 @@ export function SetRow({ set, onChange, onDelete }: Props) {
     if (!isNaN(n)) onChange({ rpe: n });
   };
 
+  const [showEffort, setShowEffort] = useState(
+    set.rpe != null || set.rir != null || Boolean(set.failure),
+  );
   return (
-    <View style={{ borderBottomWidth: 1, borderBottomColor: colors["surface-border"], paddingVertical: 10 }}>
-      {/* Primary row: set# | weight | × | reps | delete */}
-      <View className="flex-row items-center" style={{ gap: 8 }}>
+    <View
+      style={{
+        borderBottomWidth: 1,
+        borderBottomColor: colors["surface-border"],
+        paddingVertical: 10,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <Text
-          className="text-ink-mute text-sm text-center"
-          style={{ width: 20 }}
+          className="font-sans"
+          style={{
+            width: 34,
+            textAlign: "center",
+            color: colors["ink-soft"],
+            fontSize: 14,
+          }}
         >
-          {set.set_number}
+          {String(set.set_number).padStart(2, "0")}
         </Text>
-
-        <View
-          className="flex-1 flex-row items-center justify-center bg-surface-elevated rounded-lg"
-          style={{ paddingVertical: 11, gap: 5 }}
+        <TextInput
+          className="font-sans"
+          accessibilityLabel={`Peso da série ${set.set_number}`}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 48,
+            padding: 10,
+            textAlign: "center",
+            backgroundColor: colors["surface"],
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: colors["surface-border"],
+            fontSize: 20,
+            color: colors["ink"],
+          }}
+          value={weightText}
+          placeholder="0"
+          placeholderTextColor={colors["ink-faint"]}
+          keyboardType="decimal-pad"
+          onChangeText={handleWeightChange}
+        />
+        <TextInput
+          className="font-sans"
+          accessibilityLabel={`Repetições da série ${set.set_number}`}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 48,
+            padding: 10,
+            textAlign: "center",
+            backgroundColor: colors["surface"],
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: colors["surface-border"],
+            fontSize: 20,
+            color: colors["ink"],
+          }}
+          value={repsText}
+          placeholder="0"
+          placeholderTextColor={colors["ink-faint"]}
+          keyboardType="decimal-pad"
+          onChangeText={handleRepsChange}
+        />
+        <Button
+          accessibilityLabel={`Excluir série ${set.set_number}`}
+          onPress={onDelete}
+          style={{ width: 36, height: 44, borderRadius: 18 }}
         >
-          <TextInput
-            className="text-ink text-sm"
-            style={{ textAlign: 'right', minWidth: 26, padding: 0 }}
-            value={weightText}
-            placeholder="0"
-            placeholderTextColor={colors["ink-faint"]}
-            keyboardType="decimal-pad"
-            onChangeText={handleWeightChange}
+          <MaterialCommunityIcons
+            name="trash-can-outline"
+            size={18}
+            color={colors["ink-soft"]}
           />
-          <Text className="text-ink-mute text-xs">kg</Text>
-        </View>
-
-        <Text className="text-ink-faint text-sm">×</Text>
-
-        <View
-          className="flex-1 flex-row items-center justify-center bg-surface-elevated rounded-lg"
-          style={{ paddingVertical: 11, gap: 5 }}
-        >
-          <TextInput
-            className="text-ink text-sm"
-            style={{ textAlign: 'right', minWidth: 22, padding: 0 }}
-            value={repsText}
-            placeholder="0"
-            placeholderTextColor={colors["ink-faint"]}
-            keyboardType="decimal-pad"
-            onChangeText={handleRepsChange}
-          />
-          <Text className="text-ink-mute text-xs">reps</Text>
-        </View>
-
-        <TouchableOpacity onPress={onDelete} hitSlop={8} style={{ padding: 6 }}>
-          <MaterialCommunityIcons name="trash-can-outline" size={16} color={colors["ink-mute"]} />
-        </TouchableOpacity>
+        </Button>
       </View>
-
-      {/* Secondary row: RPE + RIR */}
-      <View className="flex-row items-center mt-2.5" style={{ gap: 16, paddingLeft: 28 }}>
-        {/* RPE */}
-        <View className="flex-row items-center" style={{ gap: 8 }}>
-          <Text style={{ color: colors["ink-mute"], fontSize: 10, fontWeight: '700', letterSpacing: 0.8 }}>
+      <Button
+        accessibilityLabel={`Esforço da série ${set.set_number}`}
+        accessibilityState={{ expanded: showEffort }}
+        onPress={() => setShowEffort((value) => !value)}
+        className="justify-start"
+        style={{ marginLeft: 44, minHeight: 36, gap: 5 }}
+      >
+        <Text
+          className="font-sans"
+          style={{ color: colors["ink-soft"], fontSize: 12 }}
+        >
+          Esforço{set.rpe != null ? ` · RPE ${set.rpe}` : ""}
+          {set.rir != null ? ` · RIR ${set.rir}` : ""}
+          {set.failure ? " · Falha" : ""}
+        </Text>
+        <MaterialCommunityIcons
+          name={showEffort ? "chevron-up" : "chevron-down"}
+          size={16}
+          color={colors["ink-soft"]}
+        />
+      </Button>
+      {showEffort && (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 10,
+            marginLeft: 44,
+            paddingBottom: 4,
+          }}
+        >
+          <Text
+            className="font-sans"
+            style={{ fontSize: 12, color: colors["ink-soft"] }}
+          >
             RPE
           </Text>
           <TextInput
+            className="font-sans"
+            accessibilityLabel={`RPE da série ${set.set_number}`}
             style={{
               color: colors["ink"],
-              fontSize: 13,
+              fontSize: 14,
               width: 44,
-              textAlign: 'center',
-              backgroundColor: colors["surface-elevated"],
+              minHeight: 44,
+              textAlign: "center",
+              backgroundColor: colors["surface"],
               borderRadius: 8,
-              paddingVertical: 8,
             }}
             value={rpeText}
             placeholder="—"
@@ -133,64 +206,63 @@ export function SetRow({ set, onChange, onDelete }: Props) {
             keyboardType="decimal-pad"
             onChangeText={handleRpeChange}
           />
-        </View>
-
-        {/* RIR */}
-        <View className="flex-row items-center" style={{ gap: 8 }}>
-          <Text style={{ color: colors["ink-mute"], fontSize: 10, fontWeight: '700', letterSpacing: 0.8 }}>
+          <Text
+            className="font-sans"
+            style={{ fontSize: 12, color: colors["ink-soft"] }}
+          >
             RIR
           </Text>
           <TextInput
+            className="font-sans"
+            accessibilityLabel={`RIR da série ${set.set_number}`}
             style={{
               color: colors["ink"],
-              fontSize: 13,
+              fontSize: 14,
               width: 44,
-              textAlign: 'center',
-              backgroundColor: colors["surface-elevated"],
+              minHeight: 44,
+              textAlign: "center",
+              backgroundColor: colors["surface"],
               borderRadius: 8,
-              paddingVertical: 8,
             }}
             value={set.rir != null ? String(set.rir) : ""}
             placeholder="—"
             placeholderTextColor={colors["ink-faint"]}
             keyboardType="number-pad"
-            onChangeText={(v) => {
-              if (v === "") { onChange({ rir: null }); return; }
-              const n = parseInt(v, 10);
-              if (!isNaN(n)) onChange({ rir: Math.max(0, n) });
+            onChangeText={(value) => {
+              if (value === "") {
+                onChange({ rir: null });
+                return;
+              }
+              const number = parseInt(value, 10);
+              if (!isNaN(number)) onChange({ rir: Math.max(0, number) });
             }}
           />
-        </View>
-
-        {/* Falha: a real failed rep, distinct from RIR 0 (which is just "maybe") */}
-        <TouchableOpacity
-          onPress={() => onChange({ failure: set.failure ? 0 : 1 })}
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 5,
-            paddingVertical: 8,
-            paddingHorizontal: 10,
-            borderRadius: 8,
-            backgroundColor: set.failure ? colors["accent-red"] : colors["surface-elevated"],
-          }}
-        >
-          <MaterialCommunityIcons
-            name="close-octagon-outline"
-            size={13}
-            color={set.failure ? colors["brand-ink"] : colors["ink-mute"]}
-          />
-          <Text
+          <Button
+            accessibilityLabel={`Falha na série ${set.set_number}`}
+            accessibilityState={{ checked: Boolean(set.failure) }}
+            onPress={() => onChange({ failure: set.failure ? 0 : 1 })}
             style={{
-              fontSize: 11,
-              fontWeight: "700",
-              color: set.failure ? colors["brand-ink"] : colors["ink-mute"],
+              minHeight: 44,
+              paddingHorizontal: 10,
+              borderRadius: 8,
+              backgroundColor: set.failure
+                ? colors["accent-red-soft"]
+                : colors["surface"],
             }}
           >
-            Falha
-          </Text>
-        </TouchableOpacity>
-      </View>
+            <Text
+              className="font-sans"
+              style={{
+                color: set.failure ? colors["accent-red"] : colors["ink-soft"],
+                fontSize: 12,
+                fontWeight: "600",
+              }}
+            >
+              Falha
+            </Text>
+          </Button>
+        </View>
+      )}
     </View>
   );
 }

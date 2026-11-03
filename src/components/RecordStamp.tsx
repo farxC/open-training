@@ -35,14 +35,12 @@ const STAMP_COPY = {
   },
 } as const satisfies Record<StampTone, unknown>;
 
-/** NOVO is the odd one out: a saturated fill rather than a tint, so its label
- *  takes brand-ink. A fixed white would fall to 2.21:1 once the dark scheme
- *  lightens accent-green. */
+/** Records are gold; a stale one cools to slate. */
 function stampColors(colors: ThemeColors): Record<StampTone, { bg: string; ink: string }> {
   return {
-    new: { bg: colors["accent-green"], ink: colors["brand-ink"] },
-    hot: { bg: colors["accent-amber-soft"], ink: colors["accent-amber-ink"] },
-    cold: { bg: colors["cold-soft"], ink: colors["cold-ink"] },
+    new: { bg: colors["accent-amber-soft"], ink: colors["accent-amber"] },
+    hot: { bg: colors["accent-amber-soft"], ink: colors["accent-amber"] },
+    cold: { bg: colors["secondary-soft"], ink: colors["secondary"] },
   };
 }
 
@@ -82,7 +80,7 @@ export function Stamp({ tone, isActive, onActivate }: StampProps) {
         }}
       >
         <MaterialCommunityIcons name={icon} size={8} color={ink} />
-        <Text style={{ color: ink, fontSize: 9, fontWeight: "700", letterSpacing: 0.5 }}>
+        <Text className="font-sans" style={{ color: ink, fontSize: 9, fontWeight: "700", letterSpacing: 0.5 }}>
           {text}
         </Text>
       </Pressable>
@@ -108,7 +106,7 @@ function StampTooltip({ tone }: { tone: StampTone }) {
         // sentence into a three-word column. Wide enough to hold each meaning in
         // a line or two, and still inside the card on a 340px phone.
         width: 236,
-        backgroundColor: colors["brand-500"],
+        backgroundColor: colors["ink"],
         borderRadius: 9,
         paddingVertical: 8,
         paddingHorizontal: 11,
@@ -128,11 +126,11 @@ function StampTooltip({ tone }: { tone: StampTone }) {
           right: 12,
           width: 7,
           height: 7,
-          backgroundColor: colors["brand-500"],
+          backgroundColor: colors["ink"],
           transform: [{ rotate: "45deg" }],
         }}
       />
-      <Text style={{ color: colors["brand-100"], fontSize: 11, lineHeight: 15 }}>
+      <Text className="font-sans" style={{ color: colors["surface-border"], fontSize: 11, lineHeight: 15 }}>
         {STAMP_COPY[tone].meaning}
       </Text>
     </View>

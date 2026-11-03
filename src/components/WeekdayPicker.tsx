@@ -30,17 +30,17 @@ export function WeekdayPicker({ selected, onToggle, size = "compact" }: Props) {
                 borderRadius: 16,
                 alignItems: "center",
                 justifyContent: "center",
-                backgroundColor: on ? colors["brand-500"] : colors["surface-card"],
+                backgroundColor: on ? colors["ink"] : colors["surface-card"],
                 borderWidth: 1.5,
-                borderColor: on ? colors["brand-500"] : colors["surface-border"],
-                shadowColor: colors["shadow"],
+                borderColor: on ? colors["ink"] : colors["surface-border"],
+                shadowColor: colors["ink"],
                 shadowOpacity: on ? 0.2 : 0,
                 shadowRadius: 8,
                 shadowOffset: { width: 0, height: 4 },
                 elevation: on ? 3 : 0,
               }}
             >
-              <Text style={{ color: on ? colors["brand-ink"] : colors["ink"], fontSize: 14, fontWeight: "700" }}>
+              <Text className="font-sans" style={{ color: on ? colors["surface-card"] : colors["ink"], fontSize: 14, fontWeight: "700" }}>
                 {LABELS[wd]}
               </Text>
             </TouchableOpacity>
@@ -63,12 +63,12 @@ export function WeekdayPicker({ selected, onToggle, size = "compact" }: Props) {
               paddingVertical: 8,
               borderRadius: 8,
               alignItems: "center",
-              backgroundColor: on ? colors["brand-500"] : "transparent",
+              backgroundColor: on ? colors["ink"] : "transparent",
               borderWidth: 1,
-              borderColor: on ? colors["brand-500"] : colors["surface-border"],
+              borderColor: on ? colors["ink"] : colors["surface-border"],
             }}
           >
-            <Text style={{ color: on ? colors["brand-ink"] : colors["ink-mute"], fontSize: 11, fontWeight: "600" }}>
+            <Text className="font-sans" style={{ color: on ? colors["surface-card"] : colors["ink-soft"], fontSize: 11, fontWeight: "600" }}>
               {LABELS[wd]}
             </Text>
           </TouchableOpacity>

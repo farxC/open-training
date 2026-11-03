@@ -33,7 +33,7 @@ export function CoverPhotoPicker({ uri, onChange, height = 140, editable = false
       {uri ? (
         <Image source={{ uri }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
       ) : editable ? (
-        <MaterialCommunityIcons name="image-plus" size={28} color={colors["ink-mute"]} />
+        <MaterialCommunityIcons name="image-plus" size={28} color={colors["ink-soft"]} />
       ) : null}
     </TouchableOpacity>
   );

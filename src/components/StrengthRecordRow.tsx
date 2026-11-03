@@ -13,7 +13,7 @@ import type { StrengthRecord } from "@/types";
 import { daysSinceRecord, formatAgo, medalFor, type StampTone } from "@/utils/recordsGamification";
 import { useTheme } from "@/theme";
 
-const MONO = "JetBrains Mono, Menlo, Courier New, monospace";
+const MONO = "JetBrains Mono";
 /** Past this the stagger stops paying for itself and just delays the tail. */
 const MAX_STAGGERED = 6;
 
@@ -84,7 +84,7 @@ export function StrengthRecordRow({
         <View
           style={{
             width: 3,
-            backgroundColor: medal ? colors[medal.ring] : colors["surface-elevated"],
+            backgroundColor: medal?.ring ?? colors["surface-elevated"],
             borderTopLeftRadius: 12,
             borderBottomLeftRadius: 12,
           }}
@@ -97,14 +97,14 @@ export function StrengthRecordRow({
               width: 26,
               height: 26,
               borderRadius: 13,
-              backgroundColor: medal ? colors[medal.bg] : colors["surface"],
+              backgroundColor: medal?.bg ?? colors["surface"],
               borderWidth: medal ? 1.5 : 1,
-              borderColor: medal ? colors[medal.ring] : colors["brand-100"],
+              borderColor: medal?.ring ?? colors["surface-border"],
             }}
           >
             <Text
               style={{
-                color: medal ? colors[medal.ink] : colors["brand-300"],
+                color: medal?.ink ?? colors["ink-faint"],
                 fontSize: 11,
                 fontWeight: "700",
                 fontFamily: MONO,
@@ -121,7 +121,7 @@ export function StrengthRecordRow({
             {/* Raised too: the load sits on the line *after* this one, so with
                 equal stacking the "kg" would paint straight over the bubble. */}
             <View className="flex-row items-center" style={[{ gap: 5 }, raised]}>
-              <Text
+              <Text className="font-sans"
                 style={{
                   color: colors["ink"],
                   fontSize: 11,
@@ -144,7 +144,7 @@ export function StrengthRecordRow({
             </View>
 
             <View className="flex-row items-baseline" style={{ gap: 4 }}>
-              <Text className="text-ink-mute text-xs" numberOfLines={1} style={{ flex: 1 }}>
+              <Text className="font-sans text-ink-mute text-xs" numberOfLines={1} style={{ flex: 1 }}>
                 {record.reps_at_max} {record.reps_at_max === 1 ? "rep" : "reps"}
                 {days != null ? ` · ${formatAgo(days)}` : ""}
               </Text>
@@ -159,13 +159,13 @@ export function StrengthRecordRow({
               >
                 {record.max_weight_kg}
               </Text>
-              <Text className="text-ink-mute" style={{ fontSize: 10 }}>
+              <Text className="font-sans text-ink-mute" style={{ fontSize: 10 }}>
                 kg
               </Text>
             </View>
           </View>
 
-          <MaterialCommunityIcons name="chevron-right" size={18} color={colors["brand-200"]} />
+          <MaterialCommunityIcons name="chevron-right" size={18} color={colors["surface-border"]} />
         </View>
       </TouchableOpacity>
     </Animated.View>

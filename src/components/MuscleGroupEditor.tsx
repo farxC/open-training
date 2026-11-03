@@ -35,7 +35,7 @@ export function MuscleGroupEditor({ value, onChange, title = "Grupo muscular" }:
 
   return (
     <View>
-      <Text className="text-ink-mute text-xs mb-2" style={{ letterSpacing: 1, fontWeight: "700" }}>
+      <Text className="font-sans text-ink-mute text-xs mb-2" style={{ letterSpacing: 1, fontWeight: "700" }}>
         {title.toUpperCase()}
       </Text>
       <View className="flex-row flex-wrap mb-4" style={{ gap: 8 }}>
@@ -47,12 +47,12 @@ export function MuscleGroupEditor({ value, onChange, title = "Grupo muscular" }:
                 className="px-3 py-1.5 rounded-full"
                 style={{
                   borderWidth: 1,
-                  borderColor: on ? colors["brand-500"] : colors["surface-border"],
-                  backgroundColor: on ? colors["brand-500"] : "transparent",
+                  borderColor: on ? colors["ink"] : colors["surface-border"],
+                  backgroundColor: on ? colors["ink"] : "transparent",
                 }}
                 onPress={() => toggle(mg)}
               >
-                <Text style={{ color: on ? colors["brand-ink"] : colors["ink-mute"], fontSize: 12, fontWeight: "600" }}>
+                <Text className="font-sans" style={{ color: on ? colors["surface-card"] : colors["ink-soft"], fontSize: 12, fontWeight: "600" }}>
                   {MUSCLE_LABELS[mg]}
                 </Text>
               </TouchableOpacity>

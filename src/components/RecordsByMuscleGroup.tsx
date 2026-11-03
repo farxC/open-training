@@ -27,7 +27,7 @@ import {
   type StampTone,
 } from "@/utils/recordsGamification";
 
-const MONO = "JetBrains Mono, Menlo, Courier New, monospace";
+const MONO = "JetBrains Mono";
 
 interface Props {
   groups: MuscleRecordGroup[];
@@ -146,8 +146,8 @@ function MuscleShelf({
 
   // Open shelves invert to ink — the case swings open and the group you are
   // reading is unmistakable against the paper around it.
-  const titleColor = isOpen ? colors["surface"] : colors.ink;
-  const mutedColor = isOpen ? colors["brand-300"] : colors["ink-mute"];
+  const titleColor = isOpen ? colors["surface"] : colors["ink"];
+  const mutedColor = isOpen ? colors["ink-faint"] : colors["ink-soft"];
 
   return (
     // A bubble opened on the last row hangs past this shelf and into the next
@@ -160,7 +160,7 @@ function MuscleShelf({
         accessibilityState={{ expanded: isOpen }}
         accessibilityLabel={`${groupLabel(group.muscle_group)}, ${group.records.length} records`}
         className="rounded-2xl px-3.5 py-3"
-        style={{ backgroundColor: isOpen ? colors.ink : colors["surface-card"] }}
+        style={{ backgroundColor: isOpen ? colors["ink"] : colors["surface-card"] }}
       >
         <View className="flex-row items-center" style={{ gap: 10 }}>
           <View
@@ -171,12 +171,12 @@ function MuscleShelf({
               borderRadius: 9,
               backgroundColor: isOpen ? withAlpha(colors["brand-ink"], 0.08) : colors["surface"],
               borderWidth: 1,
-              borderColor: isOpen ? withAlpha(colors["brand-ink"], 0.18) : colors["brand-100"],
+              borderColor: isOpen ? withAlpha(colors["brand-ink"], 0.18) : colors["surface-border"],
             }}
           >
             <Text
               style={{
-                color: isOpen ? colors["surface"] : colors["brand-400"],
+                color: isOpen ? colors["surface"] : colors["ink-soft"],
                 fontSize: 11,
                 fontWeight: "700",
                 fontFamily: MONO,
@@ -187,7 +187,7 @@ function MuscleShelf({
             </Text>
           </View>
 
-          <Text
+          <Text className="font-sans"
             style={{ color: titleColor, fontSize: 13, fontWeight: "700", letterSpacing: 0.8, flex: 1 }}
             numberOfLines={1}
           >
@@ -209,7 +209,7 @@ function MuscleShelf({
                 size={9}
                 color={isOpen ? colors["gold-soft"] : colors["gold-ink"]}
               />
-              <Text
+              <Text className="font-sans"
                 style={{
                   color: isOpen ? colors["gold-soft"] : colors["gold-ink"],
                   fontSize: 10,
@@ -229,7 +229,7 @@ function MuscleShelf({
               paddingVertical: 2,
             }}
           >
-            <Text style={{ color: mutedColor, fontSize: 10, fontWeight: "600" }}>
+            <Text className="font-sans" style={{ color: mutedColor, fontSize: 10, fontWeight: "600" }}>
               {group.records.length} {group.records.length === 1 ? "record" : "records"}
             </Text>
           </View>
@@ -238,7 +238,7 @@ function MuscleShelf({
             <MaterialCommunityIcons
               name="chevron-down"
               size={18}
-              color={isOpen ? colors["brand-300"] : colors["ink-faint"]}
+              color={isOpen ? colors["ink-faint"] : colors["ink-faint"]}
             />
           </Animated.View>
         </View>
@@ -248,7 +248,7 @@ function MuscleShelf({
             {/* The shelf front: what's crowning this group right now. */}
             <View className="flex-row items-baseline mt-3" style={{ gap: 7 }}>
               <MaterialCommunityIcons name="trophy-variant" size={12} color={colors["gold"]} />
-              <Text style={{ color: mutedColor, fontSize: 12, flex: 1 }} numberOfLines={1}>
+              <Text className="font-sans" style={{ color: mutedColor, fontSize: 12, flex: 1 }} numberOfLines={1}>
                 {crown.exercise_name}
               </Text>
               <Text
@@ -256,7 +256,7 @@ function MuscleShelf({
               >
                 {crown.max_weight_kg}
               </Text>
-              <Text style={{ color: mutedColor, fontSize: 10 }}>kg</Text>
+              <Text className="font-sans" style={{ color: mutedColor, fontSize: 10 }}>kg</Text>
             </View>
 
             {/* Climb to the next round plate. */}
@@ -279,13 +279,13 @@ function MuscleShelf({
                 {milestone.justHit ? (
                   <MaterialCommunityIcons name="star-four-points" size={9} color={colors["gold"]} />
                 ) : null}
-                <Text style={{ color: mutedColor, fontSize: 9, fontWeight: "700", letterSpacing: 1 }}>
+                <Text className="font-sans" style={{ color: mutedColor, fontSize: 9, fontWeight: "700", letterSpacing: 1 }}>
                   {milestone.justHit
                     ? `${formatKg(milestone.previous)} KG BATIDOS · PRÓXIMA ${formatKg(milestone.next)}`
                     : `PRÓXIMA MARCA ${formatKg(milestone.next)} KG`}
                 </Text>
               </View>
-              <Text style={{ color: mutedColor, fontSize: 10 }}>
+              <Text className="font-sans" style={{ color: mutedColor, fontSize: 10 }}>
                 faltam {formatKg(milestone.next - crown.max_weight_kg)} kg
               </Text>
             </View>
@@ -300,7 +300,7 @@ function MuscleShelf({
             marginLeft: 15,
             paddingLeft: 11,
             borderLeftWidth: 1.5,
-            borderLeftColor: colors["brand-100"],
+            borderLeftColor: colors["surface-border"],
           }}
         >
           {group.records.map((record, index) => (
@@ -337,17 +337,17 @@ function EmptyCase() {
           height: 44,
           borderRadius: 22,
           borderWidth: 1.5,
-          borderColor: colors["brand-100"],
+          borderColor: colors["surface-border"],
           backgroundColor: colors["surface"],
           marginBottom: 10,
         }}
       >
         <MaterialCommunityIcons name="trophy-outline" size={20} color={colors["ink-faint"]} />
       </View>
-      <Text style={{ color: colors.ink, fontSize: 13, fontWeight: "700", letterSpacing: 0.5 }}>
+      <Text className="font-sans" style={{ color: colors["ink"], fontSize: 13, fontWeight: "700", letterSpacing: 0.5 }}>
         Vitrine vazia
       </Text>
-      <Text className="text-ink-mute text-xs text-center" style={{ marginTop: 4, lineHeight: 17 }}>
+      <Text className="font-sans text-ink-mute text-xs text-center" style={{ marginTop: 4, lineHeight: 17 }}>
         Registre uma série com carga e o primeiro record aparece aqui.
       </Text>
     </View>

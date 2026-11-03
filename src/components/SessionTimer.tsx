@@ -53,7 +53,7 @@ export function SessionTimer({ startTime, onStart }: SessionTimerProps) {
         onPress={onStart}
         activeOpacity={0.85}
       >
-        <Text className="text-brand-ink text-sm font-semibold">Iniciar sessão</Text>
+        <Text className="font-sans text-brand-ink text-sm font-semibold">Iniciar sessão</Text>
       </TouchableOpacity>
     );
   }
@@ -63,7 +63,7 @@ export function SessionTimer({ startTime, onStart }: SessionTimerProps) {
       className="flex-row items-center justify-center py-3 rounded-xl"
       style={{ gap: 8, borderWidth: 1, borderColor: colors["surface-border"] }}
     >
-      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors["accent-red"] }} />
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors["brand-500"] }} />
       <Text
         className="text-ink font-display font-semibold"
         style={{ fontSize: 18, fontVariant: ["tabular-nums"] }}

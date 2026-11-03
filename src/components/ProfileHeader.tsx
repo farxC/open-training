@@ -71,7 +71,7 @@ export function ProfileHeader({ profile, onUpdate }: Props) {
             justifyContent: "center",
           }}
         >
-          <MaterialCommunityIcons name={editing ? "check" : "pencil-outline"} size={editing ? 18 : 16} color={colors["on-media"]} />
+          <MaterialCommunityIcons name={editing ? "check" : "pencil-outline"} size={editing ? 18 : 16} color={colors["surface-card"]} />
         </TouchableOpacity>
       </View>
 
@@ -81,7 +81,7 @@ export function ProfileHeader({ profile, onUpdate }: Props) {
         <View style={{ marginTop: 10 }}>
           {editing ? (
             <>
-              <Text className="text-ink-mute" style={{ fontSize: 10.5, fontWeight: "600", marginBottom: 4 }}>
+              <Text className="font-sans text-ink-mute" style={{ fontSize: 10.5, fontWeight: "600", marginBottom: 4 }}>
                 Nome
               </Text>
               <TextInput
@@ -89,14 +89,14 @@ export function ProfileHeader({ profile, onUpdate }: Props) {
                 onChangeText={(v) => onUpdate({ name: v })}
                 placeholder="Seu nome"
                 placeholderTextColor={colors["ink-faint"]}
-                className="text-ink rounded-xl px-3 py-2"
-                style={{ backgroundColor: colors["surface"], borderWidth: 1, borderColor: colors["brand-100"], fontSize: 15 }}
+                className="font-sans text-ink rounded-xl px-3 py-2"
+                style={{ backgroundColor: colors["surface"], borderWidth: 1, borderColor: colors["surface-border"], fontSize: 15 }}
               />
             </>
           ) : (
             <Text
               className="font-display font-semibold text-2xl"
-              style={{ letterSpacing: -0.6, color: profile.name ? colors["ink"] : colors["ink-mute"] }}
+              style={{ letterSpacing: -0.6, color: profile.name ? colors["ink"] : colors["ink-soft"] }}
             >
               {profile.name || "Sem nome definido"}
             </Text>
@@ -106,37 +106,37 @@ export function ProfileHeader({ profile, onUpdate }: Props) {
         <View style={{ marginTop: editing ? 10 : 2 }}>
           {editing ? (
             <>
-              <Text className="text-ink-mute" style={{ fontSize: 10.5, fontWeight: "600", marginBottom: 4 }}>
+              <Text className="font-sans text-ink-mute" style={{ fontSize: 10.5, fontWeight: "600", marginBottom: 4 }}>
                 Usuário
               </Text>
               <View
                 className="flex-row items-center rounded-xl px-3"
-                style={{ backgroundColor: colors["surface"], borderWidth: 1, borderColor: colors["brand-100"] }}
+                style={{ backgroundColor: colors["surface"], borderWidth: 1, borderColor: colors["surface-border"] }}
               >
-                <Text className="text-ink-mute text-sm">@</Text>
+                <Text className="font-sans text-ink-mute text-sm">@</Text>
                 <TextInput
                   value={profile.username ?? ""}
                   onChangeText={(v) => onUpdate({ username: v })}
                   placeholder="usuario"
                   placeholderTextColor={colors["ink-faint"]}
                   autoCapitalize="none"
-                  className="text-ink flex-1 py-2"
+                  className="font-sans text-ink flex-1 py-2"
                   style={{ fontSize: 14 }}
                 />
               </View>
             </>
           ) : profile.username ? (
-            <Text className="text-ink-mute text-sm">@{profile.username}</Text>
+            <Text className="font-sans text-ink-mute text-sm">@{profile.username}</Text>
           ) : null}
         </View>
 
         <View style={{ marginTop: 14, gap: 10 }}>
           <View className="flex-row items-center justify-between">
-            <Text className="text-ink-mute text-xs">Data de nascimento</Text>
+            <Text className="font-sans text-ink-mute text-xs">Data de nascimento</Text>
             {editing ? (
               <DateField value={profile.birthdate} onChange={(iso) => onUpdate({ birthdate: iso })} />
             ) : (
-              <Text className="text-ink-soft text-sm font-medium">
+              <Text className="font-sans text-ink-soft text-sm font-medium">
                 {profile.birthdate
                   ? `${formatShortDate(profile.birthdate)} · ${formatDurationSince(profile.birthdate)}`
                   : "Não informado"}
@@ -145,14 +145,14 @@ export function ProfileHeader({ profile, onUpdate }: Props) {
           </View>
 
           <View className="flex-row items-center justify-between">
-            <Text className="text-ink-mute text-xs">Treinando desde</Text>
+            <Text className="font-sans text-ink-mute text-xs">Treinando desde</Text>
             {editing ? (
               <DateField
                 value={profile.training_start_date}
                 onChange={(iso) => onUpdate({ training_start_date: iso })}
               />
             ) : (
-              <Text className="text-ink-soft text-sm font-medium">
+              <Text className="font-sans text-ink-soft text-sm font-medium">
                 {profile.training_start_date
                   ? `${formatShortDate(profile.training_start_date)} · ${formatDurationSince(profile.training_start_date)}`
                   : "Não informado"}
@@ -161,8 +161,8 @@ export function ProfileHeader({ profile, onUpdate }: Props) {
           </View>
 
           <View className="flex-row items-center justify-between">
-            <Text className="text-ink-mute text-xs">Usando o app desde</Text>
-            <Text className="text-ink-soft text-sm">{formatLongDate(profile.created_at.slice(0, 10))}</Text>
+            <Text className="font-sans text-ink-mute text-xs">Usando o app desde</Text>
+            <Text className="font-sans text-ink-soft text-sm">{formatLongDate(profile.created_at.slice(0, 10))}</Text>
           </View>
         </View>
       </View>

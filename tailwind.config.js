@@ -79,6 +79,12 @@ module.exports = {
         pewter: { DEFAULT: ref("pewter"), soft: ref("pewter-soft"), ink: ref("pewter-ink") },
         copper: { DEFAULT: ref("copper"), soft: ref("copper-soft"), ink: ref("copper-ink") },
         cold: { soft: ref("cold-soft"), ink: ref("cold-ink") },
+        secondary: {
+          DEFAULT: ref("secondary"),
+          soft: ref("secondary-soft"),
+          light: ref("secondary-light"),
+        },
+        neutral: { DEFAULT: ref("neutral"), line: ref("neutral-line") },
         "on-media": ref("on-media"),
         dot: {
           musculacao: ref("dot-musculacao"),

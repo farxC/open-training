@@ -49,7 +49,7 @@ interface ChipProps {
 function Chip({ modality, active, onPress, block = false, fill = false }: ChipProps) {
   const { colors } = useTheme();
   const { pressed, hovered, handlers } = useInteractionState();
-  const color = active ? colors["brand-ink"] : hovered ? colors["ink-soft"] : block ? colors["ink-soft"] : colors["ink-mute"];
+  const color = active ? colors["surface-card"] : hovered ? colors["ink-soft"] : block ? colors["ink-soft"] : colors["ink-soft"];
 
   return (
     <Pressable
@@ -66,11 +66,11 @@ function Chip({ modality, active, onPress, block = false, fill = false }: ChipPr
         paddingHorizontal: block && !fill ? 22 : 14,
         borderRadius: 999,
         borderWidth: 1,
-        borderColor: active ? colors.ink : hovered ? colors["surface-border-strong"] : withAlpha(colors.ink, 0.07),
+        borderColor: active ? colors["ink"] : hovered ? colors["surface-border"] : colors["surface-border"],
         backgroundColor: active
           ? colors.ink
           : pressed
-            ? colors["brand-100"]
+            ? colors["surface-elevated"]
             : hovered
               ? colors["surface-tint"]
               : block
@@ -89,7 +89,7 @@ function Chip({ modality, active, onPress, block = false, fill = false }: ChipPr
       }}
     >
       <MaterialCommunityIcons name={modality.icon as MciName} size={16} color={color} />
-      <Text
+      <Text className="font-sans"
         numberOfLines={1}
         style={{
           fontSize: 13,
@@ -109,7 +109,7 @@ function CategoryCaption({ label }: { label: string }) {
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
-      <Text style={{ fontSize: 9, fontWeight: "700", letterSpacing: 1, color: colors["ink-mute"] }}>
+      <Text className="font-sans" style={{ fontSize: 9, fontWeight: "700", letterSpacing: 1, color: colors["ink-soft"] }}>
         {label.toUpperCase()}
       </Text>
       <View style={{ flex: 1, height: 1, backgroundColor: colors["surface-tint"] }} />
@@ -172,7 +172,7 @@ export function ModalityChips({ value, onChange, layout = "scroll" }: Props) {
             />
           )}
           <Text
-            className="text-ink-faint"
+            className="font-sans text-ink-faint"
             style={{ fontSize: 9, fontWeight: "700", letterSpacing: 1, marginRight: 2 }}
           >
             {cat.label.toUpperCase()}

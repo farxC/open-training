@@ -61,12 +61,12 @@ export function PeriodTabs<T extends string>({ options, value, onChange }: Props
                 paddingVertical: 9,
               }}
             >
-              <Text
+              <Text className="font-sans"
                 numberOfLines={1}
                 style={{
                   fontSize: 13,
                   fontWeight: active ? "700" : "500",
-                  color: active ? colors.ink : colors["ink-mute"],
+                  color: active ? colors["ink"] : colors["ink-soft"],
                   letterSpacing: -0.1,
                 }}
               >
@@ -88,7 +88,7 @@ export function PeriodTabs<T extends string>({ options, value, onChange }: Props
                 top: 0,
                 bottom: 0,
                 left: 0,
-                backgroundColor: colors["brand-500"],
+                backgroundColor: colors["ink"],
                 borderRadius: 1,
               },
               indicatorStyle,

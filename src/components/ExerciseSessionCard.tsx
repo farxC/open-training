@@ -28,8 +28,6 @@ function formatThousands(n: number): string {
   return sign + withDots;
 }
 
-/** Takes the palette rather than reaching for it — a module-level helper has
- *  no hook to call. */
 function intensityColor(
   colors: ThemeColors,
   rpe: number | null,
@@ -38,7 +36,7 @@ function intensityColor(
 ): string {
   if (failure || (rpe != null && rpe >= 9)) return colors["accent-red"];
   if ((rir != null && rir <= 1) || (rpe != null && rpe >= 8)) return colors["accent-amber"];
-  return colors["ink-mute"];
+  return colors["ink-soft"];
 }
 
 export function ExerciseSessionCard({
@@ -68,7 +66,7 @@ export function ExerciseSessionCard({
         borderWidth: 1,
         borderColor: withAlpha(colors.ink, 0.07),
         overflow: "hidden",
-        shadowColor: colors["shadow"],
+        shadowColor: colors["ink"],
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.05,
         shadowRadius: 14,
@@ -83,14 +81,14 @@ export function ExerciseSessionCard({
       >
         <View
           className="items-center justify-center"
-          style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors["brand-500"] }}
+          style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors["ink"] }}
         >
           <Text
             style={{
-              color: colors["brand-ink"],
+              color: colors["surface-card"],
               fontSize: 10,
               fontWeight: "700",
-              fontFamily: "JetBrains Mono, Menlo, Courier New, monospace",
+              fontFamily: "JetBrains Mono",
             }}
           >
             {ordinal}
@@ -107,7 +105,7 @@ export function ExerciseSessionCard({
 
         <Text
           className="text-ink-soft"
-          style={{ fontSize: 12, fontFamily: "JetBrains Mono, Menlo, Courier New, monospace" }}
+          style={{ fontSize: 12, fontFamily: "JetBrains Mono" }}
         >
           {isRunGroup
             ? dist > 0
@@ -128,7 +126,7 @@ export function ExerciseSessionCard({
             accessibilityRole="button"
             accessibilityLabel="Trocar variação"
           >
-            <MaterialCommunityIcons name="source-branch" size={16} color={colors["ink-mute"]} />
+            <MaterialCommunityIcons name="source-branch" size={16} color={colors["ink-soft"]} />
           </TouchableOpacity>
         )}
         <MaterialCommunityIcons name="chevron-right" size={16} color={colors["ink-faint"]} />
@@ -172,32 +170,32 @@ export function ExerciseSessionCard({
                   style={{
                     width: 20,
                     fontSize: 11,
-                    fontFamily: "JetBrains Mono, Menlo, Courier New, monospace",
+                    fontFamily: "JetBrains Mono",
                   }}
                 >
                   {s.set_number}
                 </Text>
 
                 {s.distance_km != null ? (
-                  <Text className="text-ink flex-1" style={{ fontSize: 14 }}>
+                  <Text className="font-sans text-ink flex-1" style={{ fontSize: 14 }}>
                     {formatDistanceValue(s.distance_km, modality)} em {formatClock(s.duration_sec)}
                     {formatEffort(s.pace_sec, modality) ? ` · ${formatEffort(s.pace_sec, modality)}` : ""}
                   </Text>
                 ) : (
-                  <Text className="text-ink flex-1" style={{ fontSize: 14 }}>
+                  <Text className="font-sans text-ink flex-1" style={{ fontSize: 14 }}>
                     <Text
                       style={{
-                        fontFamily: "JetBrains Mono, Menlo, Courier New, monospace",
+                        fontFamily: "JetBrains Mono",
                         fontWeight: isBest ? "700" : "400",
                       }}
                     >
                       {s.weight_kg}
                     </Text>
-                    <Text className="text-ink-mute"> kg × </Text>
-                    <Text style={{ fontFamily: "JetBrains Mono, Menlo, Courier New, monospace" }}>
+                    <Text className="font-sans text-ink-mute"> kg × </Text>
+                    <Text style={{ fontFamily: "JetBrains Mono" }}>
                       {s.reps}
                     </Text>
-                    <Text className="text-ink-mute"> reps</Text>
+                    <Text className="font-sans text-ink-mute"> reps</Text>
                   </Text>
                 )}
 
@@ -219,7 +217,7 @@ export function ExerciseSessionCard({
                       paddingVertical: 2,
                     }}
                   >
-                    <Text
+                    <Text className="font-sans"
                       style={{
                         color: intensityColor(colors, s.rpe, s.rir, s.failure),
                         fontSize: 10,

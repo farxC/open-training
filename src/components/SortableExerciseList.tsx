@@ -87,7 +87,7 @@ function Row<T>({
 
   const dragHandleIcon = (
     <View style={{ padding: 8 }}>
-      <MaterialCommunityIcons name="drag-horizontal-variant" size={20} color={colors["ink-mute"]} />
+      <MaterialCommunityIcons name="drag-horizontal-variant" size={20} color={colors["ink-soft"]} />
     </View>
   );
 

@@ -59,7 +59,7 @@ export default function ExerciseDetailScreen() {
       <SafeAreaView className="flex-1 bg-surface">
         <ScreenHeader title="Exercício" fallbackHref="/" />
         <View className="flex-1 items-center justify-center">
-          <Text className="text-ink-mute">Exercício não encontrado.</Text>
+          <Text className="font-sans text-ink-mute">Exercício não encontrado.</Text>
         </View>
       </SafeAreaView>
     );
@@ -114,11 +114,11 @@ export default function ExerciseDetailScreen() {
                 paddingHorizontal: 8,
                 paddingVertical: 3,
                 borderWidth: 1,
-                borderColor: colors["brand-100"],
+                borderColor: colors["surface-border"],
                 backgroundColor: colors["surface-card"],
               }}
             >
-              <Text style={{ color: colors["ink-soft"], fontSize: 10.5, fontWeight: "600" }}>
+              <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 10.5, fontWeight: "600" }}>
                 {MUSCLE_LABELS[group.muscle_group]}
                 {group.counting_factor !== 1 ? " ½×" : ""}
               </Text>
@@ -136,8 +136,8 @@ export default function ExerciseDetailScreen() {
                 borderColor: colors["surface-border"],
               }}
             >
-              <MaterialCommunityIcons name="archive-outline" size={10} color={colors["ink-mute"]} />
-              <Text style={{ color: colors["ink-mute"], fontSize: 10, fontWeight: "700", letterSpacing: 0.6 }}>
+              <MaterialCommunityIcons name="archive-outline" size={10} color={colors["ink-soft"]} />
+              <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 10, fontWeight: "700", letterSpacing: 0.6 }}>
                 ARQUIVADO
               </Text>
             </View>
@@ -216,12 +216,12 @@ function GhostButton({ label, onPress }: { label: string; onPress: () => void })
         paddingVertical: 3,
         gap: 4,
         borderWidth: 1,
-        borderColor: hovered ? colors["brand-200"] : colors["brand-100"],
+        borderColor: hovered ? colors["surface-border"] : colors["surface-border"],
         backgroundColor: hovered ? colors["surface-elevated"] : colors["surface-card"],
       }}
     >
       <MaterialCommunityIcons name="pencil-outline" size={11} color={colors["ink-soft"]} />
-      <Text style={{ color: colors["ink-soft"], fontSize: 10, fontWeight: "700", letterSpacing: 0.4 }}>
+      <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 10, fontWeight: "700", letterSpacing: 0.4 }}>
         {label}
       </Text>
     </Pressable>
@@ -247,12 +247,12 @@ function VariationLink({ label, onPress }: { label: string; onPress: () => void 
         paddingVertical: 3,
         gap: 4,
         borderWidth: 1,
-        borderColor: hovered ? colors["brand-200"] : colors["brand-100"],
+        borderColor: hovered ? colors["surface-border"] : colors["surface-border"],
         backgroundColor: hovered ? colors["surface-elevated"] : colors["surface-card"],
       }}
     >
       <MaterialCommunityIcons name="source-branch" size={11} color={colors["ink-soft"]} />
-      <Text style={{ color: colors["ink-soft"], fontSize: 10, fontWeight: "700", letterSpacing: 0.4 }}>{label}</Text>
+      <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 10, fontWeight: "700", letterSpacing: 0.4 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -275,7 +275,7 @@ function EditButton({ onPress }: { onPress: () => void }) {
         width: 34,
         height: 34,
         borderWidth: 1,
-        borderColor: hovered ? colors["brand-200"] : colors["brand-100"],
+        borderColor: hovered ? colors["surface-border"] : colors["surface-border"],
         backgroundColor: hovered ? colors["surface-elevated"] : colors["surface-card"],
       }}
     >

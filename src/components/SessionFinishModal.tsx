@@ -45,13 +45,13 @@ export function SessionFinishModal({
             Finalizar sessão
           </Text>
           <TouchableOpacity onPress={onCancel}>
-            <Text className="text-ink-soft text-base">Cancelar</Text>
+            <Text className="font-sans text-ink-soft text-base">Cancelar</Text>
           </TouchableOpacity>
         </View>
 
         <View className="px-4">
           <Text
-            className="text-ink-mute text-xs mb-2"
+            className="font-sans text-ink-mute text-xs mb-2"
             style={{ fontWeight: "700", letterSpacing: 1 }}
           >
             DURAÇÃO (m:ss)
@@ -62,10 +62,10 @@ export function SessionFinishModal({
             placeholder="0:00"
             placeholderTextColor={colors["ink-faint"]}
             keyboardType="numbers-and-punctuation"
-            className="bg-surface-elevated text-ink rounded-xl px-4 py-3 mb-2"
+            className="font-sans bg-surface-elevated text-ink rounded-xl px-4 py-3 mb-2"
             style={{ borderWidth: 1, borderColor: colors["surface-border"], fontSize: 18, textAlign: "center" }}
           />
-          <Text className="text-ink-faint text-xs mb-6" style={{ textAlign: "center" }}>
+          <Text className="font-sans text-ink-faint text-xs mb-6" style={{ textAlign: "center" }}>
             Revise ou ajuste o tempo antes de salvar.
           </Text>
 
@@ -74,7 +74,7 @@ export function SessionFinishModal({
             onPress={handleConfirm}
             activeOpacity={0.85}
           >
-            <Text className="text-brand-ink text-sm font-semibold">Salvar e finalizar</Text>
+            <Text className="font-sans text-brand-ink text-sm font-semibold">Salvar e finalizar</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>

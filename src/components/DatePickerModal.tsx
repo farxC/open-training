@@ -34,7 +34,7 @@ export function DatePickerModal({ visible, title = "Escolher data", selectedDate
             {title}
           </Text>
           <TouchableOpacity onPress={onClose}>
-            <Text className="text-ink-soft text-base">Fechar</Text>
+            <Text className="font-sans text-ink-soft text-base">Fechar</Text>
           </TouchableOpacity>
         </View>
 
@@ -49,10 +49,10 @@ export function DatePickerModal({ visible, title = "Escolher data", selectedDate
 
         <TouchableOpacity
           className="mx-4 mt-6 py-2.5 rounded-xl items-center"
-          style={{ borderWidth: 1, borderColor: colors["surface-border-strong"] }}
+          style={{ borderWidth: 1, borderColor: colors["surface-border"] }}
           onPress={() => onSelect(todayISO())}
         >
-          <Text className="text-ink text-sm font-medium">Hoje</Text>
+          <Text className="font-sans text-ink text-sm font-medium">Hoje</Text>
         </TouchableOpacity>
       </SafeAreaView>
     </Modal>

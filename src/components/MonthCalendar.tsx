@@ -35,20 +35,20 @@ export function MonthCalendar({ monthDate, onMonthChange, selectedDate, onSelect
     <View>
       <View className="flex-row items-center justify-between mb-3">
         <TouchableOpacity onPress={() => onMonthChange(new Date(year, month - 1, 1))} className="px-3 py-2">
-          <Text className="text-ink-mute text-lg">‹</Text>
+          <Text className="font-sans text-ink-mute text-lg">‹</Text>
         </TouchableOpacity>
         <Text className="text-ink font-display font-semibold text-lg">
           {MONTHS[month]} {year}
         </Text>
         <TouchableOpacity onPress={() => onMonthChange(new Date(year, month + 1, 1))} className="px-3 py-2">
-          <Text className="text-ink-mute text-lg">›</Text>
+          <Text className="font-sans text-ink-mute text-lg">›</Text>
         </TouchableOpacity>
       </View>
 
       <View className="flex-row mb-1">
         {WEEKDAYS.map((w) => (
           <View key={w} className="flex-1 items-center">
-            <Text className="text-ink-faint text-xs">{w}</Text>
+            <Text className="font-sans text-ink-faint text-xs">{w}</Text>
           </View>
         ))}
       </View>
@@ -71,14 +71,14 @@ export function MonthCalendar({ monthDate, onMonthChange, selectedDate, onSelect
                   borderRadius: 10,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: isSelected ? colors["brand-500"] : "transparent",
+                  backgroundColor: isSelected ? colors["ink"] : "transparent",
                   borderWidth: isToday && !isSelected ? 1.5 : 0,
-                  borderColor: colors["brand-500"],
+                  borderColor: colors["ink"],
                 }}
               >
-                <Text
+                <Text className="font-sans"
                   style={{
-                    color: isSelected ? colors["brand-ink"] : colors["ink"],
+                    color: isSelected ? colors["surface-card"] : colors["ink"],
                     fontSize: 14,
                     fontWeight: isToday || isSelected ? "700" : "500",
                   }}

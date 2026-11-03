@@ -15,7 +15,7 @@ import { useInteractionState } from "@/hooks/useInteractionState";
 import { EXERCISE_HEAD, splitExerciseRows, type ExerciseTail } from "@/utils/muscleLoad";
 import { useTheme, withAlpha } from "@/theme";
 
-const MONO = "JetBrains Mono, Menlo, Courier New, monospace";
+const MONO = "JetBrains Mono";
 
 /** Lines up under the group row's frequency cluster. */
 const FREQ_COL = 92;
@@ -45,8 +45,8 @@ export function MuscleExerciseList({ rows, cycle }: Props) {
 
   if (rows.length === 0) {
     return (
-      <View style={{ paddingHorizontal: 14, paddingBottom: 12, backgroundColor: colors["surface-raised"] }}>
-        <Text className="text-ink-faint" style={{ fontSize: 11 }}>
+      <View style={{ paddingHorizontal: 14, paddingBottom: 12, backgroundColor: colors["surface"] }}>
+        <Text className="font-sans text-ink-faint" style={{ fontSize: 11 }}>
           Nenhum exercício registrado para este grupo na janela.
         </Text>
       </View>
@@ -54,8 +54,8 @@ export function MuscleExerciseList({ rows, cycle }: Props) {
   }
 
   return (
-    <View style={{ backgroundColor: colors["surface-raised"], paddingBottom: 6 }}>
-      <Text
+    <View style={{ backgroundColor: colors["surface"], paddingBottom: 6 }}>
+      <Text className="font-sans"
         style={{
           color: colors["ink-faint"],
           fontSize: 9,
@@ -131,7 +131,7 @@ function ExerciseRow({
       }}
     >
       <View className="flex-row items-center" style={{ gap: 8 }}>
-        <Text style={{ color: colors["ink-soft"], fontSize: 12, flex: 1 }} numberOfLines={1}>
+        <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 12, flex: 1 }} numberOfLines={1}>
           {row.exercise_name}
         </Text>
 
@@ -150,7 +150,7 @@ function ExerciseRow({
             <ShareBar share={row.share} delay={120 + stagger * STEP} cycle={cycle} />
           </View>
           <Text
-            style={{ color: colors["ink-mute"], fontSize: 10, fontFamily: MONO, width: 30, textAlign: "right" }}
+            style={{ color: colors["ink-soft"], fontSize: 10, fontFamily: MONO, width: 30, textAlign: "right" }}
           >
             {sharePct}%
           </Text>
@@ -159,7 +159,7 @@ function ExerciseRow({
         {/* Sessions counted, not averaged: a movement trained eight times in
             half a year is "8 sessões", never "0,3×/sem". */}
         <View className="flex-row items-center justify-end" style={{ width: FREQ_COL }}>
-          <Text style={{ color: colors["ink-mute"], fontSize: 10 }} numberOfLines={1}>
+          <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 10 }} numberOfLines={1}>
             em <Text style={{ fontFamily: MONO, color: colors["ink-soft"] }}>{row.sessionCount}</Text>{" "}
             {row.sessionCount === 1 ? "sessão" : "sessões"}
           </Text>
@@ -230,15 +230,15 @@ function TailRow({
           <MaterialCommunityIcons
             name={expanded ? "chevron-up" : "chevron-down"}
             size={14}
-            color={colors["ink-mute"]}
+            color={colors["ink-soft"]}
           />
-          <Text style={{ color: colors["ink-mute"], fontSize: 11, flex: 1 }} numberOfLines={1}>
+          <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 11, flex: 1 }} numberOfLines={1}>
             {expanded ? "recolher lista" : `+ outros ${tail.count} exercícios`}
           </Text>
 
           {expanded ? null : (
             <>
-              <Text style={{ color: colors["ink-mute"], fontSize: 10, fontFamily: MONO, marginRight: 2 }}>
+              <Text style={{ color: colors["ink-soft"], fontSize: 10, fontFamily: MONO, marginRight: 2 }}>
                 {sharePct}%
               </Text>
               <Text style={{ color: colors["ink-soft"], fontSize: 12, fontWeight: "700", fontFamily: MONO }}>
@@ -283,7 +283,7 @@ function ShareBar({
       style={{
         height: 5,
         borderRadius: 3,
-        backgroundColor: colors["surface-tint"],
+        backgroundColor: colors["surface-elevated"],
         overflow: "hidden",
       }}
     >
@@ -307,7 +307,7 @@ function HalfBadge() {
         backgroundColor: colors["surface"],
       }}
     >
-      <Text style={{ color: colors["ink-mute"], fontSize: 9, fontWeight: "700", fontFamily: MONO }}>
+      <Text style={{ color: colors["ink-soft"], fontSize: 9, fontWeight: "700", fontFamily: MONO }}>
         ½×
       </Text>
     </View>

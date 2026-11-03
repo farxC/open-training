@@ -42,10 +42,10 @@ export function NumField({
         placeholder="—"
         placeholderTextColor={colors["ink-faint"]}
         keyboardType={integer ? "number-pad" : "decimal-pad"}
-        className="text-ink text-sm text-center"
+        className="font-sans text-ink text-sm text-center"
         style={{ width: 34, flexShrink: 1, minWidth: 0 }}
       />
-      {suffix ? <Text className="text-ink-mute text-xs">{suffix}</Text> : null}
+      {suffix ? <Text className="font-sans text-ink-mute text-xs">{suffix}</Text> : null}
     </View>
   );
 }
@@ -74,10 +74,10 @@ export function TimeField({
         }}
         placeholder={placeholder}
         placeholderTextColor={colors["ink-faint"]}
-        className="text-ink text-sm text-center"
+        className="font-sans text-ink text-sm text-center"
         style={{ width: 44, flexShrink: 1, minWidth: 0 }}
       />
-      {suffix ? <Text className="text-ink-mute text-xs">{suffix}</Text> : null}
+      {suffix ? <Text className="font-sans text-ink-mute text-xs">{suffix}</Text> : null}
     </View>
   );
 }
@@ -127,10 +127,10 @@ export function EffortField({
         placeholder={display.effortPlaceholder}
         placeholderTextColor={colors["ink-faint"]}
         keyboardType={display.effortMode === "speed" ? "decimal-pad" : "default"}
-        className="text-ink text-sm text-center"
+        className="font-sans text-ink text-sm text-center"
         style={{ width: 44, flexShrink: 1, minWidth: 0 }}
       />
-      <Text className="text-ink-mute text-xs">{display.effortSuffix}</Text>
+      <Text className="font-sans text-ink-mute text-xs">{display.effortSuffix}</Text>
     </View>
   );
 }
@@ -180,19 +180,19 @@ export function DistanceTargetFields({
       >
         <TouchableOpacity
           className="px-3 py-1"
-          style={{ backgroundColor: isInterval ? "transparent" : colors["brand-500"] }}
+          style={{ backgroundColor: isInterval ? "transparent" : colors["ink"] }}
           onPress={() => onChange({ run_type: "continuous" })}
         >
-          <Text style={{ color: isInterval ? colors["ink-mute"] : colors["brand-ink"], fontSize: 12, fontWeight: "600" }}>
+          <Text className="font-sans" style={{ color: isInterval ? colors["ink-soft"] : colors["surface-card"], fontSize: 12, fontWeight: "600" }}>
             Contínuo
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           className="px-3 py-1"
-          style={{ backgroundColor: isInterval ? colors["brand-500"] : "transparent" }}
+          style={{ backgroundColor: isInterval ? colors["ink"] : "transparent" }}
           onPress={() => onChange({ run_type: "interval" })}
         >
-          <Text style={{ color: isInterval ? colors["brand-ink"] : colors["ink-mute"], fontSize: 12, fontWeight: "600" }}>
+          <Text className="font-sans" style={{ color: isInterval ? colors["surface-card"] : colors["ink-soft"], fontSize: 12, fontWeight: "600" }}>
             Intervalado
           </Text>
         </TouchableOpacity>
@@ -212,7 +212,7 @@ export function DistanceTargetFields({
               modality={modality}
               onChange={(km) => onChange({ interval_work_km: km })}
             />
-            <Text className="text-ink-faint text-xs">ou</Text>
+            <Text className="font-sans text-ink-faint text-xs">ou</Text>
             <TimeField
               value={value.interval_work_sec}
               onChange={(s) => onChange({ interval_work_sec: s })}
@@ -232,7 +232,7 @@ export function DistanceTargetFields({
             />
           </View>
           {intervalSummary(value, modality) && (
-            <Text className="text-ink-mute text-xs" style={{ flexWrap: "wrap" }}>
+            <Text className="font-sans text-ink-mute text-xs" style={{ flexWrap: "wrap" }}>
               {intervalSummary(value, modality)}
             </Text>
           )}
@@ -251,7 +251,7 @@ export function DistanceTargetFields({
               onChange={(s) => onChange({ target_pace_sec: s })}
             />
           </View>
-          {totalSec != null && <Text className="text-ink-mute text-xs">≈ {formatClock(totalSec)} total</Text>}
+          {totalSec != null && <Text className="font-sans text-ink-mute text-xs">≈ {formatClock(totalSec)} total</Text>}
         </View>
       )}
     </View>

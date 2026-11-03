@@ -219,7 +219,7 @@ function Row<T>({
   const dragHandle = (
     <GestureDetector gesture={pan}>
       <View style={{ padding: 8 }}>
-        <MaterialCommunityIcons name="drag-horizontal-variant" size={20} color={colors["ink-mute"]} />
+        <MaterialCommunityIcons name="drag-horizontal-variant" size={20} color={colors["ink-soft"]} />
       </View>
     </GestureDetector>
   );

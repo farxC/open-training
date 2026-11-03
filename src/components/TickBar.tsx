@@ -35,7 +35,7 @@ export function TickBar({
   value,
   capacity,
   slots,
-  height = 10,
+  height = 6,
   grooveColor,
   delay = 0,
   cycle,

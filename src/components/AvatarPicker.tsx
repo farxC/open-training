@@ -46,7 +46,7 @@ export function AvatarPicker({ uri, onChange, size = 84, editable = false }: Pro
         {uri ? (
           <Image source={{ uri }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
         ) : (
-          <MaterialCommunityIcons name="account" size={size * 0.55} color={colors["ink-mute"]} />
+          <MaterialCommunityIcons name="account" size={size * 0.55} color={colors["ink-soft"]} />
         )}
       </View>
       {editable && (
@@ -65,7 +65,7 @@ export function AvatarPicker({ uri, onChange, size = 84, editable = false }: Pro
             borderColor: colors["surface"],
           }}
         >
-          <MaterialCommunityIcons name="camera-plus-outline" size={size * 0.16} color={colors["on-media"]} />
+          <MaterialCommunityIcons name="camera-plus-outline" size={size * 0.16} color={colors["surface-card"]} />
         </View>
       )}
     </TouchableOpacity>

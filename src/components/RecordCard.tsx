@@ -24,7 +24,7 @@ export function RecordCard({ icon, label, value, sub, isNew, onPress }: Props) {
       {...(onPress ? { onPress, activeOpacity: 0.7 } : {})}
     >
       {/* Left accent bar */}
-      <View style={{ width: 3, backgroundColor: colors["brand-500"] }} />
+      <View style={{ width: 3, backgroundColor: colors["accent-amber"] }} />
 
       <View className="flex-1 flex-row items-center px-3 py-3" style={{ gap: 10 }}>
         {/* Icon chip */}
@@ -38,8 +38,8 @@ export function RecordCard({ icon, label, value, sub, isNew, onPress }: Props) {
         {/* Label / sub column */}
         <View className="flex-1">
           <View className="flex-row items-center" style={{ gap: 6 }}>
-            <Text
-              style={{ color: colors["ink-mute"], fontSize: 9, fontWeight: "700", letterSpacing: 1.2 }}
+            <Text className="font-sans"
+              style={{ color: colors["ink-soft"], fontSize: 9, fontWeight: "700", letterSpacing: 1.2 }}
               numberOfLines={1}
             >
               {label.toUpperCase()}
@@ -47,14 +47,14 @@ export function RecordCard({ icon, label, value, sub, isNew, onPress }: Props) {
             {isNew ? (
               <View
                 className="rounded-full items-center justify-center"
-                style={{ backgroundColor: colors["accent-green-soft"], paddingHorizontal: 6, paddingVertical: 1 }}
+                style={{ backgroundColor: colors["accent-amber-soft"], paddingHorizontal: 6, paddingVertical: 1 }}
               >
-                <Text style={{ color: colors["accent-green-ink"], fontSize: 9, fontWeight: "700" }}>NOVO</Text>
+                <Text className="font-sans" style={{ color: colors["accent-amber"], fontSize: 9, fontWeight: "700" }}>NOVO</Text>
               </View>
             ) : null}
           </View>
           {sub ? (
-            <Text className="text-ink-mute text-xs mt-0.5" numberOfLines={1}>
+            <Text className="font-sans text-ink-mute text-xs mt-0.5" numberOfLines={1}>
               {sub}
             </Text>
           ) : null}
@@ -66,7 +66,7 @@ export function RecordCard({ icon, label, value, sub, isNew, onPress }: Props) {
             color: colors["ink"],
             fontSize: 20,
             fontWeight: "700",
-            fontFamily: "JetBrains Mono, Menlo, Courier New, monospace",
+            fontFamily: "JetBrains Mono",
           }}
           numberOfLines={1}
         >
