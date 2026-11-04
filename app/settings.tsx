@@ -7,6 +7,8 @@ import { pickImportFile } from "@/db/importFile";
 import { validateExportPayload } from "@/db/importExport";
 import { applyImport } from "@/db/importExportApply";
 import { notify } from "@/components/AppModal";
+import { router } from "expo-router";
+import { ActionButton } from "@/components/ui/ActionButton";
 import { useTheme } from "@/theme";
 
 function SectionLabel({ children }: { children: string }) {
@@ -72,6 +74,14 @@ export default function SettingsScreen() {
           <ThemePicker />
         </View>
 
+        <View style={{ marginBottom: 20, gap: 8 }}>
+          <Text className="font-sans text-ink font-semibold">Relógio e corridas</Text>
+          <ActionButton label="Importar do Health Connect" icon="watch" disabled={busy !== null}
+            onPress={() => router.push("/health-connect")} />
+          <Text className="font-sans text-ink-mute text-xs">
+            Conecte seu relógio pelo app Android. Batimentos e cadência das corridas importadas aparecem no detalhe da sessão.
+          </Text>
+        </View>
         <SectionLabel>DADOS</SectionLabel>
 
         <TouchableOpacity
