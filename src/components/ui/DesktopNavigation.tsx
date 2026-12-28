@@ -9,6 +9,7 @@ import {
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Button } from "./button";
 import { Tooltip, TooltipContent, TooltipText } from "./tooltip";
+import { SIDEBAR_EXPANDED_WIDTH, SIDEBAR_RAIL_WIDTH } from "./dialogLayout";
 import { useTheme } from "@/theme";
 
 type Item = {
@@ -24,6 +25,9 @@ type Props = {
   onSelect: (page: string) => void;
   onCreate: () => void;
   onSettings?: () => void;
+  /** Controlled by AppShell, which shares the width with the dialogs. */
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
 };
 
 export function DesktopNavigation({
@@ -33,9 +37,10 @@ export function DesktopNavigation({
   onSelect,
   onCreate,
   onSettings,
+  expanded,
+  onExpandedChange,
 }: Props) {
   const { colors } = useTheme();
-  const [expanded, setExpanded] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   const progress = useRef(new Animated.Value(0)).current;
 
@@ -87,7 +92,7 @@ export function DesktopNavigation({
         {
           width: progress.interpolate({
             inputRange: [0, 1],
-            outputRange: [94, 228],
+            outputRange: [SIDEBAR_RAIL_WIDTH, SIDEBAR_EXPANDED_WIDTH],
           }),
         },
       ]}
@@ -287,7 +292,7 @@ export function DesktopNavigation({
               accessibilityState={{ expanded }}
               onPress={(event) => {
                 props.onPress?.(event);
-                setExpanded((value) => !value);
+                onExpandedChange(!expanded);
               }}
               className="justify-start data-[hover=true]:opacity-100 web:focus-visible:opacity-100"
               style={styles.toggle}

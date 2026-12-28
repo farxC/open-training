@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { router, usePathname } from "expo-router";
 import { DesktopNavigation } from "./DesktopNavigation";
+import { SIDEBAR_EXPANDED_WIDTH, SIDEBAR_RAIL_WIDTH, SidebarWidthContext } from "./dialogLayout";
 import { useTheme } from "@/theme";
 import { navSectionForPath, resolveActiveNav, type NavSection } from "@/utils/navigation";
 
@@ -20,6 +21,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { width } = useWindowDimensions();
   const pathname = usePathname();
   const desktop = width >= 960;
+  const [expanded, setExpanded] = useState(false);
   // Detail screens (an exercise, a session) keep highlighting the section the
   // user came from; only screens that belong to a section update it.
   const lastSection = useRef<NavSection | null>(null);
@@ -30,6 +32,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   return (
+    <SidebarWidthContext.Provider
+      value={expanded ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_RAIL_WIDTH}
+    >
     <View
       style={{ flex: 1, flexDirection: "row", backgroundColor: colors["surface"] }}
     >
@@ -40,6 +45,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           settingsActive={active === "Ajustes"}
           onCreate={() => router.push("/session/new")}
           onSettings={() => router.push("/settings")}
+          expanded={expanded}
+          onExpandedChange={setExpanded}
           onSelect={(page) => {
             const item = navigation.find((entry) => entry.page === page);
             if (item) router.navigate(item.href);
@@ -66,5 +73,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </View>
       </View>
     </View>
+    </SidebarWidthContext.Provider>
   );
 }

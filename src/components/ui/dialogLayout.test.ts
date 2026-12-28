@@ -1,4 +1,4 @@
-import { dialogLayout, SIDEBAR_RAIL_WIDTH } from "./dialogLayout";
+import { dialogLayout, SIDEBAR_EXPANDED_WIDTH, SIDEBAR_RAIL_WIDTH } from "./dialogLayout";
 
 describe("dialogLayout", () => {
   it("centers a 640px dialog beside the sidebar on desktop", () => {
@@ -8,6 +8,16 @@ describe("dialogLayout", () => {
     expect(layout.overlay.justifyContent).toBe("center");
     expect(layout.panel.maxWidth).toBe(640);
     expect(layout.panel.height).toBe(720);
+  });
+
+  it("leaves the whole expanded sidebar uncovered", () => {
+    const layout = dialogLayout(1920, 1080, { sidebarWidth: SIDEBAR_EXPANDED_WIDTH });
+    expect(layout.leftInset).toBe(228);
+    expect(layout.overlay.paddingLeft).toBe(228);
+  });
+
+  it("ignores the sidebar width on mobile", () => {
+    expect(dialogLayout(390, 844, { sidebarWidth: SIDEBAR_EXPANDED_WIDTH }).leftInset).toBe(0);
   });
 
   it("caps the desktop height at 80% of a short window", () => {
