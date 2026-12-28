@@ -17,8 +17,8 @@ const OPTIONS: {
 /**
  * Claro / Escuro / Sistema as a single-choice ToggleGroup. On web the primitive renders
  * Radix items with `role="radio"` and `aria-checked`, so a screen reader announces the
- * checked option; on native it reports the selected state. Content-sized and left-aligned:
- * three short words do not need the full width to be tappable.
+ * checked option; on native it reports the selected state. Full width on a phone, where the
+ * three segments share the card; content-sized and left-aligned from the `sm` breakpoint up.
  *
  * The chosen option does not rely on color alone: a 2px primary border, a check mark and a
  * semibold primary label. The others are muted text with no border of their own.
@@ -36,7 +36,7 @@ export function ThemePicker() {
         if (value) setPreference(value as ThemePreference);
       }}
       accessibilityLabel="Tema"
-      className="self-start"
+      className="w-full self-stretch sm:w-fit sm:self-start"
     >
       {OPTIONS.map((option, index) => {
         const selected = option.key === preference;
@@ -49,7 +49,7 @@ export function ThemePicker() {
             role="radio"
             isFirst={index === 0}
             isLast={index === OPTIONS.length - 1}
-            className={cn("min-h-11 gap-2 px-4", selected && "border-2 border-primary")}
+            className={cn("min-h-11 flex-1 gap-2 px-4 sm:flex-none", selected && "border-2 border-primary")}
           >
             <ToggleGroupIcon
               name={selected ? "check" : option.icon}
