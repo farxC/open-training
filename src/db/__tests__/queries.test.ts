@@ -832,21 +832,25 @@ describe("getStrengthRecords muscle groups", () => {
     expect(getStrengthRecords("musculacao")[0].muscle_groups).toEqual(["chest"]);
   });
 
-  it("keeps every group when the exercise emphasises them equally", () => {
-    const clean = createExercise({
-      name: "Clean and press", muscle_groups: ["shoulders", "legs"],
+  // Regression: every seeded exercise carries all its groups at factor 1, so the
+  // squat (legs, glutes, core) used to be listed as a Core record and again under
+  // Glutes and Legs — the same lift three times on the shelf.
+  it("files an exercise that emphasises its groups equally under the first one only", () => {
+    const squat = createExercise({
+      name: "Agachamento", muscle_groups: ["legs", "glutes", "core"],
       equipment: "barbell", type: "compound", modality: "musculacao", is_custom: 0,
     });
-    updateExerciseMuscleGroups(clean.id, [
-      { muscle_group: "shoulders", counting_factor: 1 },
+    updateExerciseMuscleGroups(squat.id, [
       { muscle_group: "legs", counting_factor: 1 },
+      { muscle_group: "glutes", counting_factor: 1 },
+      { muscle_group: "core", counting_factor: 1 },
     ]);
-    logRecord(clean.id, 70);
+    logRecord(squat.id, 100);
 
-    expect(getStrengthRecords("musculacao")[0].muscle_groups.sort()).toEqual(["legs", "shoulders"]);
+    expect(getStrengthRecords("musculacao")[0].muscle_groups).toEqual(["legs"]);
   });
 
-  it("does not orphan an exercise configured entirely at half a set", () => {
+  it("does not orphan an exercise configured entirely at half a set (files it under its first group)", () => {
     const carry = createExercise({
       name: "Farmer's walk", muscle_groups: ["core", "back"],
       equipment: "dumbbell", type: "compound", modality: "musculacao", is_custom: 0,
@@ -857,7 +861,7 @@ describe("getStrengthRecords muscle groups", () => {
     ]);
     logRecord(carry.id, 40);
 
-    expect(getStrengthRecords("musculacao")[0].muscle_groups.sort()).toEqual(["back", "core"]);
+    expect(getStrengthRecords("musculacao")[0].muscle_groups).toEqual(["core"]);
   });
 });
 

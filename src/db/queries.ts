@@ -1381,27 +1381,30 @@ export function getStrengthRecords(modality: Modality = "musculacao"): StrengthR
   // per-session snapshot — an all-time record belongs under the group the exercise
   // trains today, not under whatever it was tagged as on the day it was set.
   //
-  // Only the groups an exercise emphasises most are kept: a bench press tagged
-  // chest 1× / triceps ½× is a chest record, and listing it under triceps too
-  // padded that shelf with lifts nobody would go looking for there. Written as
-  // "the exercise's highest factor" rather than a literal `= 1` so an exercise
-  // configured entirely at ½× still files under its own groups instead of
-  // vanishing into "Sem grupo" — with the CHECK allowing only 0.5 and 1, the two
-  // readings differ nowhere else.
+  // One group per record: the first one the exercise lists among those it
+  // emphasises most. A bench press tagged chest 1× / triceps ½× is a chest
+  // record. Seeded exercises carry every group at 1×, so keeping all the
+  // top-factor groups listed a back squat (legs, glutes, core) three times,
+  // once as a Core record. "Highest factor" rather than a literal `= 1` so an
+  // exercise configured entirely at ½× still files under its own first group
+  // instead of vanishing into "Sem grupo". Insertion order (rowid) is the order
+  // the exercise lists its groups in.
   const rows = db.getAllSync<Omit<StrengthRecord, "muscle_groups"> & { muscle_groups_csv: string | null }>(
     `SELECT st.exercise_id,
             e.name AS exercise_name,
             st.weight_kg AS max_weight_kg,
             st.reps AS reps_at_max,
             s.date AS achieved_on,
-            (SELECT GROUP_CONCAT(emg.muscle_group)
+            (SELECT emg.muscle_group
              FROM exercise_muscle_groups emg
              WHERE emg.exercise_id = st.exercise_id
                AND emg.counting_factor = (
                  SELECT MAX(emg2.counting_factor)
                  FROM exercise_muscle_groups emg2
                  WHERE emg2.exercise_id = st.exercise_id
-               )) AS muscle_groups_csv
+               )
+               ORDER BY emg.rowid
+               LIMIT 1) AS muscle_groups_csv
      FROM sets st
      JOIN sessions s ON s.id = st.session_id
      JOIN exercises e ON e.id = st.exercise_id
