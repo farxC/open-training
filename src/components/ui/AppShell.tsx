@@ -1,12 +1,12 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { router, usePathname } from "expo-router";
 import { DesktopNavigation } from "./DesktopNavigation";
 import { useTheme } from "@/theme";
+import { navSectionForPath, resolveActiveNav, type NavSection } from "@/utils/navigation";
 
 const navigation = [
   { page: "Histórico", icon: "view-day-outline" as const, href: "/" as const },
-  { page: "Treino", icon: "dumbbell" as const, href: "/session/new" as const },
   {
     page: "Rotina",
     icon: "calendar-blank-outline" as const,
@@ -20,15 +20,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { width } = useWindowDimensions();
   const pathname = usePathname();
   const desktop = width >= 960;
-  const current = pathname.startsWith("/session/new")
-    ? "Treino"
-    : pathname.startsWith("/routine")
-      ? "Rotina"
-      : pathname.startsWith("/profile") || pathname.startsWith("/exercises")
-        ? "Evolução"
-        : pathname === "/settings"
-          ? ""
-          : "Histórico";
+  // Detail screens (an exercise, a session) keep highlighting the section the
+  // user came from; only screens that belong to a section update it.
+  const lastSection = useRef<NavSection | null>(null);
+  const active = resolveActiveNav(pathname, lastSection.current);
+  useEffect(() => {
+    const section = navSectionForPath(pathname);
+    if (section && section !== "inherit") lastSection.current = section;
+  }, [pathname]);
 
   return (
     <View
@@ -37,7 +36,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {desktop && (
         <DesktopNavigation
           items={navigation}
-          current={current}
+          current={active === "Ajustes" ? null : active}
+          settingsActive={active === "Ajustes"}
           onCreate={() => router.push("/session/new")}
           onSettings={() => router.push("/settings")}
           onSelect={(page) => {

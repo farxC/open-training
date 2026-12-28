@@ -18,7 +18,9 @@ type Item = {
 
 type Props = {
   items: Item[];
-  current: string;
+  current: string | null;
+  /** Whether the settings item is the current section. */
+  settingsActive?: boolean;
   onSelect: (page: string) => void;
   onCreate: () => void;
   onSettings?: () => void;
@@ -27,6 +29,7 @@ type Props = {
 export function DesktopNavigation({
   items,
   current,
+  settingsActive = false,
   onSelect,
   onCreate,
   onSettings,
@@ -225,28 +228,36 @@ export function DesktopNavigation({
             trigger={(props) => (
               <Button
                 {...props}
-                accessibilityLabel="Configurações"
+                accessibilityLabel="Ajustes"
+                accessibilityState={{ selected: settingsActive }}
                 onPress={(event) => {
                   props.onPress?.(event);
                   onSettings();
                 }}
                 className="justify-start"
-                style={styles.navButton}
+                style={[
+                  styles.navButton,
+                  settingsActive && { backgroundColor: colors["brand-100"] },
+                ]}
               >
                 <View style={styles.iconSlot}>
                   <MaterialCommunityIcons
                     name="cog-outline"
                     size={21}
-                    color={colors["ink-soft"]}
+                    color={settingsActive ? colors["brand-500"] : colors["ink-soft"]}
                   />
                 </View>
                 <Animated.Text
                   className="font-sans"
                   aria-hidden
                   numberOfLines={1}
-                  style={[styles.label, { color: colors["ink-soft"] }, labelMotion]}
+                  style={[
+                    styles.label,
+                    { color: settingsActive ? colors["brand-500"] : colors["ink-soft"] },
+                    labelMotion,
+                  ]}
                 >
-                  Configurações
+                  Ajustes
                 </Animated.Text>
               </Button>
             )}
@@ -258,7 +269,7 @@ export function DesktopNavigation({
                 className="font-sans"
                 style={[styles.tooltipText, { color: colors["surface-card"] }]}
               >
-                Configurações
+                Ajustes
               </TooltipText>
             </TooltipContent>
           </Tooltip>
