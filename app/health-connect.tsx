@@ -48,19 +48,25 @@ export default function HealthConnectScreen() {
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Health Connect" />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
-        <Text className="font-sans text-ink-soft">
-          Sincronize o relógio no Zepp e habilite o compartilhamento com Health Connect.
-          Depois, busque suas corridas e escolha qual importar ou vincular a uma sessão existente.
-        </Text>
-        <Text className="font-sans text-ink-mute text-xs">
-          Leitura dos últimos 29 dias, somente quando você solicitar. Os dados ficam no app e nos seus backups.
-          Batimentos, cadência e distância dependem das permissões e do que a origem compartilhar.
-        </Text>
+        {/* The Zepp steps only make sense where Health Connect exists, so the
+            web and iOS see the notice and nothing else. */}
+        {healthConnectSupported && (
+          <>
+            <Text className="font-sans text-ink-soft">
+              Sincronize o relógio no Zepp e habilite o compartilhamento com Health Connect.
+              Depois, busque suas corridas e escolha qual importar ou vincular a uma sessão existente.
+            </Text>
+            <Text className="font-sans text-ink-mute text-xs">
+              Leitura dos últimos 29 dias, somente quando você solicitar. Os dados ficam no app e nos seus backups.
+              Batimentos, cadência e distância dependem das permissões e do que a origem compartilhar.
+            </Text>
+          </>
+        )}
         {!healthConnectSupported ? (
           <View className="bg-surface-card rounded-2xl p-4" style={{ gap: 10 }}>
-            <Text className="font-sans text-ink font-semibold">Conecte pelo aplicativo Android</Text>
+            <Text accessibilityRole="header" className="font-sans text-ink font-semibold">Disponível só no Android</Text>
             <Text className="font-sans text-ink-soft">
-              O navegador e o iOS não acessam o Health Connect do celular. Instale o build Android do open-training e importe suas corridas por ele.
+              O navegador e o iOS não acessam o Health Connect. Para importar corridas do relógio, use o aplicativo Android do open-training.
             </Text>
             <Text className="font-sans text-ink-mute text-xs">
               Para consultar essas métricas aqui, exporte um backup no app Android e importe-o nas configurações deste app.
