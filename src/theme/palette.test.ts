@@ -15,30 +15,28 @@ function contrast(a: string, b: string): number {
 
 describe("palette", () => {
   /**
-   * The dark-mode work was explicitly scoped to leave the light theme alone.
-   * These are the values that shipped in tailwind.config.js before the token
-   * layer existed; if one of them moves, that is a light-theme regression and
-   * it should be a deliberate, separate change.
+   * The light theme is the editorial palette. If one of these moves, that is a
+   * light-theme change and it should be a deliberate, separate one.
    */
-  it("keeps the light theme byte-identical to what shipped before dark mode", () => {
-    expect(light["surface"]).toBe("#f4f2ee");
-    expect(light["surface-card"]).toBe("#ffffff");
-    expect(light["surface-elevated"]).toBe("#ebe7df");
-    expect(light["surface-border"]).toBe("#ddd8ce");
-    expect(light["ink"]).toBe("#26241f");
-    expect(light["ink-soft"]).toBe("#5c594f");
-    expect(light["ink-mute"]).toBe("#928d80");
-    expect(light["ink-faint"]).toBe("#bdb8aa");
-    expect(light["brand-100"]).toBe("#e7e4dc");
-    expect(light["brand-200"]).toBe("#cfcabf");
-    expect(light["brand-300"]).toBe("#a8a293");
-    expect(light["brand-400"]).toBe("#6f6b5f");
-    expect(light["brand-500"]).toBe("#26241f");
-    expect(light["brand-600"]).toBe("#1a1815");
+  it("keeps the light theme on the editorial palette", () => {
+    expect(light["surface"]).toBe("#f6f2eb");
+    expect(light["surface-card"]).toBe("#fffdf8");
+    expect(light["surface-elevated"]).toBe("#ede6dc");
+    expect(light["surface-border"]).toBe("#e3dcd1");
+    expect(light["ink"]).toBe("#302b2b");
+    expect(light["ink-soft"]).toBe("#706963");
+    expect(light["ink-mute"]).toBe("#706963");
+    expect(light["ink-faint"]).toBe("#91877e");
+    expect(light["brand-100"]).toBe("#f4e8e7");
+    expect(light["brand-200"]).toBe("#e3dcd1");
+    expect(light["brand-300"]).toBe("#91877e");
+    expect(light["brand-400"]).toBe("#706963");
+    expect(light["brand-500"]).toBe("#aa4a56");
+    expect(light["brand-600"]).toBe("#943e49");
     expect(light["brand-900"]).toBe("#000000");
-    expect(light["accent-green"]).toBe("#2f9e6e");
-    expect(light["accent-amber"]).toBe("#b9791f");
-    expect(light["accent-red"]).toBe("#bf3b30");
+    expect(light["accent-green"]).toBe("#3e6b54");
+    expect(light["accent-amber"]).toBe("#876319");
+    expect(light["accent-red"]).toBe("#b33e36");
   });
 
   it("defines every token in both schemes", () => {

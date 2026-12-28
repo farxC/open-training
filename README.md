@@ -24,6 +24,10 @@ Planilha de treino é ruim de preencher na academia e pior de analisar depois. A
 
 ---
 
+## Interface
+
+A interface usa uma paleta de carmim suave, areia e marfim, com azul ardósia nos gráficos, dourado nos recordes e verde no progresso. No desktop, a navegação lateral é compacta e recolhível; no celular, a barra inferior dá acesso ao histórico, treino, rotina e evolução. As fontes são incluídas no app e carregadas localmente.
+
 ## Funcionalidades
 
 ### Feed de sessões
@@ -88,6 +92,22 @@ A biblioteca começa com ~70 exercícios pré-cadastrados; exercícios customiza
 ### Backup
 
 `Configurações → Exportar / Importar dados`: um JSON com todo o histórico, exercícios, splits e programas. O import é **aditivo** e deduplicado por `uuid` — dá para juntar dados de dois dispositivos sem duplicar sessão.
+
+### Corridas do Health Connect (Android)
+
+`Configurações → Importar do Health Connect`: buscar corridas recentes e importar
+como sessão nova ou vincular a uma sessão existente. Batimentos e cadência têm
+gráficos, médias do Health Connect e máximas das amostras, quando disponíveis.
+Os dados ficam no banco local e no backup. Exige um novo build Android;
+[instruções de configuração e validação](docs/health-connect.md).
+
+### Importar corridas de arquivo FIT
+
+`Configurações → Importar arquivo .fit`: prévia de distância, tempo ativo e
+decorrido, voltas, batimentos e cadência antes de salvar. Funciona no navegador,
+Android e iOS; o arquivo é lido localmente. Pode criar uma corrida ou complementar
+uma sessão existente, com identificação de arquivos repetidos e backup das métricas.
+[Formatos aceitos e regras da importação](docs/import-fit.md).
 
 ---
 

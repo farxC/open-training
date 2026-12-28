@@ -165,36 +165,40 @@ function addMonths_asISO(year: number, month: number, day: number, n: number): s
   return formatISO(y, m, Math.min(day, daysInMonth(y, m)));
 }
 
-/** `count` consecutive Mon–Sun weeks ending with the week whose Monday is
- *  `lastMondayISO`, in chronological order. */
-function weeksEndingAt(lastMondayISO: string, count: number): DateRange[] {
+/** `count` consecutive 7-day blocks, the last one starting on `lastStartISO`,
+ *  in chronological order. */
+function weeksEndingAt(lastStartISO: string, count: number): DateRange[] {
   const weeks: DateRange[] = [];
   for (let back = count - 1; back >= 0; back--) {
-    const start = addDays(lastMondayISO, -7 * back);
+    const start = addDays(lastStartISO, -7 * back);
     weeks.push({ start, end: addDays(start, 6) });
   }
   return weeks;
 }
 
 /**
- * The Mon–Sun weeks that make up the analysis window for `g`, chronological.
+ * The 7-day blocks that make up the analysis window for `g`, chronological.
  *
- * "week" is the week containing refISO, returned whole (Mon–Sun) even when part
+ * "week" is the Mon–Sun week containing refISO, returned whole even when part
  * of it is still in the future — that's the one view where an in-progress week
- * is the point. Every other granularity returns its last N *complete* weeks,
- * ending on the Sunday before refISO's own Monday: including a partial week
- * would silently deflate every per-week average (on a Tuesday it contributes
- * roughly one session out of four).
+ * is the point. Every other granularity returns its last N blocks of 7 days,
+ * the last one ending on refISO itself.
+ *
+ * The blocks end today rather than on the last Sunday on purpose. Stopping at
+ * the last complete Mon–Sun week kept the average unbiased but hid everything
+ * logged this week: a session saved today read "0 kg / 0 treinos", "Novos 0"
+ * and "nada no período" beside a trend chart that already counted it. Whole
+ * 7-day blocks ending today keep every "por semana" divisor exact without
+ * dropping the days the user just trained.
  *
  * Never returns an empty array.
  */
 export function analysisWeeks(g: Granularity, refISO: string): DateRange[] {
-  const thisMonday = mondayOnOrBeforeISO(refISO);
-  if (g === "week") return weeksEndingAt(thisMonday, 1);
-  return weeksEndingAt(addDays(thisMonday, -7), WINDOW_WEEKS[g]);
+  if (g === "week") return weeksEndingAt(mondayOnOrBeforeISO(refISO), 1);
+  return weeksEndingAt(addDays(refISO, -6), WINDOW_WEEKS[g]);
 }
 
-/** The full span covered by analysisWeeks(): first Monday → last Sunday. */
+/** The full span covered by analysisWeeks(): first day → last day. */
 export function analysisRange(g: Granularity, refISO: string): DateRange {
   const weeks = analysisWeeks(g, refISO);
   return { start: weeks[0].start, end: weeks[weeks.length - 1].end };

@@ -4,7 +4,7 @@ import { Text, View } from "react-native";
 import type { TrophyCase } from "@/utils/recordsGamification";
 import { useTheme } from "@/theme";
 
-const MONO = "JetBrains Mono, Menlo, Courier New, monospace";
+const MONO = "JetBrains Mono";
 
 interface Props {
   summary: TrophyCase;
@@ -22,7 +22,7 @@ export function TrophyCaseStrip({ summary }: Props) {
       className="bg-surface-card rounded-2xl flex-row items-stretch mb-3 overflow-hidden"
       style={{ paddingVertical: 12 }}
     >
-      <Cell label="RECORDS" flex={1}>
+      <Cell label="RECORDES" flex={1}>
         <Text style={{ color: colors["ink"], fontSize: 20, fontWeight: "700", fontFamily: MONO }}>
           {total}
         </Text>
@@ -33,11 +33,11 @@ export function TrophyCaseStrip({ summary }: Props) {
       <Cell label="NOVOS" flex={1}>
         <View className="flex-row items-center" style={{ gap: 3 }}>
           {fresh > 0 ? (
-            <MaterialCommunityIcons name="star-four-points" size={11} color={colors["accent-green"]} />
+            <MaterialCommunityIcons name="star-four-points" size={11} color={colors["accent-amber"]} />
           ) : null}
           <Text
             style={{
-              color: fresh > 0 ? colors["accent-green"] : colors["ink-faint"],
+              color: fresh > 0 ? colors["accent-amber"] : colors["ink-faint"],
               fontSize: 20,
               fontWeight: "700",
               fontFamily: MONO,
@@ -63,11 +63,11 @@ export function TrophyCaseStrip({ summary }: Props) {
               <Text style={{ color: colors["ink"], fontSize: 20, fontWeight: "700", fontFamily: MONO }}>
                 {best.max_weight_kg}
               </Text>
-              <Text className="text-ink-mute" style={{ fontSize: 10 }}>
+              <Text className="font-sans text-ink-mute" style={{ fontSize: 10 }}>
                 kg
               </Text>
             </View>
-            <Text className="text-ink-faint" style={{ fontSize: 9, marginTop: 1 }} numberOfLines={1}>
+            <Text className="font-sans text-ink-faint" style={{ fontSize: 9, marginTop: 1 }} numberOfLines={1}>
               {best.exercise_name}
             </Text>
           </>
@@ -85,8 +85,8 @@ function Cell({ label, flex, children }: { label: string; flex: number; children
   const { colors } = useTheme();
   return (
     <View style={{ flex }} className="items-center px-2">
-      <Text
-        style={{ color: colors["ink-mute"], fontSize: 9, fontWeight: "700", letterSpacing: 1.2, marginBottom: 3 }}
+      <Text className="font-sans"
+        style={{ color: colors["ink-soft"], fontSize: 9, fontWeight: "700", letterSpacing: 1.2, marginBottom: 3 }}
       >
         {label}
       </Text>

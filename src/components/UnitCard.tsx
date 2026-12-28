@@ -6,6 +6,7 @@ import { modalityConfig } from "@/data/modalities";
 import { DistanceTargetFields, NumField } from "@/components/TargetFields";
 import { SortableExerciseList } from "@/components/SortableExerciseList";
 import { useTheme } from "@/theme";
+import { pluralize } from "@/utils/plural";
 
 interface Props {
   unit: RoutineUnit;
@@ -45,7 +46,8 @@ export function UnitCard({
 
   return (
     <View
-      className="bg-surface-card rounded-2xl mb-3 overflow-hidden border border-surface-border"
+      className="bg-surface-card rounded-2xl mb-3 overflow-hidden"
+      style={{ borderWidth: 1, borderColor: colors["surface-border"] }}
     >
       <View className="flex-row items-center p-4">
         {badge !== undefined && (
@@ -55,13 +57,13 @@ export function UnitCard({
               height: 34,
               paddingHorizontal: 8,
               borderRadius: 17,
-              backgroundColor: colors["brand-500"],
+              backgroundColor: colors["ink"],
               alignItems: "center",
               justifyContent: "center",
               marginRight: 12,
             }}
           >
-            <Text style={{ color: colors["brand-ink"], fontSize: 12, fontWeight: "700" }}>{badge}</Text>
+            <Text className="font-sans" style={{ color: colors["surface-card"], fontSize: 12, fontWeight: "700" }}>{badge}</Text>
           </View>
         )}
         <TextInput
@@ -69,21 +71,21 @@ export function UnitCard({
           onChangeText={onRename}
           placeholder="Nome do treino"
           placeholderTextColor={colors["ink-faint"]}
-          className="flex-1 text-ink font-semibold text-base"
+          className="font-sans flex-1 text-ink font-semibold text-base"
         />
         {onDelete && (
           <View className="flex-row items-center" style={{ gap: 10 }}>
             {onMoveUp && (
-              <TouchableOpacity onPress={onMoveUp} className="px-1">
-                <Text className="text-ink-mute text-base">↑</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mover para cima" onPress={onMoveUp} className="px-1">
+                <Text className="font-sans text-ink-mute text-base">↑</Text>
               </TouchableOpacity>
             )}
             {onMoveDown && (
-              <TouchableOpacity onPress={onMoveDown} className="px-1">
-                <Text className="text-ink-mute text-base">↓</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mover para baixo" onPress={onMoveDown} className="px-1">
+                <Text className="font-sans text-ink-mute text-base">↓</Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity onPress={onDelete} className="px-1">
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir" onPress={onDelete} className="px-1">
               <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors["accent-red"]} />
             </TouchableOpacity>
           </View>
@@ -102,9 +104,9 @@ export function UnitCard({
         )
       ) : (
         <>
-          <TouchableOpacity onPress={onToggleExpand} className="px-4 pb-3">
-            <Text className="text-ink-mute text-sm">
-              {exercises.length} {exercises.length === 1 ? "exercício" : "exercícios"} {expanded ? "▲" : "▼"}
+          <TouchableOpacity accessibilityRole="button" onPress={onToggleExpand} className="px-4 pb-3">
+            <Text className="font-sans text-ink-mute text-sm">
+              {pluralize(exercises.length, "exercício", "exercícios")} {expanded ? "▲" : "▼"}
             </Text>
           </TouchableOpacity>
 
@@ -115,15 +117,15 @@ export function UnitCard({
                 keyExtractor={(re) => String(re.id)}
                 onReorder={(reordered) => onReorderExercises(reordered.map((re) => re.id))}
                 renderItem={({ item: re, index, dragHandleIcon, DragHandle }) => (
-                  <View className="py-3 border-t border-surface-border">
+                  <View className="py-3" style={{ borderTopWidth: 1, borderTopColor: colors["surface-border"] }}>
                     <View className="flex-row items-center justify-between mb-2">
                       <DragHandle style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
                         {dragHandleIcon}
-                        <Text className="text-ink-mute text-xs" style={{ width: 20 }}>{index + 1}.</Text>
-                        <Text className="text-ink text-sm flex-1">{re.exercise_name}</Text>
+                        <Text className="font-sans text-ink-mute text-xs" style={{ width: 20 }}>{index + 1}.</Text>
+                        <Text className="font-sans text-ink text-sm flex-1">{re.exercise_name}</Text>
                       </DragHandle>
-                      <TouchableOpacity onPress={() => onRemoveExercise(re.id)} className="px-2">
-                        <MaterialCommunityIcons name="trash-can-outline" size={16} color={colors["ink-mute"]} />
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir" onPress={() => onRemoveExercise(re.id)} className="px-2">
+                        <MaterialCommunityIcons name="trash-can-outline" size={16} color={colors["ink-soft"]} />
                       </TouchableOpacity>
                     </View>
 
@@ -134,13 +136,13 @@ export function UnitCard({
                         suffix="séries"
                         integer
                       />
-                      <Text className="text-ink-faint text-sm">×</Text>
+                      <Text className="font-sans text-ink-faint text-sm">×</Text>
                       <NumField
                         value={re.target_reps}
                         onChange={(n) => onUpdateTargets(re.id, { target_reps: n ?? 0 })}
                         integer
                       />
-                      <Text className="text-ink-faint text-xs">–</Text>
+                      <Text className="font-sans text-ink-faint text-xs">–</Text>
                       <NumField
                         value={re.target_reps_max}
                         onChange={(n) => onUpdateTargets(re.id, { target_reps_max: n })}
@@ -156,12 +158,12 @@ export function UnitCard({
                   </View>
                 )}
               />
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="mt-3 py-2.5 rounded-xl items-center"
-                style={{ borderWidth: 1, borderColor: colors["surface-border-strong"], borderStyle: "dashed" }}
+                style={{ borderWidth: 1, borderColor: colors["surface-border"], borderStyle: "dashed" }}
                 onPress={onAddExercise}
               >
-                <Text className="text-ink text-sm font-medium">+ Adicionar exercício</Text>
+                <Text className="font-sans text-ink text-sm font-medium">+ Adicionar exercício</Text>
               </TouchableOpacity>
             </View>
           )}

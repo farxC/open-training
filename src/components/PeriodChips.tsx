@@ -38,16 +38,16 @@ function PeriodChip({
         paddingHorizontal: 15,
         borderRadius: 999,
         borderWidth: 1,
-        borderColor: active ? colors["brand-500"] : colors["surface-border"],
-        backgroundColor: active ? colors["brand-500"] : hovered ? colors["surface-tint"] : "transparent",
+        borderColor: active ? colors["ink"] : colors["surface-border"],
+        backgroundColor: active ? colors["ink"] : hovered ? colors["surface-elevated"] : "transparent",
       }}
     >
-      <Text
+      <Text className="font-sans"
         numberOfLines={1}
         style={{
           fontSize: 13,
           fontWeight: active ? "700" : "500",
-          color: active ? colors["brand-ink"] : hovered ? colors["ink-soft"] : colors["ink-mute"],
+          color: active ? colors["surface-card"] : hovered ? colors["ink-soft"] : colors["ink-soft"],
           letterSpacing: -0.1,
         }}
       >

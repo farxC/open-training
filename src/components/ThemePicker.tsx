@@ -38,7 +38,8 @@ function ThemeChip({
       onPress={onPress}
       {...handlers}
       accessibilityRole="radio"
-      accessibilityState={{ selected: active }}
+      accessibilityState={{ checked: active }}
+      aria-checked={active}
       accessibilityLabel={label}
       style={{
         flexDirection: "row",

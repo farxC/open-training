@@ -17,7 +17,7 @@ import { monthlyTotals, type ExerciseHistory } from "@/utils/exerciseHistory";
 import { dayStamp, monthStamp } from "@/utils/dateLabels";
 import { useTheme } from "@/theme";
 
-const MONO = "JetBrains Mono, Menlo, Courier New, monospace";
+const MONO = "JetBrains Mono";
 
 const PLOT_HEIGHT = 92;
 /** More columns than this on a phone and the bars stop being bars. */
@@ -101,7 +101,7 @@ export function ExerciseProgressChart({ history, modality }: Props) {
   return (
     <View
       className="bg-surface-card rounded-xl"
-      style={{ borderWidth: 1, borderColor: colors["brand-100"], padding: 12 }}
+      style={{ borderWidth: 1, borderColor: colors["surface-border"], padding: 12 }}
     >
       <View className="flex-row items-center" style={{ gap: 6 }}>
         <LensChip
@@ -118,15 +118,15 @@ export function ExerciseProgressChart({ history, modality }: Props) {
 
       {series.length === 0 || !active ? (
         <View style={{ height: PLOT_HEIGHT }} className="items-center justify-center">
-          <Text className="text-ink-mute text-xs">Sem dados para desenhar ainda.</Text>
+          <Text className="font-sans text-ink-mute text-xs">Sem dados para desenhar ainda.</Text>
         </View>
       ) : (
         <>
           {/* The readout: whatever the cursor is on, spelled out. */}
           <View style={{ marginTop: 12, marginBottom: 9 }}>
             <View className="flex-row items-center" style={{ gap: 5 }}>
-              <Text
-                style={{ color: colors["brand-300"], fontSize: 9, fontWeight: "700", letterSpacing: 1 }}
+              <Text className="font-sans"
+                style={{ color: colors["ink-faint"], fontSize: 9, fontWeight: "700", letterSpacing: 1 }}
                 numberOfLines={1}
               >
                 {active.full.toUpperCase()}
@@ -144,11 +144,11 @@ export function ExerciseProgressChart({ history, modality }: Props) {
                   <MaterialCommunityIcons
                     name={change > 0 ? "arrow-up" : "arrow-down"}
                     size={10}
-                    color={change > 0 ? colors["accent-green-ink"] : colors["accent-red-ink"]}
+                    color={change > 0 ? colors["accent-green"] : colors["accent-red-ink"]}
                   />
                   <Text
                     style={{
-                      color: change > 0 ? colors["accent-green-ink"] : colors["accent-red-ink"],
+                      color: change > 0 ? colors["accent-green"] : colors["accent-red-ink"],
                       fontSize: 10.5,
                       fontWeight: "700",
                       fontFamily: MONO,
@@ -156,12 +156,12 @@ export function ExerciseProgressChart({ history, modality }: Props) {
                   >
                     {format(Math.abs(change))}
                   </Text>
-                  <Text style={{ color: colors["ink-faint"], fontSize: 9.5, marginLeft: 3 }}>
+                  <Text className="font-sans" style={{ color: colors["ink-faint"], fontSize: 9.5, marginLeft: 3 }}>
                     {lens === "top" ? "vs. sessão anterior" : "vs. mês anterior"}
                   </Text>
                 </View>
               ) : (
-                <Text style={{ color: colors["ink-faint"], fontSize: 9.5 }}>
+                <Text className="font-sans" style={{ color: colors["ink-faint"], fontSize: 9.5 }}>
                   {previous == null ? "primeiro registro" : "sem mudança"}
                 </Text>
               )}
@@ -248,7 +248,7 @@ export function ExerciseProgressChart({ history, modality }: Props) {
           </View>
 
           {!touched ? (
-            <Text style={{ color: colors["surface-border-strong"], fontSize: 9, marginTop: 7 }}>
+            <Text className="font-sans" style={{ color: colors["surface-border-strong"], fontSize: 9, marginTop: 7 }}>
               toque numa barra para ler a sessão
             </Text>
           ) : null}
@@ -289,7 +289,7 @@ function Column({
     height: Math.max(grow.value * ratio * PLOT_HEIGHT, ratio > 0 ? 3 : 0),
   }));
 
-  const color = best ? colors["accent-amber"] : selected ? colors.ink : hovered ? colors["ink-faint"] : colors["surface-border"];
+  const color = best ? colors["accent-amber"] : selected ? colors["ink"] : hovered ? colors["ink-faint"] : colors["surface-border"];
 
   return (
     <Pressable
@@ -347,11 +347,11 @@ function LensChip({
         paddingHorizontal: 10,
         paddingVertical: 4,
         borderWidth: 1,
-        borderColor: active ? colors.ink : colors["brand-100"],
-        backgroundColor: active ? colors.ink : hovered ? colors["surface"] : "transparent",
+        borderColor: active ? colors["ink"] : colors["surface-border"],
+        backgroundColor: active ? colors["ink"] : hovered ? colors["surface"] : "transparent",
       }}
     >
-      <Text style={{ color: active ? colors["brand-ink"] : colors["ink-mute"], fontSize: 10.5, fontWeight: "700" }}>
+      <Text className="font-sans" style={{ color: active ? colors["surface-card"] : colors["ink-soft"], fontSize: 10.5, fontWeight: "700" }}>
         {label}
       </Text>
     </Pressable>

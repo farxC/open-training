@@ -27,6 +27,9 @@ import { PhotoAttachment } from "@/components/PhotoAttachment";
 import { ExercisePickerModal } from "@/components/ExercisePickerModal";
 import { SetLogger } from "@/components/SetLogger";
 import { DistanceSessionForm } from "@/components/DistanceSessionForm";
+import { DistanceSessionSplits } from "@/components/DistanceSessionSplits";
+import { HealthMetrics } from "@/components/HealthMetrics";
+import { FitMetrics } from "@/components/FitMetrics";
 import { SortableExerciseList } from "@/components/SortableExerciseList";
 import { ExerciseSessionCard } from "@/components/ExerciseSessionCard";
 import { MuscleSeriesSessionCard } from "@/components/MuscleSeriesSessionCard";
@@ -115,7 +118,7 @@ export default function SessionDetailScreen() {
       <SafeAreaView className="flex-1 bg-surface">
         <ScreenHeader title="Sessão" fallbackHref="/" />
         <View className="flex-1 items-center justify-center">
-          <Text className="text-ink-mute">Sessão não encontrada.</Text>
+          <Text className="font-sans text-ink-mute">Sessão não encontrada.</Text>
         </View>
       </SafeAreaView>
     );
@@ -212,10 +215,10 @@ export default function SessionDetailScreen() {
         fallbackHref="/"
         right={
           <View className="flex-row items-center" style={{ gap: 14 }}>
-            <TouchableOpacity onPress={editing ? exitEdit : enterEdit} className="p-1">
-              <Text className="text-ink-soft text-sm font-medium">{editing ? "Concluir" : "Editar"}</Text>
+            <TouchableOpacity accessibilityRole="button" onPress={editing ? exitEdit : enterEdit} className="p-1">
+              <Text className="font-sans text-ink-soft text-sm font-medium">{editing ? "Concluir" : "Editar"}</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={handleDelete} className="p-1">
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir" onPress={handleDelete} className="p-1">
               <MaterialCommunityIcons name="trash-can-outline" size={20} color={colors["accent-red"]} />
             </TouchableOpacity>
           </View>
@@ -234,7 +237,7 @@ export default function SessionDetailScreen() {
                 }}
               />
               <Text
-                className="text-ink-soft"
+                className="font-sans text-ink-soft"
                 style={{ fontSize: 11, fontWeight: "700", letterSpacing: 1.2 }}
               >
                 {modalityLabel(session.modality).toUpperCase()}
@@ -244,7 +247,7 @@ export default function SessionDetailScreen() {
 
             <View style={{ marginTop: 16 }}>
               <Text
-                className="text-ink-mute text-center"
+                className="font-sans text-ink-mute text-center"
                 style={{ fontSize: 10, fontWeight: "700", letterSpacing: 1.2, marginBottom: 5 }}
               >
                 NOME DA SESSÃO
@@ -270,17 +273,17 @@ export default function SessionDetailScreen() {
               className="flex-row items-center justify-center"
               style={{ gap: 20, marginTop: 16 }}
             >
-              <TouchableOpacity onPress={() => setDateModalVisible(true)}>
+              <TouchableOpacity accessibilityRole="button" onPress={() => setDateModalVisible(true)}>
                 <Text
-                  className="text-ink-soft"
+                  className="font-sans text-ink-soft"
                   style={{ fontSize: 13, textDecorationLine: "underline" }}
                 >
                   {formatDate(session.date)}
                 </Text>
               </TouchableOpacity>
               <View className="flex-row items-center" style={{ gap: 6 }}>
-                <Text className="text-ink-mute" style={{ fontSize: 11 }}>Duração</Text>
-                <TextInput
+                <Text className="font-sans text-ink-mute" style={{ fontSize: 11 }}>Duração</Text>
+                <TextInput className="font-sans"
                   value={durationText}
                   onChangeText={setDurationText}
                   onBlur={() =>
@@ -308,7 +311,7 @@ export default function SessionDetailScreen() {
               multiline
               numberOfLines={3}
               textAlignVertical="top"
-              className="bg-surface-elevated text-ink rounded-xl px-4 py-3"
+              className="font-sans bg-surface-elevated text-ink rounded-xl px-4 py-3"
               style={{ borderWidth: 1, borderColor: colors["surface-border"], marginTop: 20 }}
             />
 
@@ -349,12 +352,12 @@ export default function SessionDetailScreen() {
                     )}
                   />
 
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     className="py-3 rounded-xl items-center mb-6"
-                    style={{ borderWidth: 1, borderColor: colors["surface-border-strong"], borderStyle: "dashed" }}
+                    style={{ borderWidth: 1, borderColor: colors["surface-border"], borderStyle: "dashed" }}
                     onPress={() => setPickerVisible(true)}
                   >
-                    <Text className="text-ink text-sm font-medium">+ Adicionar exercícios</Text>
+                    <Text className="font-sans text-ink text-sm font-medium">+ Adicionar exercícios</Text>
                   </TouchableOpacity>
                 </>
               )}
@@ -409,7 +412,7 @@ export default function SessionDetailScreen() {
                   }}
                 />
                 <Text
-                  className="text-ink-soft"
+                  className="font-sans text-ink-soft"
                   style={{ fontSize: 11, fontWeight: "700", letterSpacing: 1.2 }}
                 >
                   {modalityLabel(session.modality).toUpperCase()}
@@ -417,7 +420,7 @@ export default function SessionDetailScreen() {
                 </Text>
               </View>
 
-              <Text className="text-ink-mute" style={{ fontSize: 13, marginTop: 4 }}>
+              <Text className="font-sans text-ink-mute" style={{ fontSize: 13, marginTop: 4 }}>
                 {formatDate(session.date)}
               </Text>
 
@@ -437,14 +440,14 @@ export default function SessionDetailScreen() {
                     style={{
                       color: colors["ink"],
                       fontSize: 18,
-                      fontFamily: "JetBrains Mono, Menlo, Courier New, monospace",
+                      fontFamily: "JetBrains Mono",
                     }}
                   >
                     {isDistance
                       ? formatDistanceNumber(totalDistance, session.modality)
                       : formatThousands(totalVolume)}
                   </Text>
-                  <Text style={{ color: colors["ink-mute"], fontSize: 10, fontWeight: "700", letterSpacing: 1, marginTop: 2 }}>
+                  <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 10, fontWeight: "700", letterSpacing: 1, marginTop: 2 }}>
                     {isDistance
                       ? distanceDisplay(session.modality).distanceUnit.toUpperCase()
                       : "KG · VOLUME"}
@@ -456,12 +459,12 @@ export default function SessionDetailScreen() {
                     style={{
                       color: colors["ink"],
                       fontSize: 18,
-                      fontFamily: "JetBrains Mono, Menlo, Courier New, monospace",
+                      fontFamily: "JetBrains Mono",
                     }}
                   >
                     {formatDuration(session.duration_seconds)}
                   </Text>
-                  <Text style={{ color: colors["ink-mute"], fontSize: 10, fontWeight: "700", letterSpacing: 1, marginTop: 2 }}>
+                  <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 10, fontWeight: "700", letterSpacing: 1, marginTop: 2 }}>
                     DURAÇÃO
                   </Text>
                 </View>
@@ -471,23 +474,26 @@ export default function SessionDetailScreen() {
                     style={{
                       color: colors["ink"],
                       fontSize: 18,
-                      fontFamily: "JetBrains Mono, Menlo, Courier New, monospace",
+                      fontFamily: "JetBrains Mono",
                     }}
                   >
-                    {exerciseCount}
+                    {isDistance ? session.sets.length : exerciseCount}
                   </Text>
-                  <Text style={{ color: colors["ink-mute"], fontSize: 10, fontWeight: "700", letterSpacing: 1, marginTop: 2 }}>
-                    EXERCÍCIOS
+                  <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 10, fontWeight: "700", letterSpacing: 1, marginTop: 2 }}>
+                    {isDistance ? "PARCIAIS" : "EXERCÍCIOS"}
                   </Text>
                 </View>
               </View>
+
+              <HealthMetrics sessionId={session.id} />
+              <FitMetrics sessionId={session.id} />
 
               {session.notes && (
                 <View
                   style={{ borderLeftWidth: 2, borderLeftColor: colors["ink-faint"], marginTop: 16 }}
                   className="pl-3"
                 >
-                  <Text className="text-ink-soft italic" style={{ fontSize: 14, lineHeight: 20 }}>
+                  <Text className="font-sans text-ink-soft italic" style={{ fontSize: 14, lineHeight: 20 }}>
                     {session.notes}
                   </Text>
                 </View>
@@ -500,7 +506,7 @@ export default function SessionDetailScreen() {
               )}
 
               <View style={{ marginTop: 20 }}>
-                {Object.entries(grouped).map(([exerciseName, sets], groupIndex) => {
+                {isDistance ? <DistanceSessionSplits sets={session.sets} modality={session.modality} /> : Object.entries(grouped).map(([exerciseName, sets], groupIndex) => {
                   const exerciseId = sets[0].exercise_id;
                   const eligible = familyOf(exerciseId) !== null;
                   return (
@@ -524,8 +530,8 @@ export default function SessionDetailScreen() {
                 })}
 
                 {session.sets.length === 0 && (
-                  <Text className="text-ink-mute text-center mt-8">
-                    Nenhum set registrado.
+                  <Text className="font-sans text-ink-mute text-center mt-8">
+                    {isDistance ? "Nenhuma parcial registrada." : "Nenhum set registrado."}
                   </Text>
                 )}
               </View>
@@ -567,8 +573,8 @@ export default function SessionDetailScreen() {
             <Text className="text-ink font-display font-semibold text-2xl flex-1" style={{ letterSpacing: -0.4 }}>
               Data da sessão
             </Text>
-            <TouchableOpacity onPress={() => setDateModalVisible(false)}>
-              <Text className="text-ink-soft text-base">Cancelar</Text>
+            <TouchableOpacity accessibilityRole="button" onPress={() => setDateModalVisible(false)}>
+              <Text className="font-sans text-ink-soft text-base">Cancelar</Text>
             </TouchableOpacity>
           </View>
           <View className="px-4">
@@ -578,11 +584,11 @@ export default function SessionDetailScreen() {
               selectedDate={session.date}
               onSelectDate={confirmDate}
             />
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               className="mt-4 py-3 rounded-xl items-center bg-brand-500"
               onPress={() => confirmDate(dateToISO(new Date()))}
             >
-              <Text className="text-brand-ink text-sm font-semibold">Usar hoje</Text>
+              <Text className="font-sans text-brand-ink text-sm font-semibold">Usar hoje</Text>
             </TouchableOpacity>
           </View>
         </SafeAreaView>

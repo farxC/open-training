@@ -63,7 +63,7 @@ export default function EditProgramScreen() {
       <SafeAreaView className="flex-1 bg-surface">
         <ScreenHeader title="Plano" fallbackHref="/routine" />
         <View className="flex-1 items-center justify-center">
-          <Text className="text-ink-mute">Plano não encontrado.</Text>
+          <Text className="font-sans text-ink-mute">Plano não encontrado.</Text>
         </View>
       </SafeAreaView>
     );
@@ -155,7 +155,7 @@ export default function EditProgramScreen() {
       <ScreenHeader
         fallbackHref={`/routine/${split.id}`}
         titleNode={
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="none"
             activeOpacity={1}
             onPress={() => nameInputRef.current?.focus()}
             className="flex-row items-center"
@@ -170,11 +170,11 @@ export default function EditProgramScreen() {
               className="text-ink font-display font-semibold text-2xl"
               style={{ width: 210, flexShrink: 1 }}
             />
-            <MaterialCommunityIcons name="pencil-outline" size={15} color={colors["ink-mute"]} style={{ flexShrink: 0 }} />
+            <MaterialCommunityIcons name="pencil-outline" size={15} color={colors["ink-soft"]} style={{ flexShrink: 0 }} />
           </TouchableOpacity>
         }
         right={
-          <TouchableOpacity onPress={confirmDeleteProgram} className="p-1">
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir" onPress={confirmDeleteProgram} className="p-1">
             <MaterialCommunityIcons name="trash-can-outline" size={20} color={colors["accent-red"]} />
           </TouchableOpacity>
         }
@@ -187,24 +187,24 @@ export default function EditProgramScreen() {
         >
           <View className="flex-row items-center justify-between mb-1">
             <View className="flex-row items-center" style={{ gap: 8 }}>
-              <Text className="text-ink-mute text-sm">Duração</Text>
+              <Text className="font-sans text-ink-mute text-sm">Duração</Text>
               <NumField value={program.total_weeks} onChange={setTotalWeeks} integer suffix="semanas" />
             </View>
             {program.is_active ? (
               <View className="flex-row items-center px-2.5 py-1 rounded-full" style={{ backgroundColor: colors["accent-green-soft"], gap: 5 }}>
                 <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors["accent-green"] }} />
-                <Text style={{ color: colors["accent-green-ink"], fontSize: 12, fontWeight: "700" }}>Ativo</Text>
+                <Text className="font-sans" style={{ color: colors["accent-green"], fontSize: 12, fontWeight: "700" }}>Ativo</Text>
               </View>
             ) : (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="px-3 py-1.5 rounded-full bg-brand-500"
                 onPress={() => r.activateProgram(split.id, program.id)}
               >
-                <Text className="text-brand-ink text-xs font-semibold">Ativar plano</Text>
+                <Text className="font-sans text-brand-ink text-xs font-semibold">Ativar plano</Text>
               </TouchableOpacity>
             )}
           </View>
-          <Text className="text-ink-faint text-xs">
+          <Text className="font-sans text-ink-faint text-xs">
             {program.started_at
               ? `Em andamento desde ${formatShortDate(program.started_at)}`
               : "Ative para começar a acompanhar a semana atual"}
@@ -212,12 +212,12 @@ export default function EditProgramScreen() {
         </View>
 
         {program.setup_week_number != null && (
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             className="flex-row items-center justify-between rounded-2xl px-4 py-3 mb-5"
             style={{ backgroundColor: colors["accent-amber-soft"], borderWidth: 1, borderColor: colors["gold-soft"] }}
             onPress={resumeSetup}
           >
-            <Text className="text-sm flex-1" style={{ color: colors["accent-amber-ink"] }}>
+            <Text className="font-sans text-sm flex-1" style={{ color: colors["accent-amber-ink"] }}>
               Mapeamento incompleto — continue definindo a Semana {program.setup_week_number}
             </Text>
             <MaterialCommunityIcons name="chevron-right" size={20} color={colors["accent-amber-ink"]} />
@@ -230,32 +230,32 @@ export default function EditProgramScreen() {
             className="rounded-2xl p-4 mb-5"
             style={{ backgroundColor: colors["surface-elevated"] }}
           >
-            <Text className="text-ink font-semibold text-sm mb-1">Plano concluído</Text>
-            <Text className="text-ink-mute text-sm mb-3">
+            <Text className="font-sans text-ink font-semibold text-sm mb-1">Plano concluído</Text>
+            <Text className="font-sans text-ink-mute text-sm mb-3">
               As {program.total_weeks} semanas deste plano já passaram. Adicione mais semanas para continuar
               acompanhando, ou crie um novo plano.
             </Text>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               className="self-start px-3 py-2 rounded-xl bg-brand-500"
               onPress={addWeek}
             >
-              <Text className="text-brand-ink text-xs font-semibold">+ Adicionar semana</Text>
+              <Text className="font-sans text-brand-ink text-xs font-semibold">+ Adicionar semana</Text>
             </TouchableOpacity>
           </View>
         )}
 
         {currentWeek && (
-          <View className="rounded-3xl p-5 mb-5" style={{ backgroundColor: colors["brand-500"] }}>
-            <Text style={{ color: colors["brand-300"], fontSize: 11, fontWeight: "700", letterSpacing: 1 }}>
+          <View className="rounded-3xl p-5 mb-5" style={{ backgroundColor: colors["ink"] }}>
+            <Text className="font-sans" style={{ color: colors["ink-faint"], fontSize: 11, fontWeight: "700", letterSpacing: 1 }}>
               SEMANA ATUAL
             </Text>
             <Text
               className="font-display font-semibold"
-              style={{ color: colors["brand-ink"], fontSize: 22, letterSpacing: -0.4, marginTop: 4 }}
+              style={{ color: colors["surface-card"], fontSize: 22, letterSpacing: -0.4, marginTop: 4 }}
             >
               Semana {currentWeek.week_number}{currentWeek.label ? ` · ${currentWeek.label}` : ""}
             </Text>
-            <Text style={{ color: colors["brand-300"], fontSize: 13, marginTop: 2, marginBottom: 14 }}>
+            <Text className="font-sans" style={{ color: colors["ink-faint"], fontSize: 13, marginTop: 2, marginBottom: 14 }}>
               {formatDateRange(
                 addDays(program.started_at!, (currentWeekNumber! - 1) * 7),
                 addDays(program.started_at!, (currentWeekNumber! - 1) * 7 + 6)
@@ -268,33 +268,33 @@ export default function EditProgramScreen() {
               <View style={{ gap: 8, marginBottom: 14 }}>
                 {dayDigests.map((d) => (
                   <View key={d.unitId} className="flex-row items-center" style={{ gap: 8 }}>
-                    <Text style={{ color: colors["brand-ink"], fontSize: 13, fontWeight: "600", width: 56 }} numberOfLines={1}>
+                    <Text className="font-sans" style={{ color: colors["surface-card"], fontSize: 13, fontWeight: "600", width: 56 }} numberOfLines={1}>
                       {d.label}
                     </Text>
-                    <Text style={{ color: colors["brand-200"], fontSize: 13, flex: 1 }} numberOfLines={1}>
+                    <Text className="font-sans" style={{ color: colors["surface-border"], fontSize: 13, flex: 1 }} numberOfLines={1}>
                       {d.summary}
                     </Text>
                   </View>
                 ))}
               </View>
             ) : (
-              <Text style={{ color: colors["brand-300"], fontSize: 13, marginBottom: 14 }}>
+              <Text className="font-sans" style={{ color: colors["ink-faint"], fontSize: 13, marginBottom: 14 }}>
                 Nenhum dia com treino definido ainda.
               </Text>
             )}
 
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               className="self-start px-3 py-2 rounded-xl flex-row items-center"
               style={{ backgroundColor: withAlpha(colors["brand-ink"], 0.14), gap: 4 }}
               onPress={() => router.push(`/routine/program/week/${currentWeek.id}`)}
             >
-              <Text style={{ color: colors["brand-ink"], fontSize: 13, fontWeight: "700" }}>Editar semana atual</Text>
-              <MaterialCommunityIcons name="arrow-right" size={15} color={colors["brand-ink"]} />
+              <Text className="font-sans" style={{ color: colors["surface-card"], fontSize: 13, fontWeight: "700" }}>Editar semana atual</Text>
+              <MaterialCommunityIcons name="arrow-right" size={15} color={colors["surface-card"]} />
             </TouchableOpacity>
           </View>
         )}
 
-        <Text className="text-ink-mute text-xs mb-2" style={{ letterSpacing: 1, fontWeight: "700" }}>
+        <Text className="font-sans text-ink-mute text-xs mb-2" style={{ letterSpacing: 1, fontWeight: "700" }}>
           SEMANAS
         </Text>
         {weeks.map((week) => {
@@ -305,39 +305,39 @@ export default function EditProgramScreen() {
               className="flex-row items-center justify-between mb-2 px-4 py-3 rounded-2xl"
               style={{
                 borderWidth: isCurrent ? 1.5 : 1,
-                borderColor: isCurrent ? colors["brand-500"] : colors["surface-border"],
+                borderColor: isCurrent ? colors["ink"] : colors["surface-border"],
               }}
             >
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="flex-1 flex-row items-center"
                 style={{ gap: 8 }}
                 onPress={() => router.push(`/routine/program/week/${week.id}`)}
               >
-                <Text className="text-ink text-sm font-medium">
+                <Text className="font-sans text-ink text-sm font-medium">
                   Semana {week.week_number}{week.label ? ` · ${week.label}` : ""}
                 </Text>
                 {isCurrent && (
                   <View className="px-2 py-0.5 rounded-full" style={{ backgroundColor: colors["accent-green-soft"] }}>
-                    <Text style={{ color: colors["accent-green-ink"], fontSize: 10, fontWeight: "700" }}>Atual</Text>
+                    <Text className="font-sans" style={{ color: colors["accent-green"], fontSize: 10, fontWeight: "700" }}>Atual</Text>
                   </View>
                 )}
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => confirmDeleteWeek(week.id)} className="px-2">
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir" onPress={() => confirmDeleteWeek(week.id)} className="px-2">
                 <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors["accent-red"]} />
               </TouchableOpacity>
             </View>
           );
         })}
         {weeks.length === 0 && (
-          <Text className="text-ink-faint text-sm mb-3">Nenhuma semana definida ainda.</Text>
+          <Text className="font-sans text-ink-faint text-sm mb-3">Nenhuma semana definida ainda.</Text>
         )}
 
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button"
           className="mt-2 py-3 rounded-xl items-center"
-          style={{ borderWidth: 1, borderColor: colors["surface-border-strong"], borderStyle: "dashed" }}
+          style={{ borderWidth: 1, borderColor: colors["surface-border"], borderStyle: "dashed" }}
           onPress={addWeek}
         >
-          <Text className="text-ink text-sm font-medium">+ Adicionar semana</Text>
+          <Text className="font-sans text-ink text-sm font-medium">+ Adicionar semana</Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>

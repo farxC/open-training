@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { applyScheme, subscribeToSystemScheme, systemScheme } from "./applyScheme";
 import { dark, light, overlays } from "./palette";
 import { readPreference, writePreference } from "./persistence";
-import type { ColorScheme, Theme, ThemePreference } from "./types";
+import type { ColorScheme, Theme, ThemeColors, ThemePreference } from "./types";
 
 const ThemeContext = createContext<Theme | null>(null);
 
@@ -72,4 +72,15 @@ export function useTheme(): Theme {
     throw new Error("useTheme must be used inside <ThemeProvider> (mounted in app/_layout.tsx)");
   }
   return theme;
+}
+
+/**
+ * For a module-level StyleSheet whose values include theme colors: write it as
+ * `const makeStyles = (colors: ThemeColors) => StyleSheet.create({...})` and
+ * read it with `const styles = useThemedStyles(makeStyles)`. Rebuilt only when
+ * the scheme changes.
+ */
+export function useThemedStyles<T>(factory: (colors: ThemeColors) => T): T {
+  const { colors } = useTheme();
+  return useMemo(() => factory(colors), [factory, colors]);
 }

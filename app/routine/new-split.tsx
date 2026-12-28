@@ -158,7 +158,7 @@ export default function NewSplitScreen() {
             {step === "cyclicStart" && "Início do ciclo"}
             {step === "cyclicDays" && "Dias do ciclo"}
           </Text>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             onPress={() => {
               if (step === "basics") router.back();
               else if (step === "days") setStep("basics");
@@ -168,19 +168,19 @@ export default function NewSplitScreen() {
               else if (step === "cyclicDays") setStep("cyclicStart");
             }}
           >
-            <Text className="text-ink-soft text-base">{step === "basics" ? "Cancelar" : "Voltar"}</Text>
+            <Text className="font-sans text-ink-soft text-base">{step === "basics" ? "Cancelar" : "Voltar"}</Text>
           </TouchableOpacity>
         </View>
 
         {(step === "days" || step === "plan") && (
           <View className="flex-row px-4 mb-1" style={{ gap: 6 }}>
-            <View style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: colors["brand-500"] }} />
+            <View style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: colors["ink"] }} />
             <View
               style={{
                 flex: 1,
                 height: 3,
                 borderRadius: 2,
-                backgroundColor: step === "plan" ? colors["brand-500"] : colors["surface-border"],
+                backgroundColor: step === "plan" ? colors["ink"] : colors["surface-border"],
               }}
             />
           </View>
@@ -195,7 +195,7 @@ export default function NewSplitScreen() {
                   flex: 1,
                   height: 3,
                   borderRadius: 2,
-                  backgroundColor: i <= CYCLIC_STEPS.indexOf(step) ? colors["brand-500"] : colors["surface-border"],
+                  backgroundColor: i <= CYCLIC_STEPS.indexOf(step) ? colors["ink"] : colors["surface-border"],
                 }}
               />
             ))}
@@ -205,7 +205,7 @@ export default function NewSplitScreen() {
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {step === "basics" && (
             <>
-              <Text className="text-ink-mute text-xs mb-2" style={{ letterSpacing: 1, fontWeight: "700" }}>
+              <Text className="font-sans text-ink-mute text-xs mb-2" style={{ letterSpacing: 1, fontWeight: "700" }}>
                 NOME
               </Text>
               <TextInput
@@ -213,15 +213,15 @@ export default function NewSplitScreen() {
                 onChangeText={setName}
                 placeholder="ex.: Musculação, Corrida"
                 placeholderTextColor={colors["ink-faint"]}
-                className="bg-surface-elevated text-ink rounded-xl px-4 py-3 mb-6"
+                className="font-sans bg-surface-elevated text-ink rounded-xl px-4 py-3 mb-6"
               />
 
-              <Text className="text-ink-mute text-xs mb-2" style={{ letterSpacing: 1, fontWeight: "700" }}>
+              <Text className="font-sans text-ink-mute text-xs mb-2" style={{ letterSpacing: 1, fontWeight: "700" }}>
                 MODALIDADE
               </Text>
               <ModalityCardGrid value={modality} onSelect={setModality} />
 
-              <Text className="text-ink-mute text-xs mb-2 mt-2" style={{ letterSpacing: 1, fontWeight: "700" }}>
+              <Text className="font-sans text-ink-mute text-xs mb-2 mt-2" style={{ letterSpacing: 1, fontWeight: "700" }}>
                 FORMATO
               </Text>
               <View style={{ gap: 10 }}>
@@ -244,30 +244,30 @@ export default function NewSplitScreen() {
           {step === "days" && (
             <View style={{ alignItems: "center" }}>
               <View style={stepIconCircle(colors)}>
-                <MaterialCommunityIcons name="calendar-week" size={26} color={colors.ink} />
+                <MaterialCommunityIcons name="calendar-week" size={26} color={colors["ink"]} />
               </View>
               <Text className="text-ink font-display font-semibold text-xl mb-2" style={{ textAlign: "center" }}>
                 Quando você treina {modalityLabel(modality).toLowerCase()}?
               </Text>
               <Text
-                className="text-ink-mute text-sm mb-7"
+                className="font-sans text-ink-mute text-sm mb-7"
                 style={{ textAlign: "center", maxWidth: 280 }}
               >
                 Escolha os dias da semana. Você pode ajustar isso depois na tela do split.
               </Text>
               <WeekdayPicker selected={selectedDays} onToggle={toggleDay} size="large" />
-              <Text className="text-ink-faint text-xs mt-5">
+              <Text className="font-sans text-ink-faint text-xs mt-5">
                 {selectedDays.length === 0
                   ? "Nenhum dia selecionado"
                   : `${selectedDays.length} dia${selectedDays.length > 1 ? "s" : ""} por semana`}
               </Text>
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="mt-8 py-3 rounded-xl items-center bg-brand-500"
                 style={{ opacity: selectedDays.length === 0 ? 0.4 : 1, width: "100%" }}
                 disabled={selectedDays.length === 0}
                 onPress={() => setStep("plan")}
               >
-                <Text className="text-brand-ink text-sm font-semibold">Continuar</Text>
+                <Text className="font-sans text-brand-ink text-sm font-semibold">Continuar</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -275,13 +275,13 @@ export default function NewSplitScreen() {
           {step === "plan" && (
             <View style={{ alignItems: "center" }}>
               <View style={stepIconCircle(colors)}>
-                <MaterialCommunityIcons name="notebook-outline" size={26} color={colors.ink} />
+                <MaterialCommunityIcons name="notebook-outline" size={26} color={colors["ink"]} />
               </View>
               <Text className="text-ink font-display font-semibold text-xl mb-2" style={{ textAlign: "center" }}>
                 Monte o plano
               </Text>
               <Text
-                className="text-ink-mute text-sm mb-7"
+                className="font-sans text-ink-mute text-sm mb-7"
                 style={{ textAlign: "center", maxWidth: 280 }}
               >
                 Um split de {modalityLabel(modality).toLowerCase()} precisa de um plano com pelo menos uma semana definida.
@@ -291,19 +291,19 @@ export default function NewSplitScreen() {
                 onChangeText={setPlanName}
                 placeholder={`Nome (ex.: Plano de ${modalityLabel(modality)})`}
                 placeholderTextColor={colors["ink-faint"]}
-                className="bg-surface-elevated text-ink rounded-xl px-4 py-3 mb-4"
+                className="font-sans bg-surface-elevated text-ink rounded-xl px-4 py-3 mb-4"
                 style={{ width: "100%" }}
               />
               <View className="flex-row items-center justify-center mb-7" style={{ gap: 10 }}>
-                <Text className="text-ink-mute text-sm">Duração</Text>
+                <Text className="font-sans text-ink-mute text-sm">Duração</Text>
                 <NumField value={totalWeeks} onChange={setTotalWeeks} integer suffix="semanas" />
               </View>
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="py-3 rounded-xl items-center bg-brand-500"
                 style={{ width: "100%" }}
                 onPress={createWeeklyDistanceSplit}
               >
-                <Text className="text-brand-ink text-sm font-semibold">Criar plano</Text>
+                <Text className="font-sans text-brand-ink text-sm font-semibold">Criar plano</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -311,21 +311,21 @@ export default function NewSplitScreen() {
           {step === "cyclicRest" && (
             <View style={{ alignItems: "center" }}>
               <View style={stepIconCircle(colors)}>
-                <MaterialCommunityIcons name="weather-night" size={26} color={colors.ink} />
+                <MaterialCommunityIcons name="weather-night" size={26} color={colors["ink"]} />
               </View>
               <Text className="text-ink font-display font-semibold text-xl mb-2" style={{ textAlign: "center" }}>
                 Dias de descanso
               </Text>
-              <Text className="text-ink-mute text-sm mb-7" style={{ textAlign: "center", maxWidth: 280 }}>
+              <Text className="font-sans text-ink-mute text-sm mb-7" style={{ textAlign: "center", maxWidth: 280 }}>
                 Esses dias da semana não contam como treino no ciclo. Pode deixar em branco e ajustar depois.
               </Text>
               <WeekdayPicker selected={cyclicRestDays} onToggle={toggleCyclicRestDay} size="large" />
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="mt-8 py-3 rounded-xl items-center bg-brand-500"
                 style={{ width: "100%" }}
                 onPress={() => setStep("cyclicStart")}
               >
-                <Text className="text-brand-ink text-sm font-semibold">Continuar</Text>
+                <Text className="font-sans text-brand-ink text-sm font-semibold">Continuar</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -333,12 +333,12 @@ export default function NewSplitScreen() {
           {step === "cyclicStart" && (
             <View style={{ alignItems: "center" }}>
               <View style={stepIconCircle(colors)}>
-                <MaterialCommunityIcons name="calendar-blank-outline" size={26} color={colors.ink} />
+                <MaterialCommunityIcons name="calendar-blank-outline" size={26} color={colors["ink"]} />
               </View>
               <Text className="text-ink font-display font-semibold text-xl mb-2" style={{ textAlign: "center" }}>
                 Início do ciclo
               </Text>
-              <Text className="text-ink-mute text-sm mb-6" style={{ textAlign: "center", maxWidth: 280 }}>
+              <Text className="font-sans text-ink-mute text-sm mb-6" style={{ textAlign: "center", maxWidth: 280 }}>
                 Opcional. Se você já sabe quando o dia 1 do ciclo cai, escolha a data — dá pra definir isso depois também.
               </Text>
               <View style={{ width: "100%" }}>
@@ -349,12 +349,12 @@ export default function NewSplitScreen() {
                   onSelectDate={setCyclicAnchorDate}
                 />
               </View>
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="mt-6 py-3 rounded-xl items-center bg-brand-500"
                 style={{ width: "100%" }}
                 onPress={() => setStep("cyclicDays")}
               >
-                <Text className="text-brand-ink text-sm font-semibold">
+                <Text className="font-sans text-brand-ink text-sm font-semibold">
                   {cyclicAnchorDate ? "Continuar" : "Continuar sem definir"}
                 </Text>
               </TouchableOpacity>
@@ -364,12 +364,12 @@ export default function NewSplitScreen() {
           {step === "cyclicDays" && (
             <View style={{ alignItems: "center" }}>
               <View style={stepIconCircle(colors)}>
-                <MaterialCommunityIcons name="repeat" size={26} color={colors.ink} />
+                <MaterialCommunityIcons name="repeat" size={26} color={colors["ink"]} />
               </View>
               <Text className="text-ink font-display font-semibold text-xl mb-2" style={{ textAlign: "center" }}>
                 Dias do ciclo
               </Text>
-              <Text className="text-ink-mute text-sm mb-6" style={{ textAlign: "center", maxWidth: 280 }}>
+              <Text className="font-sans text-ink-mute text-sm mb-6" style={{ textAlign: "center", maxWidth: 280 }}>
                 A sequência de treinos que se repete. Pode pular e adicionar (com os exercícios) depois, na tela do split.
               </Text>
 
@@ -381,8 +381,8 @@ export default function NewSplitScreen() {
                       className="flex-row items-center justify-between px-4 py-3 rounded-2xl"
                       style={{ borderWidth: 1, borderColor: colors["surface-border"] }}
                     >
-                      <Text className="text-ink text-sm font-medium">Dia {i + 1}</Text>
-                      <TouchableOpacity onPress={() => setCyclicDayKeys((prev) => prev.filter((k) => k !== key))}>
+                      <Text className="font-sans text-ink text-sm font-medium">Dia {i + 1}</Text>
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir" onPress={() => setCyclicDayKeys((prev) => prev.filter((k) => k !== key))}>
                         <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors["accent-red"]} />
                       </TouchableOpacity>
                     </View>
@@ -390,20 +390,20 @@ export default function NewSplitScreen() {
                 </View>
               )}
 
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="py-3 rounded-xl items-center mb-6"
-                style={{ width: "100%", borderWidth: 1, borderColor: colors["surface-border-strong"], borderStyle: "dashed" }}
+                style={{ width: "100%", borderWidth: 1, borderColor: colors["surface-border"], borderStyle: "dashed" }}
                 onPress={() => setCyclicDayKeys((prev) => [...prev, nextCyclicDayKey.current++])}
               >
-                <Text className="text-ink text-sm font-medium">+ Adicionar dia</Text>
+                <Text className="font-sans text-ink text-sm font-medium">+ Adicionar dia</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="py-3 rounded-xl items-center bg-brand-500"
                 style={{ width: "100%" }}
                 onPress={createCyclicSplit}
               >
-                <Text className="text-brand-ink text-sm font-semibold">
+                <Text className="font-sans text-brand-ink text-sm font-semibold">
                   {cyclicDayKeys.length > 0 ? "Concluir" : "Concluir sem dias"}
                 </Text>
               </TouchableOpacity>
@@ -428,7 +428,7 @@ function FormatOption({
 }) {
   const { colors } = useTheme();
   return (
-    <TouchableOpacity
+    <TouchableOpacity accessibilityRole="button"
       className="flex-row items-center rounded-2xl px-4 py-3.5 bg-surface-card"
       style={{ borderWidth: 1, borderColor: colors["surface-border"], gap: 14 }}
       onPress={onPress}
@@ -447,8 +447,8 @@ function FormatOption({
         <MaterialCommunityIcons name={icon} size={20} color={colors["ink-soft"]} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text className="text-ink text-sm font-semibold">{label}</Text>
-        <Text className="text-ink-mute text-xs mt-0.5">{description}</Text>
+        <Text className="font-sans text-ink text-sm font-semibold">{label}</Text>
+        <Text className="font-sans text-ink-mute text-xs mt-0.5">{description}</Text>
       </View>
       <MaterialCommunityIcons name="chevron-right" size={20} color={colors["ink-faint"]} />
     </TouchableOpacity>

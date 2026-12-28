@@ -9,7 +9,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-const MONO = "JetBrains Mono, Menlo, Courier New, monospace";
+const MONO = "JetBrains Mono";
 
 export interface Stat {
   label: string;
@@ -35,7 +35,7 @@ export function ExerciseStatBand({ stats }: Props) {
   return (
     <View
       className="bg-surface-card rounded-xl flex-row overflow-hidden"
-      style={{ borderWidth: 1, borderColor: colors["brand-100"] }}
+      style={{ borderWidth: 1, borderColor: colors["surface-border"] }}
     >
       {stats.map((stat, index) => (
         <StatCell key={stat.label} stat={stat} index={index} first={index === 0} />
@@ -86,13 +86,13 @@ function StatCell({ stat, index, first }: { stat: Stat; index: number; first: bo
           {stat.value}
         </Text>
         {stat.unit ? (
-          <Text style={{ color: colors["ink-mute"], fontSize: 9.5 }} numberOfLines={1}>
+          <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 9.5 }} numberOfLines={1}>
             {stat.unit}
           </Text>
         ) : null}
       </View>
-      <Text
-        style={{ color: colors["brand-300"], fontSize: 8.5, fontWeight: "700", letterSpacing: 0.7, marginTop: 3 }}
+      <Text className="font-sans"
+        style={{ color: colors["ink-faint"], fontSize: 8.5, fontWeight: "700", letterSpacing: 0.7, marginTop: 3 }}
         numberOfLines={1}
       >
         {stat.label}

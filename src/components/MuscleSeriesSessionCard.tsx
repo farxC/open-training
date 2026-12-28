@@ -9,11 +9,11 @@ import Animated, {
 } from "react-native-reanimated";
 import { FadeInRow } from "@/components/FadeInRow";
 import { TickBar } from "@/components/TickBar";
-import { formatMuscleSeriesValue, formatSeriesNumber, muscleGroupLabel } from "@/data/muscleGroups";
+import { formatMuscleSeriesValue, formatSeriesNumber, muscleGroupLabel, seriesUnit } from "@/data/muscleGroups";
 import type { MuscleSeriesRow } from "@/types";
 import { useTheme, withAlpha } from "@/theme";
 
-const MONO = "JetBrains Mono, Menlo, Courier New, monospace";
+const MONO = "JetBrains Mono";
 
 /** Widest pip pitch we'll use — beyond this the pips start reading as a sparse
  *  dotted line instead of as counted objects. */
@@ -81,14 +81,14 @@ export function MuscleSeriesSessionCard({ data }: Props) {
           gap: 8,
         }}
       >
-        <View style={{ width: 2, height: 12, backgroundColor: colors.ink, borderRadius: 1 }} />
-        <Text style={{ color: colors["ink-mute"], fontSize: 10, fontWeight: "700", letterSpacing: 1.4, flex: 1 }}>
+        <View style={{ width: 2, height: 12, backgroundColor: colors["ink"], borderRadius: 1 }} />
+        <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 10, fontWeight: "700", letterSpacing: 1.4, flex: 1 }}>
           SÉRIES POR GRUPO
         </Text>
         <Text style={{ color: colors.ink, fontSize: 12, fontFamily: MONO }}>
           {formatSeriesNumber(total, false)}
         </Text>
-        <Text style={{ color: colors["ink-mute"], fontSize: 9, fontWeight: "700", letterSpacing: 1 }}>
+        <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 9, fontWeight: "700", letterSpacing: 1 }}>
           SÉRIES
         </Text>
       </View>
@@ -102,7 +102,7 @@ export function MuscleSeriesSessionCard({ data }: Props) {
               key={item.muscle_group}
               index={index}
               step={45}
-              accessibilityLabel={`${label}: ${formatMuscleSeriesValue(item)} séries`}
+              accessibilityLabel={`${label}: ${formatMuscleSeriesValue(item)} ${seriesUnit(item.value, item.isAverage)}`}
               style={{
                 flexDirection: "row",
                 alignItems: "center",
@@ -111,7 +111,7 @@ export function MuscleSeriesSessionCard({ data }: Props) {
                 gap: 10,
               }}
             >
-              <Text
+              <Text className="font-sans"
                 style={{
                   color: colors.ink,
                   fontSize: 11,

@@ -16,7 +16,7 @@ export type TargetKind = "strength" | "distance";
 /** Categories in render order, for the modality selectors. */
 export const MODALITY_CATEGORIES: { key: ModalityCategory; label: string }[] = [
   { key: "strength", label: "Força" },
-  { key: "endurance", label: "Endurance" },
+  { key: "endurance", label: "Resistência" },
 ];
 
 /**

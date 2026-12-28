@@ -1,11 +1,18 @@
 import type { ExerciseConfig, Modality, SplitMode } from "@/types";
+import type { HealthImport } from "../health/types";
+import { validateHealthImport } from "../health/model";
+import type { FitImport } from "../fit/types";
+import { validateFitImport } from "../fit/validate";
 
 // v7: exercises can now reference a parent exercise (variations) and mark
 // themselves as the parent's default. Bumping this means older backup files
 // (format 6 and earlier) are rejected outright rather than silently importing
 // with no way to tell "no parent" from "predates this field" — see
 // validateExportPayload below.
-export const CURRENT_EXPORT_FORMAT_VERSION = 7;
+// v8 includes Health Connect snapshots. v7 remains readable; older clients reject
+// v8 instead of silently dropping imported health data on a subsequent export.
+// v9 adds FIT snapshots, while still reading v7 and v8 backups.
+export const CURRENT_EXPORT_FORMAT_VERSION = 9;
 
 export interface ExportedExerciseMuscleGroup {
   muscle_group: string;
@@ -55,6 +62,8 @@ export interface ExportedSessionExercise {
 }
 
 export interface ExportedSession {
+  fitImport?: FitImport;
+  healthConnect?: HealthImport;
   uuid: string;
   date: string;
   name: string | null;
@@ -153,7 +162,7 @@ export function validateExportPayload(data: unknown): ExportPayload {
     throw new Error("Arquivo de backup inválido: conteúdo não é um objeto JSON.");
   }
   const payload = data as Partial<ExportPayload>;
-  if (payload.exportFormatVersion !== CURRENT_EXPORT_FORMAT_VERSION) {
+  if (payload.exportFormatVersion !== CURRENT_EXPORT_FORMAT_VERSION && payload.exportFormatVersion !== 8 && payload.exportFormatVersion !== 7) {
     throw new Error(
       `Arquivo de backup em formato não suportado (versão ${String(payload.exportFormatVersion)}).`
     );
@@ -165,6 +174,30 @@ export function validateExportPayload(data: unknown): ExportPayload {
     !Array.isArray(payload.trainingPrograms)
   ) {
     throw new Error("Arquivo de backup inválido: uma ou mais seções de dados estão ausentes.");
+  }
+  const healthIds = new Set<string>();
+  const healthUuids = new Set<string>();
+  const fitKeys = new Set<string>();
+  const fitHashes = new Set<string>();
+  const fitUuids = new Set<string>();
+  for (const session of payload.sessions) {
+    if (session.fitImport !== undefined) {
+      validateFitImport(session.fitImport);
+      const { uuid, activity } = session.fitImport;
+      if (session.modality !== "corrida" || fitKeys.has(activity.activityKey) || fitHashes.has(activity.fileHash) || fitUuids.has(uuid)) {
+        throw new Error("Vínculo FIT duplicado ou em modalidade inválida no backup.");
+      }
+      fitKeys.add(activity.activityKey); fitHashes.add(activity.fileHash); fitUuids.add(uuid);
+    }
+    if (session.healthConnect !== undefined) {
+      validateHealthImport(session.healthConnect);
+      if (session.modality !== "corrida") throw new Error("Dados de corrida vinculados a outra modalidade no backup.");
+      const link = session.healthConnect;
+      const key = JSON.stringify([link.sourceScope, link.workout.origin, link.workout.externalId]);
+      if (healthIds.has(key) || healthUuids.has(link.uuid)) throw new Error("Corrida do Health Connect duplicada no backup.");
+      healthIds.add(key);
+      healthUuids.add(link.uuid);
+    }
   }
   return payload as ExportPayload;
 }

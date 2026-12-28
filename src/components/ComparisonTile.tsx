@@ -1,6 +1,5 @@
 import { Text, View } from "react-native";
 import { useTheme } from "@/theme";
-import type { ThemeColors } from "@/theme";
 
 interface Props {
   label: string;
@@ -8,43 +7,45 @@ interface Props {
   deltaText?: string | null;
   better?: boolean | null;
 }
-
-/** Takes the palette rather than reaching for it: a module-level helper has no
- *  hook to call, and a frozen colour here would survive a theme switch. */
-function deltaColor(colors: ThemeColors, better: boolean | null | undefined): string {
-  if (better === true) return colors["accent-green"];
-  if (better === false) return colors["accent-red"];
-  return colors["ink-mute"];
-}
-
 export function ComparisonTile({ label, value, deltaText, better }: Props) {
   const { colors } = useTheme();
   return (
-    <View className="flex-1 bg-surface-card rounded-2xl p-3">
+    <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
       <Text
-        style={{ color: colors["ink-mute"], fontSize: 10, fontWeight: "700", letterSpacing: 1 }}
-        numberOfLines={1}
-      >
-        {label.toUpperCase()}
-      </Text>
-      <Text
+        className="font-sans"
         style={{
-          color: colors.ink,
-          fontSize: 22,
-          fontWeight: "700",
-          fontFamily: "JetBrains Mono, Menlo, Courier New, monospace",
-          marginTop: 4,
+          color: colors["ink"],
+          fontSize: 30,
+          fontWeight: "600",
+          letterSpacing: -1,
+          fontVariant: ["tabular-nums"],
         }}
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
       >
         {value}
       </Text>
-      <Text
-        style={{ color: deltaColor(colors, better), fontSize: 11, fontWeight: "600", marginTop: 4 }}
-        numberOfLines={1}
-      >
-        {deltaText ?? " "}
+      <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 13 }}>
+        {label}
       </Text>
+      {deltaText && (
+        <Text
+          className="font-sans"
+          style={{
+            color:
+              better === true
+                ? colors["accent-green"]
+                : better === false
+                  ? colors["accent-red"]
+                  : colors["ink-soft"],
+            fontSize: 12,
+            fontWeight: "600",
+          }}
+        >
+          {deltaText}
+        </Text>
+      )}
     </View>
   );
 }

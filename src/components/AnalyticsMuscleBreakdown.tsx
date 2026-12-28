@@ -33,7 +33,7 @@ import {
 import { monogramFor } from "@/utils/recordsGamification";
 import { useTheme, withAlpha } from "@/theme";
 
-const MONO = "JetBrains Mono, Menlo, Courier New, monospace";
+const MONO = "JetBrains Mono";
 
 /** Fixed width for the frequency cluster, so the bar track is exactly as wide
  *  in every row — the ranking only reads if the bars start and end together. */
@@ -92,7 +92,7 @@ export function AnalyticsMuscleBreakdown({ series, frequency, caption, breakdown
   return (
     <View>
       <SectionHeader title="Carga por grupo muscular" />
-      <Text className="text-ink-mute text-xs mb-3">{caption}</Text>
+      <Text className="font-sans text-ink-mute text-xs mb-3">{caption}</Text>
 
       <LoadStrip summary={summary} isAverage={isAverage} />
 
@@ -216,18 +216,18 @@ function LoadRow({
         {...handlers}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${label}: ${seriesNumber} ${seriesUnit(row.series, row.isAverage)}, ${freqNumber} sessões${row.isAverage ? " por semana" : ""}. Toque para ver os exercícios.`}
+        accessibilityLabel={`${label}: ${seriesNumber} ${seriesUnit(row.series, row.isAverage)}, ${freqNumber} ${freqNumber === "1" ? "sessão" : "sessões"}${row.isAverage ? " por semana" : ""}. Toque para ver os exercícios.`}
         style={{
           paddingHorizontal: 14,
           paddingVertical: 11,
-          backgroundColor: open ? colors["surface-raised"] : hovered ? colors["surface-raised"] : "transparent",
+          backgroundColor: open ? colors["surface"] : hovered ? colors["surface"] : "transparent",
         }}
       >
         <View className="flex-row items-center" style={{ gap: 9 }}>
           <Text
             style={{
               width: 11,
-              color: leading ? colors.ink : colors["ink-faint"],
+              color: leading ? colors["ink"] : colors["ink-faint"],
               fontSize: 9,
               fontWeight: "700",
               fontFamily: MONO,
@@ -246,12 +246,12 @@ function LoadRow({
               borderRadius: 8,
               backgroundColor: leading ? colors.ink : colors["surface"],
               borderWidth: 1,
-              borderColor: leading ? colors.ink : colors["brand-100"],
+              borderColor: leading ? colors["ink"] : colors["surface-border"],
             }}
           >
             <Text
               style={{
-                color: leading ? colors["surface"] : colors["brand-400"],
+                color: leading ? colors["surface"] : colors["ink-soft"],
                 fontSize: 10,
                 fontWeight: "700",
                 fontFamily: MONO,
@@ -262,8 +262,8 @@ function LoadRow({
             </Text>
           </View>
 
-          <Text
-            style={{ color: colors.ink, fontSize: 12, fontWeight: "700", letterSpacing: 0.8, flex: 1 }}
+          <Text className="font-sans"
+            style={{ color: colors["ink"], fontSize: 12, fontWeight: "700", letterSpacing: 0.8, flex: 1 }}
             numberOfLines={1}
           >
             {label.toUpperCase()}
@@ -273,7 +273,7 @@ function LoadRow({
               times down the panel. */}
           <Text
             style={{
-              color: seriesLed ? colors.ink : colors["ink-soft"],
+              color: seriesLed ? colors["ink"] : colors["ink-soft"],
               fontSize: 17,
               fontWeight: "700",
               fontFamily: MONO,
@@ -286,7 +286,7 @@ function LoadRow({
             <MaterialCommunityIcons
               name="chevron-down"
               size={16}
-              color={open ? colors["brand-400"] : colors["surface-border-strong"]}
+              color={open ? colors["ink-soft"] : colors["surface-border"]}
             />
           </Animated.View>
         </View>
@@ -299,7 +299,7 @@ function LoadRow({
               slots={slots}
               // The drawer's paper shows through the grooves once it's open —
               // the plates have to stay cut against whatever is behind them.
-              grooveColor={open ? colors["surface-raised"] : colors["surface-card"]}
+              grooveColor={open ? colors["surface"] : colors["surface-card"]}
               delay={180 + index * STEP}
               cycle={cycle}
             />
@@ -317,7 +317,7 @@ function LoadRow({
             />
             <Text
               style={{
-                color: seriesLed ? colors["ink-soft"] : colors.ink,
+                color: seriesLed ? colors["ink-soft"] : colors["ink"],
                 fontSize: 11,
                 fontWeight: seriesLed ? "500" : "700",
                 fontFamily: MONO,
@@ -358,7 +358,7 @@ function LoadStrip({
           <Text style={{ color: colors.ink, fontSize: 20, fontWeight: "700", fontFamily: MONO }}>
             {formatSeriesNumber(totalSeries, isAverage)}
           </Text>
-          <Text className="text-ink-mute" style={{ fontSize: 9 }}>
+          <Text className="font-sans text-ink-mute" style={{ fontSize: 9 }}>
             {isAverage ? "sér/sem" : "sér"}
           </Text>
         </View>
@@ -381,17 +381,17 @@ function LoadStrip({
               <MaterialCommunityIcons
                 name="repeat-variant"
                 size={13}
-                color={colors["ink-mute"]}
+                color={colors["ink-soft"]}
                 style={{ marginRight: 3 }}
               />
               <Text style={{ color: colors.ink, fontSize: 20, fontWeight: "700", fontFamily: MONO }}>
                 {formatFrequencyNumber(topFrequency.frequency, isAverage)}
               </Text>
-              <Text className="text-ink-mute" style={{ fontSize: 9 }}>
+              <Text className="font-sans text-ink-mute" style={{ fontSize: 9 }}>
                 {isAverage ? "×/sem" : "×"}
               </Text>
             </View>
-            <Text className="text-ink-faint" style={{ fontSize: 9, marginTop: 1 }} numberOfLines={1}>
+            <Text className="font-sans text-ink-faint" style={{ fontSize: 9, marginTop: 1 }} numberOfLines={1}>
               {muscleGroupLabel(topFrequency.muscle_group)}
             </Text>
           </>
@@ -409,8 +409,8 @@ function Cell({ label, flex, children }: { label: string; flex: number; children
   const { colors } = useTheme();
   return (
     <View style={{ flex }} className="items-center px-2">
-      <Text
-        style={{ color: colors["ink-mute"], fontSize: 9, fontWeight: "700", letterSpacing: 1.2, marginBottom: 3 }}
+      <Text className="font-sans"
+        style={{ color: colors["ink-soft"], fontSize: 9, fontWeight: "700", letterSpacing: 1.2, marginBottom: 3 }}
       >
         {label}
       </Text>
@@ -441,7 +441,7 @@ function SortChips({
   const { colors } = useTheme();
   return (
     <View className="flex-row items-center mb-2.5" style={{ gap: 6 }}>
-      <Text style={{ color: colors["ink-faint"], fontSize: 9, fontWeight: "700", letterSpacing: 1.1 }}>
+      <Text className="font-sans" style={{ color: colors["ink-faint"], fontSize: 9, fontWeight: "700", letterSpacing: 1.1 }}>
         ORDENAR
       </Text>
       {SORT_OPTIONS.map((opt) => (
@@ -481,15 +481,15 @@ function SortChip({
         paddingHorizontal: 11,
         borderRadius: 999,
         borderWidth: 1,
-        borderColor: active ? colors.ink : colors["surface-border"],
-        backgroundColor: active ? colors.ink : hovered ? colors["surface-tint"] : "transparent",
+        borderColor: active ? colors["ink"] : colors["surface-border"],
+        backgroundColor: active ? colors["ink"] : hovered ? colors["surface-elevated"] : "transparent",
       }}
     >
-      <Text
+      <Text className="font-sans"
         style={{
           fontSize: 11,
           fontWeight: active ? "700" : "500",
-          color: active ? colors["brand-ink"] : hovered ? colors["ink-soft"] : colors["ink-mute"],
+          color: active ? colors["surface-card"] : hovered ? colors["ink-soft"] : colors["ink-soft"],
         }}
       >
         {label}
@@ -514,10 +514,10 @@ function ColumnHeader({ isAverage }: { isAverage: boolean }) {
         backgroundColor: colors["surface-raised"],
       }}
     >
-      <Text style={{ color: colors["ink-faint"], fontSize: 9, fontWeight: "700", letterSpacing: 1.1 }}>
+      <Text className="font-sans" style={{ color: colors["ink-faint"], fontSize: 9, fontWeight: "700", letterSpacing: 1.1 }}>
         GRUPO
       </Text>
-      <Text style={{ color: colors["ink-faint"], fontSize: 9, fontWeight: "700", letterSpacing: 1.1 }}>
+      <Text className="font-sans" style={{ color: colors["ink-faint"], fontSize: 9, fontWeight: "700", letterSpacing: 1.1 }}>
         {isAverage ? "SÉRIES/SEM" : "SÉRIES"}
       </Text>
     </View>
@@ -551,23 +551,23 @@ function Legend({
     >
       {slots != null ? (
         <>
-          <View style={{ width: 6, height: 9, borderRadius: 1.5, backgroundColor: colors.ink }} />
-          <Text className="text-ink-faint" style={{ fontSize: 9, letterSpacing: 0.3 }}>
+          <View style={{ width: 6, height: 9, borderRadius: 1.5, backgroundColor: colors["ink"] }} />
+          <Text className="font-sans text-ink-faint" style={{ fontSize: 9, letterSpacing: 0.3 }}>
             1 série
           </Text>
         </>
       ) : null}
 
       {slots != null && pips != null ? (
-        <Text className="text-ink-faint" style={{ fontSize: 9 }}>
+        <Text className="font-sans text-ink-faint" style={{ fontSize: 9 }}>
           ·
         </Text>
       ) : null}
 
       {pips != null ? (
         <>
-          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.ink }} />
-          <Text className="text-ink-faint" style={{ fontSize: 9, letterSpacing: 0.3 }}>
+          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors["ink"] }} />
+          <Text className="font-sans text-ink-faint" style={{ fontSize: 9, letterSpacing: 0.3 }}>
             {isAverage ? "1 sessão/semana" : "1 sessão"}
           </Text>
         </>
@@ -591,17 +591,17 @@ function EmptyPanel() {
           height: 44,
           borderRadius: 22,
           borderWidth: 1.5,
-          borderColor: colors["brand-100"],
+          borderColor: colors["surface-border"],
           backgroundColor: colors["surface"],
           marginBottom: 10,
         }}
       >
         <MaterialCommunityIcons name="chart-timeline-variant" size={20} color={colors["ink-faint"]} />
       </View>
-      <Text style={{ color: colors.ink, fontSize: 13, fontWeight: "700", letterSpacing: 0.5 }}>
+      <Text className="font-sans" style={{ color: colors["ink"], fontSize: 13, fontWeight: "700", letterSpacing: 0.5 }}>
         Nada no período
       </Text>
-      <Text className="text-ink-mute text-xs text-center" style={{ marginTop: 4, lineHeight: 17 }}>
+      <Text className="font-sans text-ink-mute text-xs text-center" style={{ marginTop: 4, lineHeight: 17 }}>
         Registre uma sessão de musculação e a carga por grupo aparece aqui.
       </Text>
     </View>

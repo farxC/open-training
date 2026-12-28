@@ -7,7 +7,7 @@ import { isStrengthCategory, modalityLabel } from "@/data/modalities";
 import type { Exercise } from "@/types";
 import { useTheme } from "@/theme";
 
-const MONO = "JetBrains Mono, Menlo, Courier New, monospace";
+const MONO = "JetBrains Mono";
 
 interface Props {
   exercise: Exercise;
@@ -41,7 +41,7 @@ export function ExerciseSpecSheet({ exercise }: Props) {
   return (
     <View
       className="bg-surface-card rounded-xl overflow-hidden"
-      style={{ borderWidth: 1, borderColor: colors["brand-100"] }}
+      style={{ borderWidth: 1, borderColor: colors["surface-border"] }}
     >
       {pairs.map((pair, rowIndex) => (
         <View key={rowIndex} className="flex-row">
@@ -76,7 +76,7 @@ export function ExerciseSpecSheet({ exercise }: Props) {
           paddingVertical: 10,
           borderTopWidth: pairs.length > 0 ? 1 : 0,
           borderTopColor: colors["surface-tint"],
-          backgroundColor: colors["surface-raised"],
+          backgroundColor: colors["surface"],
         }}
       >
         {exercise.muscle_groups.length > 0 ? (
@@ -90,9 +90,9 @@ export function ExerciseSpecSheet({ exercise }: Props) {
             ))}
           </View>
         ) : null}
-        <Text
+        <Text className="font-sans"
           style={{
-            color: colors["brand-300"],
+            color: colors["ink-faint"],
             fontSize: 9.5,
             fontWeight: "700",
             letterSpacing: 0.8,
@@ -133,8 +133,8 @@ function SpecCell({
       }}
     >
       <View className="flex-row items-center" style={{ gap: 6 }}>
-        <Text
-          style={{ color: colors["brand-300"], fontSize: 8.5, fontWeight: "700", letterSpacing: 0.8, flex: 1 }}
+        <Text className="font-sans"
+          style={{ color: colors["ink-faint"], fontSize: 8.5, fontWeight: "700", letterSpacing: 0.8, flex: 1 }}
           numberOfLines={1}
         >
           {row.label.toUpperCase()}
@@ -144,14 +144,14 @@ function SpecCell({
             variant={curve}
             width={32}
             height={12}
-            color={row.isDefault ? colors["ink-faint"] : colors.ink}
+            color={row.isDefault ? colors["ink-faint"] : colors["ink"]}
           />
         ) : null}
       </View>
-      <Text
+      <Text className="font-sans"
         style={{
           // Defaults recede; anything deliberate stays in ink.
-          color: row.isDefault ? colors["brand-300"] : colors["ink"],
+          color: row.isDefault ? colors["ink-faint"] : colors["ink"],
           fontSize: 12,
           fontWeight: row.isDefault ? "500" : "600",
           marginTop: 3,
@@ -179,17 +179,17 @@ function MuscleTag({ label, factor }: { label: string; factor: number }) {
         paddingVertical: 3,
         gap: 5,
         borderWidth: 1,
-        borderColor: colors["brand-100"],
+        borderColor: colors["surface-border"],
         backgroundColor: colors["surface-card"],
       }}
     >
-      <Text style={{ color: colors["ink-soft"], fontSize: 10.5, fontWeight: "600" }}>{label}</Text>
+      <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 10.5, fontWeight: "600" }}>{label}</Text>
       {half ? (
         <View
           className="rounded-full"
           style={{ paddingHorizontal: 4, paddingVertical: 0.5, backgroundColor: colors["surface-elevated"] }}
         >
-          <Text style={{ color: colors["ink-mute"], fontSize: 8.5, fontWeight: "700", fontFamily: MONO }}>
+          <Text style={{ color: colors["ink-soft"], fontSize: 8.5, fontWeight: "700", fontFamily: MONO }}>
             ½×
           </Text>
         </View>

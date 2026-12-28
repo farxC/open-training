@@ -54,7 +54,7 @@ export function DayBreakdownModal({ dateISO, modality, rows, onClose }: Props) {
 
   return (
     <Modal visible={dateISO != null} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
+      <Pressable accessibilityRole="button" accessibilityLabel="Fechar"
         onPress={onClose}
         style={{
           flex: 1,
@@ -65,7 +65,7 @@ export function DayBreakdownModal({ dateISO, modality, rows, onClose }: Props) {
         }}
       >
         {/* Swallows presses so tapping the card itself doesn't close the dialog. */}
-        <Pressable
+        <Pressable accessibilityRole="none"
           onPress={() => {}}
           style={{
             width: "100%",
@@ -77,8 +77,8 @@ export function DayBreakdownModal({ dateISO, modality, rows, onClose }: Props) {
           }}
         >
           <View className="px-5 pb-3">
-            <Text
-              style={{ color: colors["ink-mute"], fontSize: 10, fontWeight: "700", letterSpacing: 1.5 }}
+            <Text className="font-sans"
+              style={{ color: colors["ink-soft"], fontSize: 10, fontWeight: "700", letterSpacing: 1.5 }}
             >
               DETALHE DO DIA
             </Text>
@@ -95,12 +95,12 @@ export function DayBreakdownModal({ dateISO, modality, rows, onClose }: Props) {
               <View
                 key={row.exercise_id}
                 className="px-5 py-3"
-                style={{ borderTopWidth: index > 0 ? 1 : 0, borderTopColor: colors["surface-tint"] }}
+                style={{ borderTopWidth: index > 0 ? 1 : 0, borderTopColor: colors["surface-elevated"] }}
               >
-                <Text className="text-ink text-sm" numberOfLines={2}>
+                <Text className="font-sans text-ink text-sm" numberOfLines={2}>
                   {row.exercise_name}
                 </Text>
-                <Text className="text-ink-mute text-xs mt-0.5">{describe(row)}</Text>
+                <Text className="font-sans text-ink-mute text-xs mt-0.5">{describe(row)}</Text>
               </View>
             ))}
           </ScrollView>
@@ -109,8 +109,8 @@ export function DayBreakdownModal({ dateISO, modality, rows, onClose }: Props) {
             className="px-5 pt-3 flex-row items-center justify-between"
             style={{ borderTopWidth: 1, borderTopColor: colors["surface-border"] }}
           >
-            <Text
-              style={{ color: colors["ink-mute"], fontSize: 10, fontWeight: "700", letterSpacing: 1.5 }}
+            <Text className="font-sans"
+              style={{ color: colors["ink-soft"], fontSize: 10, fontWeight: "700", letterSpacing: 1.5 }}
             >
               TOTAL
             </Text>
@@ -119,7 +119,7 @@ export function DayBreakdownModal({ dateISO, modality, rows, onClose }: Props) {
                 color: colors["ink"],
                 fontSize: 16,
                 fontWeight: "700",
-                fontFamily: "JetBrains Mono, Menlo, Courier New, monospace",
+                fontFamily: "JetBrains Mono",
               }}
             >
               {total}

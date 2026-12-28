@@ -16,7 +16,7 @@ export function DateField({ value, onChange }: Props) {
   const { colors } = useTheme();
   if (Platform.OS === "android") {
     return (
-      <Pressable
+      <Pressable accessibilityRole="button"
         onPress={() =>
           DateTimePickerAndroid.open({
             value: toDate(value),
@@ -29,13 +29,13 @@ export function DateField({ value, onChange }: Props) {
         style={{
           backgroundColor: colors["surface"],
           borderWidth: 1,
-          borderColor: colors["brand-100"],
+          borderColor: colors["surface-border"],
           borderRadius: 8,
           paddingVertical: 6,
           paddingHorizontal: 10,
         }}
       >
-        <Text style={{ color: colors["ink"], fontSize: 13, fontWeight: "500" }}>
+        <Text className="font-sans" style={{ color: colors["ink"], fontSize: 13, fontWeight: "500" }}>
           {value ?? "Selecionar"}
         </Text>
       </Pressable>

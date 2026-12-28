@@ -22,7 +22,7 @@ export function AvatarPicker({ uri, onChange, size = 84, editable = false }: Pro
   };
 
   return (
-    <TouchableOpacity
+    <TouchableOpacity accessibilityRole={editable ? "button" : "image"} accessibilityLabel={editable ? "Alterar foto de perfil" : "Foto de perfil"}
       onPress={editable ? () => inputRef.current?.click() : undefined}
       activeOpacity={editable ? 0.8 : 1}
       style={{ width: size, height: size }}
@@ -43,7 +43,7 @@ export function AvatarPicker({ uri, onChange, size = 84, editable = false }: Pro
         {uri ? (
           <Image source={{ uri }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
         ) : (
-          <MaterialCommunityIcons name="account" size={size * 0.55} color={colors["ink-mute"]} />
+          <MaterialCommunityIcons name="account" size={size * 0.55} color={colors["ink-soft"]} />
         )}
       </View>
       {editable && (
@@ -62,7 +62,7 @@ export function AvatarPicker({ uri, onChange, size = 84, editable = false }: Pro
             borderColor: colors["surface"],
           }}
         >
-          <MaterialCommunityIcons name="camera-plus-outline" size={size * 0.16} color={colors["on-media"]} />
+          <MaterialCommunityIcons name="camera-plus-outline" size={size * 0.16} color={colors["surface-card"]} />
         </View>
       )}
       <input ref={inputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleChange} />

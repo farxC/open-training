@@ -95,7 +95,7 @@ export function ModalityToggle<T extends string>({
               left: 0,
               borderRadius: compact ? 7 : 10,
               backgroundColor: colors["surface-card"],
-              shadowColor: colors["shadow"],
+              shadowColor: colors["ink"],
               shadowOpacity: 0.1,
               shadowRadius: 8,
               shadowOffset: { width: 0, height: 2 },
@@ -108,9 +108,9 @@ export function ModalityToggle<T extends string>({
 
       {options.map((opt) => {
         const active = opt.key === value;
-        const color = active ? colors.ink : colors["ink-mute"];
+        const color = active ? colors["ink"] : colors["ink-soft"];
         return (
-          <Pressable
+          <Pressable accessibilityRole="button"
             key={opt.key}
             onPress={() => onChange(opt.key)}
             style={{
@@ -130,7 +130,7 @@ export function ModalityToggle<T extends string>({
                 style={{ marginRight: 7 }}
               />
             ) : null}
-            <Text
+            <Text className="font-sans"
               numberOfLines={1}
               style={{
                 fontSize: compact ? 11 : 14,

@@ -67,34 +67,25 @@ function handleAction(action: AppModalAction): void {
   if (action.onPress) setTimeout(action.onPress, 0);
 }
 
-/**
- * A function of the theme rather than a module constant, because AppModalHost
- * renders outside the normal tree (it is driven by useSyncExternalStore) and a
- * frozen style map would keep serving light colors after a theme switch.
- */
+/** A function of the palette, not a module constant: AppModalHost renders off
+ *  useSyncExternalStore, and a frozen map would keep serving light colors after
+ *  a theme switch. */
 function variantStyles(
   colors: ThemeColors
 ): Record<AppModalVariant, { container: ViewStyle; text: TextStyle }> {
   return {
-    cancel: {
-      container: {
-        borderWidth: 1,
-        borderColor: colors["surface-border"],
-        backgroundColor: "transparent",
-      },
-      text: { color: colors["ink-soft"] },
-    },
-    destructive: {
-      container: { backgroundColor: colors["accent-red"] },
-      // brand-ink, not a fixed white: the dark scheme lightens accent-red to
-      // #e0705f, where white drops to 3.16:1. brand-ink flips to the dark face
-      // and holds 5.84:1.
-      text: { color: colors["brand-ink"] },
-    },
-    neutral: {
-      container: { backgroundColor: colors["brand-500"] },
-      text: { color: colors["brand-ink"] },
-    },
+  cancel: {
+    container: { borderWidth: 1, borderColor: colors["surface-border"], backgroundColor: "transparent" },
+    text: { color: colors["ink-soft"] },
+  },
+  destructive: {
+    container: { backgroundColor: colors["accent-red"] },
+    text: { color: colors["brand-ink"] },
+  },
+  neutral: {
+    container: { backgroundColor: colors["ink"] },
+    text: { color: colors["surface-card"] },
+  },
   };
 }
 
@@ -159,12 +150,12 @@ export function AppModalHost() {
           >
             {request.title}
           </Text>
-          <Text className="text-ink-soft" style={{ fontSize: 14, lineHeight: 20, marginBottom: 20 }}>
+          <Text className="font-sans text-ink-soft" style={{ fontSize: 14, lineHeight: 20, marginBottom: 20 }}>
             {request.message}
           </Text>
           <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 12 }}>
             {request.actions.map((action) => (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 key={action.label}
                 onPress={() => handleAction(action)}
                 activeOpacity={0.8}
@@ -173,7 +164,7 @@ export function AppModalHost() {
                   variants[action.variant].container,
                 ]}
               >
-                <Text style={[{ fontSize: 14, fontWeight: "600" }, variants[action.variant].text]}>
+                <Text className="font-sans" style={[{ fontSize: 14, fontWeight: "600" }, variants[action.variant].text]}>
                   {action.label}
                 </Text>
               </TouchableOpacity>
