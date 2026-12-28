@@ -37,6 +37,7 @@ import {
   getStrengthRecords,
   getPreviousSetsForExercises,
   getRecentExerciseIds,
+  getExerciseLastUsedDates,
   getStrengthMaxBefore,
   getLastStrengthSession,
   getSessions,
@@ -1369,6 +1370,22 @@ describe("session logging queries", () => {
 
       expect(getRecentExerciseIds(30, 1)).toEqual([squat.id]);
       expect(getRecentExerciseIds(2)).toEqual([squat.id]);
+    });
+  });
+
+  describe("getExerciseLastUsedDates", () => {
+    it("maps each logged exercise to its latest session date", () => {
+      const bench = lift();
+      const squat = lift("Agachamento");
+      lift("Remada"); // never used: absent
+      log(createSession("2026-03-01"), bench.id, 1, 60);
+      log(createSession("2026-03-09"), bench.id, 1, 60);
+      log(createSession("2026-03-05"), squat.id, 1, 100);
+
+      const dates = getExerciseLastUsedDates();
+      expect(dates.get(bench.id)).toBe("2026-03-09");
+      expect(dates.get(squat.id)).toBe("2026-03-05");
+      expect(dates.size).toBe(2);
     });
   });
 

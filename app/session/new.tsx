@@ -954,6 +954,7 @@ export default function NewSessionScreen() {
       <ExercisePickerModal
         visible={pickerVisible}
         modality={modality}
+        excludeExerciseIds={recorder.selectedExercises.map((e) => e.id)}
         onConfirm={(exs) => recorder.addExercisesToSession(exs)}
         onClose={() => setPickerVisible(false)}
       />

@@ -1559,6 +1559,18 @@ export function getStrengthMaxBefore(
   return result;
 }
 
+/** The most recent date each exercise was logged on, for the picker's "há 5 dias". */
+export function getExerciseLastUsedDates(): Map<number, string> {
+  const rows = db.getAllSync<{ exercise_id: number; last_date: string }>(
+    `SELECT st.exercise_id, MAX(s.date) AS last_date
+     FROM sets st
+     JOIN sessions s ON s.id = st.session_id
+     GROUP BY st.exercise_id`,
+    []
+  );
+  return new Map(rows.map((r) => [r.exercise_id, r.last_date]));
+}
+
 export interface LastStrengthSession {
   session_id: number;
   date: string;
