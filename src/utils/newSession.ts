@@ -1,0 +1,77 @@
+import { weekIndexSince } from "@/utils/cycle";
+
+/** "2026-12-26" → "26/12". */
+export function shortDate(dateISO: string): string {
+  const [, month = "", day = ""] = dateISO.split("-");
+  return `${day}/${month}`;
+}
+
+/** The date chip text: "Hoje", or "26/12" for another day. */
+export function dateChipLabel(dateISO: string, todayISO: string): string {
+  return dateISO === todayISO ? "Hoje" : shortDate(dateISO);
+}
+
+/** Screen reader text of the date chip. */
+export function dateChipA11yLabel(dateISO: string, todayISO: string): string {
+  return `Data do treino: ${dateISO === todayISO ? "hoje" : shortDate(dateISO)}. Alterar`;
+}
+
+export function exerciseCountLabel(count: number): string {
+  return `${count} ${count === 1 ? "exercício" : "exercícios"}`;
+}
+
+/** "Peito & Tríceps": the distinct labels, at most two, in first-seen order. */
+export function groupsTitle(labels: string[]): string {
+  return Array.from(new Set(labels)).slice(0, 2).join(" & ");
+}
+
+/**
+ * Plan entries worth suggesting for a day: workouts with a day to run, none when
+ * the day is marked as rest.
+ */
+export function suggestedEntries<T extends { status: "workout" | "rest"; unit: unknown }>(
+  planned: T[],
+  override: "trained" | "rest" | null,
+): T[] {
+  if (override === "rest") return [];
+  return planned.filter((entry) => entry.status === "workout" && entry.unit);
+}
+
+/**
+ * "semana 1 do Bloco de força" while an active program covers the date, else
+ * null. Mirrors the week lookup `resolvedTargetsForUnit` does.
+ */
+export function programWeekLabel(
+  program: { name: string; total_weeks: number } | null,
+  anchorDate: string | null,
+  dateISO: string,
+): string | null {
+  if (!program || !anchorDate) return null;
+  const index = weekIndexSince(anchorDate, dateISO);
+  if (index < 0 || index >= program.total_weeks) return null;
+  return `semana ${index + 1} do ${program.name}`;
+}
+
+/** "5 exercícios · semana 1 do Bloco de força". */
+export function suggestionDetail(exerciseCount: number, weekLabel: string | null): string {
+  return [exerciseCountLabel(exerciseCount), weekLabel].filter(Boolean).join(" · ");
+}
+
+/** "Costas & Bíceps · 26/12 · 6 exercícios". */
+export function repeatSubtitle(parts: { groups: string; dateISO: string; exerciseCount: number }): string {
+  return [parts.groups, shortDate(parts.dateISO), exerciseCountLabel(parts.exerciseCount)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Whole minutes for the in-progress hint on the tab bar: 1421 s → 23. */
+export function elapsedMinutes(totalSec: number): number {
+  return Math.floor(Math.max(0, totalSec) / 60);
+}
+
+/** Screen reader label of the "+" while a workout is running. */
+export function resumeA11yLabel(totalSec: number): string {
+  const minutes = elapsedMinutes(totalSec);
+  if (minutes === 0) return "Voltar ao treino em andamento";
+  return `Voltar ao treino em andamento, ${minutes} ${minutes === 1 ? "minuto" : "minutos"}`;
+}

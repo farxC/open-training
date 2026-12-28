@@ -30,7 +30,7 @@ describe("dialogLayout", () => {
     expect(layout.leftInset).toBe(0);
     expect(layout.overlay.justifyContent).toBe("flex-end");
     expect(layout.panel.minHeight).toBe("62%");
-    expect(layout.panel.maxHeight).toBe("88%");
+    expect(layout.panel.maxHeight).toBe(743);
   });
 
   it("switches at exactly 960px, like the sidebar", () => {

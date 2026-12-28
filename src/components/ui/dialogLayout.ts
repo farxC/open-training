@@ -27,6 +27,16 @@ export type DialogLayout = {
 };
 
 /**
+ * A "70%" max height of the sheet is a share of the window. As a percentage it
+ * would be a share of the portal wrapper, which shrinks to its content on web,
+ * and the panel would end short of the bottom edge.
+ */
+function windowShare(value: ViewStyle["maxHeight"], height: number): ViewStyle["maxHeight"] {
+  if (typeof value !== "string" || !value.endsWith("%")) return value;
+  return Math.round((height * parseFloat(value)) / 100);
+}
+
+/**
  * Desktop: a centered dialog (max 640px) beside the sidebar. Mobile: a bottom
  * sheet. `sheetMinHeight`/`sheetMaxHeight` only apply to the sheet; on desktop
  * the panel takes a fixed share of the window height so it does not jump
@@ -69,7 +79,7 @@ export function dialogLayout(
     panel: {
       borderTopLeftRadius: 28,
       borderTopRightRadius: 28,
-      maxHeight: options.sheetMaxHeight ?? "88%",
+      maxHeight: windowShare(options.sheetMaxHeight ?? "88%", height),
       ...(options.sheetMinHeight ? { minHeight: options.sheetMinHeight } : {}),
     },
   };

@@ -8,12 +8,9 @@ import { formatStopwatch, spokenStopwatch } from "@/utils/sessionLogging";
 
 const KEEP_AWAKE_TAG = "session-timer";
 
-/**
- * Seconds since `startTime` (0 before it starts), ticking each second and
- * catching up when the app returns to the foreground. While running it also
- * keeps the screen awake.
- */
-export function useSessionClock(startTime: Date | null): number {
+/** Seconds since `startTime` (0 before it starts), ticking each second and
+ *  catching up when the app returns to the foreground. Only reads the clock. */
+export function useElapsedSeconds(startTime: Date | null): number {
   const [elapsedSec, setElapsedSec] = useState(0);
 
   useEffect(() => {
@@ -35,6 +32,16 @@ export function useSessionClock(startTime: Date | null): number {
       subscription.remove();
     };
   }, [startTime]);
+
+  return elapsedSec;
+}
+
+/**
+ * The session clock of the recording screen: `useElapsedSeconds` and, while it
+ * runs, keeps the screen awake.
+ */
+export function useSessionClock(startTime: Date | null): number {
+  const elapsedSec = useElapsedSeconds(startTime);
 
   useEffect(() => {
     if (!startTime) return;

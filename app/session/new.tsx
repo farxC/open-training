@@ -1,4 +1,4 @@
-import { useState, type ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -17,15 +17,14 @@ import { MonthCalendar } from "@/components/MonthCalendar";
 import { ExercisePickerModal } from "@/components/ExercisePickerModal";
 import { SessionRecording } from "@/components/SessionRecording";
 import { SessionFinishModal, type FinishSummary } from "@/components/SessionFinishModal";
-import { ModalityCardGrid } from "@/components/ModalityCardGrid";
+import { NewSessionContent } from "@/components/NewSessionContent";
+import { useStartSession } from "@/hooks/useStartSession";
 import {
   formatDistanceValue,
   formatEffort,
   isDistanceModality,
-  modalityConfig,
 } from "@/data/modalities";
 import {
-  getExercises,
   getSessionById,
   updateSession,
   getSessionPhotos,
@@ -37,7 +36,6 @@ import {
 import { notify } from "@/components/AppModal";
 import { dateToISO, todayISO } from "@/utils/cycle";
 import type {
-  Exercise,
   Modality,
   RoutineSplit,
   RoutineUnit,
@@ -64,13 +62,17 @@ const stepIconCircle = (colors: ThemeColors) => ({
   marginBottom: 16,
 });
 
-type Step =
-  | "modality"
-  | "splitChoice"
-  | "resolvedDay"
-  | "changeUnit"
-  | "details";
-const SPLIT_STEPS: Step[] = ["splitChoice", "resolvedDay", "details"];
+type Step = "modality" | "resolvedDay" | "changeUnit" | "details";
+
+/** The plan day a running session belongs to, for the recording header. */
+function unitOf(
+  unitsBySplit: Record<number, RoutineUnit[]>,
+  splitId: number | null,
+  unitId: number | null,
+): RoutineUnit | null {
+  if (splitId == null || unitId == null) return null;
+  return (unitsBySplit[splitId] ?? []).find((u) => u.id === unitId) ?? null;
+}
 
 function formatDatePill(dateISO: string): string {
   if (dateISO === todayISO()) return "Hoje";
@@ -104,19 +106,25 @@ export default function NewSessionScreen() {
   const { colors } = useTheme();
   const r = useRoutine();
   const recorder = useSessionRecorder();
-  const params = useLocalSearchParams<{ splitId?: string }>();
+  const startSession = useStartSession();
+  const params = useLocalSearchParams<{
+    splitId?: string;
+    date?: string;
+    changeUnit?: string;
+  }>();
+  const startDate = params.date ?? todayISO();
   const initialSplit =
     recorder.sessionId == null
       ? r.splits.find((entry) => String(entry.id) === params.splitId)
       : undefined;
   const initialEntry = initialSplit
     ? r
-        .scheduleForDate(todayISO())
+        .scheduleForDate(startDate)
         .planned.find((entry) => entry.split.id === initialSplit.id)
     : undefined;
   const initialTargets =
     initialSplit && initialEntry?.unit
-      ? r.resolvedTargetsForUnit(initialEntry.unit, initialSplit, todayISO())
+      ? r.resolvedTargetsForUnit(initialEntry.unit, initialSplit, startDate)
       : undefined;
 
   // A leftover session from a previous "New session" attempt that got dismissed
@@ -130,10 +138,12 @@ export default function NewSessionScreen() {
     recorder.sessionId != null
       ? "details"
       : initialSplit
-        ? "resolvedDay"
+        ? params.changeUnit === "1"
+          ? "changeUnit"
+          : "resolvedDay"
         : "modality",
   );
-  const [date, setDate] = useState(() => resumedSession?.date ?? todayISO());
+  const [date, setDate] = useState(() => resumedSession?.date ?? startDate);
   const [dateModalVisible, setDateModalVisible] = useState(false);
   const [dateModalMonth, setDateModalMonth] = useState(() => new Date());
 
@@ -145,8 +155,10 @@ export default function NewSessionScreen() {
   const [splitId, setSplitId] = useState<number | null>(
     () => recorder.splitId ?? initialSplit?.id ?? null,
   );
-  const [resolvedUnit, setResolvedUnit] = useState<RoutineUnit | null>(
-    initialEntry?.unit ?? null,
+  const [resolvedUnit, setResolvedUnit] = useState<RoutineUnit | null>(() =>
+    recorder.sessionId != null
+      ? unitOf(r.unitsBySplit, recorder.splitId, recorder.unitId)
+      : (initialEntry?.unit ?? null),
   );
   const [resolvedStatus, setResolvedStatus] = useState<"workout" | "rest">(
     initialEntry?.status ?? "rest",
@@ -173,9 +185,8 @@ export default function NewSessionScreen() {
   const split =
     splitId != null ? (r.splits.find((s) => s.id === splitId) ?? null) : null;
 
-  // The details step *is* the recording screen now — there's no separate page to hop
-  // to just to add exercises. Reaching it lazily creates the live session (once) so
-  // SetLogger/DistanceSessionForm below can log real sets immediately, exactly like /session/record used to.
+  // The details step *is* the recording screen now: reaching it creates the live
+  // session (once), so SetLogger/DistanceSessionForm can log real sets at once.
   const goToDetails = (params: {
     modality: Modality;
     splitId: number | null;
@@ -184,51 +195,34 @@ export default function NewSessionScreen() {
     exercises: RoutineUnitExercise[];
   }) => {
     if (recorder.sessionId == null) {
-      const modalityExercises = getExercises({ modality: params.modality });
-      const exerciseById = new Map<number, Exercise>(
-        modalityExercises.map((e) => [e.id, e]),
-      );
-      const items: { exercise: Exercise; targets?: RoutineUnitExercise }[] =
-        params.exercises
-          .map((t) => {
-            const exercise = exerciseById.get(t.exercise_id);
-            return exercise ? { exercise, targets: t } : null;
-          })
-          .filter(
-            (x): x is { exercise: Exercise; targets: RoutineUnitExercise } =>
-              x != null,
-          );
-
-      // Distance modalities have no exercise picker — the session just *is* the
-      // activity — so seed it with the modality's auto-provisioned exercise when
-      // the day didn't already resolve one. Matched by name so a modality with
-      // extra custom exercises still lands on the canonical one.
-      if (
-        isDistanceModality(params.modality) &&
-        items.length === 0 &&
-        modalityExercises.length > 0
-      ) {
-        const defaultName = modalityConfig(params.modality).defaultExerciseName;
-        const seeded =
-          modalityExercises.find((e) => e.name === defaultName) ??
-          modalityExercises[0];
-        items.push({ exercise: seeded });
-      }
-
-      recorder.startResolvedSession({
+      startSession({
         date,
         modality: params.modality,
         splitId: params.splitId,
         unitId: params.unitId,
         programWeekId: params.programWeekId,
-        name: null,
-        notes: null,
-        photoUris: [],
-        exercises: items,
+        targets: params.exercises,
       });
     }
     setStep("details");
   };
+
+  // A session started from the sheet content on this very page (or from outside
+  // it): follow it to the recording screen with its own data.
+  useEffect(() => {
+    if (recorder.sessionId == null || step === "details") return;
+    const created = getSessionById(recorder.sessionId);
+    if (created) setDate(created.date);
+    setModality(recorder.modality);
+    setSplitId(recorder.splitId);
+    setResolvedUnit(unitOf(r.unitsBySplit, recorder.splitId, recorder.unitId));
+    setProgramWeekId(recorder.programWeekId);
+    setName(created?.name ?? "");
+    setNotes(created?.notes ?? "");
+    setPhotos(getSessionPhotos(recorder.sessionId));
+    setStep("details");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recorder.sessionId]);
 
   const handleNameChange = (v: string) => {
     setName(v);
@@ -271,46 +265,13 @@ export default function NewSessionScreen() {
     }
   };
 
-  const chooseModality = (m: Modality) => {
-    setModality(m);
-    const splitsForModality = r.splits.filter((s) => s.modality === m);
-    if (splitsForModality.length === 0) {
-      setSplitId(null);
-      setResolvedUnit(null);
-      setResolvedStatus("rest");
-      setProgramWeekId(null);
-      setResolvedExercises([]);
-      goToDetails({
-        modality: m,
-        splitId: null,
-        unitId: null,
-        programWeekId: null,
-        exercises: [],
-      });
-    } else {
-      setStep("splitChoice");
-    }
-  };
-
-  const chooseSplit = (s: RoutineSplit) => {
-    setSplitId(s.id);
-    applyEntryForSplit(s, date);
-    setStep("resolvedDay");
-  };
-
-  const skipSplit = () => {
-    setSplitId(null);
-    setResolvedUnit(null);
-    setResolvedStatus("rest");
-    setProgramWeekId(null);
-    setResolvedExercises([]);
-    goToDetails({
-      modality,
-      splitId: null,
-      unitId: null,
-      programWeekId: null,
-      exercises: [],
-    });
+  /** "Outro dia do split ›" from the content shown on this page. */
+  const openOtherDay = (target: RoutineSplit, forDate: string) => {
+    setDate(forDate);
+    setModality(target.modality);
+    setSplitId(target.id);
+    applyEntryForSplit(target, forDate);
+    setStep("changeUnit");
   };
 
   const chooseUnitManually = (unit: RoutineUnit) => {
@@ -435,20 +396,15 @@ export default function NewSessionScreen() {
 
   const goBack = () => {
     if (step === "modality") router.back();
-    else if (step === "splitChoice") setStep("modality");
-    else if (step === "resolvedDay") setStep("splitChoice");
+    else if (step === "resolvedDay") setStep("modality");
     else if (step === "changeUnit") setStep("resolvedDay");
   };
 
   const stepTitle: Record<Exclude<Step, "details">, string> = {
-    modality: "Nova sessão",
-    splitChoice: "Escolher split",
+    modality: "Registrar treino",
     resolvedDay: formatDatePill(date),
     changeUnit: "Trocar dia",
   };
-
-  const showIndicator = step !== "modality";
-  const indicatorPosition = step === "changeUnit" ? "resolvedDay" : step;
 
   const sharedModals = (
     <>
@@ -536,6 +492,27 @@ export default function NewSessionScreen() {
     );
   }
 
+  if (step === "modality") {
+    return (
+      <SafeAreaView className="flex-1 bg-surface">
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={{ width: "100%", maxWidth: 560, alignSelf: "center" }}>
+            <NewSessionContent
+              variant="page"
+              onClose={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+              onStarted={() => {}}
+              onOtherDay={openOtherDay}
+            />
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView className="flex-1 bg-surface">
       <View
@@ -548,47 +525,26 @@ export default function NewSessionScreen() {
           >
             {stepTitle[step]}
           </Text>
-          {step !== "modality" && (
-            <TouchableOpacity accessibilityRole="button"
-              className="px-2.5 py-1.5 rounded-full flex-row items-center"
-              style={{ backgroundColor: colors["surface-elevated"], gap: 4 }}
-              onPress={() => setDateModalVisible(true)}
-            >
-              <MaterialCommunityIcons
-                name="calendar-blank-outline"
-                size={14}
-                color={colors["ink-soft"]}
-              />
-              <Text className="font-sans text-ink-soft text-xs font-medium">
-                {formatDatePill(date)}
-              </Text>
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity accessibilityRole="button"
+            className="px-2.5 py-1.5 rounded-full flex-row items-center"
+            style={{ backgroundColor: colors["surface-elevated"], gap: 4 }}
+            onPress={() => setDateModalVisible(true)}
+          >
+            <MaterialCommunityIcons
+              name="calendar-blank-outline"
+              size={14}
+              color={colors["ink-soft"]}
+            />
+            <Text className="font-sans text-ink-soft text-xs font-medium">
+              {formatDatePill(date)}
+            </Text>
+          </TouchableOpacity>
           <TouchableOpacity accessibilityRole="button" onPress={goBack}>
             <Text className="font-sans text-ink-soft text-base">
-              {step === "modality" ? "Cancelar" : "Voltar"}
+              Voltar
             </Text>
           </TouchableOpacity>
         </View>
-
-        {showIndicator && (
-          <View className="flex-row px-4 mb-1" style={{ gap: 6 }}>
-            {SPLIT_STEPS.map((s, i) => (
-              <View
-                key={s}
-                style={{
-                  flex: 1,
-                  height: 3,
-                  borderRadius: 2,
-                  backgroundColor:
-                    i <= SPLIT_STEPS.indexOf(indicatorPosition)
-                      ? colors["ink"]
-                      : colors["surface-border"],
-                }}
-              />
-            ))}
-          </View>
-        )}
 
         <KeyboardAvoidingView
           className="flex-1"
@@ -599,57 +555,6 @@ export default function NewSessionScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {step === "modality" && (
-              <>
-                <Text
-                  className="font-sans text-ink-mute text-xs mb-2"
-                  style={{ letterSpacing: 1, fontWeight: "700" }}
-                >
-                  MODALIDADE
-                </Text>
-                <ModalityCardGrid onSelect={chooseModality} />
-              </>
-            )}
-
-            {step === "splitChoice" && (
-              <>
-                <Text
-                  className="font-sans text-ink-mute text-xs mb-2"
-                  style={{ letterSpacing: 1, fontWeight: "700" }}
-                >
-                  SPLIT
-                </Text>
-                <View style={{ gap: 10 }}>
-                  {r.splits
-                    .filter((s) => s.modality === modality)
-                    .map((s) => (
-                      <SplitOption
-                        key={s.id}
-                        icon={modalityConfig(s.modality).icon as MciName}
-                        label={s.name}
-                        description={
-                          s.mode === "cyclic" ? "Cíclico" : "Semanal"
-                        }
-                        onPress={() => chooseSplit(s)}
-                      />
-                    ))}
-                </View>
-                <TouchableOpacity accessibilityRole="button"
-                  className="mt-4 py-3 rounded-xl items-center"
-                  style={{
-                    borderWidth: 1,
-                    borderColor: colors["surface-border"],
-                    borderStyle: "dashed",
-                  }}
-                  onPress={skipSplit}
-                >
-                  <Text className="font-sans text-ink text-sm font-medium">
-                    Sessão livre, sem split
-                  </Text>
-                </TouchableOpacity>
-              </>
-            )}
-
             {step === "resolvedDay" && split && (
               <View style={{ alignItems: "center" }}>
                 {resolvedStatus === "workout" && resolvedUnit ? (
