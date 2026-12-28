@@ -455,6 +455,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                           <TouchableOpacity
                             accessibilityRole="checkbox"
                             accessibilityState={{ checked: selected }}
+                            aria-checked={selected}
                             className="flex-1 flex-row items-center"
                             style={{ gap: 12 }}
                             onPress={() => toggleExercise(defaultVariation)}
@@ -511,6 +512,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                         <TouchableOpacity
                           accessibilityRole="checkbox"
                           accessibilityState={{ checked: selected }}
+                            aria-checked={selected}
                           className="flex-1 flex-row items-center"
                           style={{ gap: 12 }}
                           onPress={() => toggleExercise(item.exercise)}

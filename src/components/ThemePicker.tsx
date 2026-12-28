@@ -39,6 +39,7 @@ function ThemeChip({
       {...handlers}
       accessibilityRole="radio"
       accessibilityState={{ checked: active }}
+      aria-checked={active}
       accessibilityLabel={label}
       style={{
         flexDirection: "row",
