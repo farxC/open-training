@@ -110,3 +110,20 @@ export function spokenDuration(totalSec: number): string {
 export function headerGroups(labels: string[]): string {
   return Array.from(new Set(labels)).slice(0, 2).join(" & ").toUpperCase();
 }
+
+export type FinishSaveStep = "warn-empty" | "need-duration" | "save";
+
+/**
+ * What "Salvar treino" does next. Nothing logged is the bigger question, so
+ * the warning comes before the duration requirement; the user is never
+ * blocked twice in a row for the wrong reason.
+ */
+export function nextFinishStep(
+  setCount: number,
+  emptyConfirmed: boolean,
+  durationMissing: boolean,
+): FinishSaveStep {
+  if (setCount === 0 && !emptyConfirmed) return "warn-empty";
+  if (durationMissing) return "need-duration";
+  return "save";
+}

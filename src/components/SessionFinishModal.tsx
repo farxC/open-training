@@ -1,16 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Easing, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogTitle } from "@/components/ui/dialog";
@@ -26,6 +16,7 @@ import {
   debutsLabel,
   formatFinishClock,
   formatThousands,
+  nextFinishStep,
   parseFinishClock,
   recordLabel,
   recordsTitle,
@@ -79,6 +70,7 @@ export function SessionFinishModal(props: SessionFinishModalProps) {
 }
 
 function FinishContent({
+  visible,
   initialDurationSec,
   summary,
   saving,
@@ -106,21 +98,32 @@ function FinishContent({
     setDurationText(formatFinishClock(initialDurationSec));
   }, [initialDurationSec]);
 
+  // The warning is a step of this same dialog, so a reopened Concluir starts on the form.
+  useEffect(() => {
+    if (!visible) setConfirmEmpty(false);
+  }, [visible]);
+
   const { seconds, empty } = readFinishDuration(durationText, parseFinishClock);
   const showRequired = empty && touched;
 
   const save = () => onConfirm(seconds);
 
+  // The button that was pressed unmounts when the step changes: keep the keyboard on the new one.
+  useEffect(() => {
+    if (confirmEmpty) saveRef.current?.focus();
+  }, [confirmEmpty]);
+
   const handleSavePress = () => {
-    if (empty) {
-      setTouched(true);
-      return;
-    }
-    if (summary.setCount === 0) {
+    const step = nextFinishStep(summary.setCount, confirmEmpty, empty);
+    if (step === "warn-empty") {
       setConfirmEmpty(true);
-      return;
+    } else if (step === "need-duration") {
+      // Back to the form, where the field explains what is missing.
+      setConfirmEmpty(false);
+      setTouched(true);
+    } else {
+      save();
     }
-    save();
   };
 
   const handleEscape = useCallback((event: Event) => {
@@ -162,129 +165,143 @@ function FinishContent({
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 24, paddingBottom: 24 + (desktop ? 0 : insets.bottom) }}
         >
-          {hasSets && (
-            <Text className="text-xs font-semibold uppercase tracking-widest text-ink-mute">
-              {summary.groups ? `Treino concluído · ${summary.groups}` : "Treino concluído"}
-            </Text>
-          )}
-          <DialogTitle className="mt-1 font-display text-[28px] leading-9 tracking-tight">
-            {hasSets ? "Bom treino!" : "Concluir treino"}
-          </DialogTitle>
+          {confirmEmpty ? (
+            <>
+              <DialogTitle className="font-display text-[28px] leading-9 tracking-tight">
+                Salvar treino sem séries?
+              </DialogTitle>
+              <Text className="mt-2 text-base text-ink-mute">Nenhuma série foi marcada.</Text>
+              {error && (
+                <Text role="alert" className="mt-4 text-sm text-accent-red">
+                  {error}
+                </Text>
+              )}
+              <View className={desktop ? "mt-6 flex-row justify-end gap-3" : "mt-6 flex-col gap-2"}>
+                <Button
+                  variant="ghost"
+                  disabled={saving}
+                  onPress={onCancel}
+                  className={desktop ? "" : "h-11 w-full"}
+                >
+                  <Text>Voltar ao treino</Text>
+                </Button>
+                <Button
+                  ref={saveRef}
+                  disabled={saving}
+                  onPress={handleSavePress}
+                  className={desktop ? "min-w-[140px]" : "h-11 w-full"}
+                >
+                  {saving && <ActivityIndicator size={16} color={colors["brand-ink"]} />}
+                  <Text>{saving ? "Salvando…" : "Salvar mesmo assim"}</Text>
+                </Button>
+              </View>
+            </>
+          ) : (
+            <>
+              {hasSets && (
+                <Text className="text-xs font-semibold uppercase tracking-widest text-ink-mute">
+                  {summary.groups ? `Treino concluído · ${summary.groups}` : "Treino concluído"}
+                </Text>
+              )}
+              <DialogTitle className="mt-1 font-display text-[28px] leading-9 tracking-tight">
+                {hasSets ? "Bom treino!" : "Concluir treino"}
+              </DialogTitle>
 
-          <View
-            accessible
-            aria-label={kpiSpoken}
-            accessibilityLabel={kpiSpoken}
-            className="mt-5 flex-row gap-3"
-          >
-            {kpis.map((kpi) => (
-              <Card key={kpi.label} className="flex-1 items-center gap-0 rounded-2xl px-2 py-3 shadow-none">
-                <Text className="font-data text-[22px] leading-7 text-ink">{kpi.value}</Text>
-                <Text className="mt-0.5 text-xs text-ink-mute">{kpi.label}</Text>
-              </Card>
-            ))}
-          </View>
+              <View
+                accessible
+                aria-label={kpiSpoken}
+                accessibilityLabel={kpiSpoken}
+                className="mt-5 flex-row gap-3"
+              >
+                {kpis.map((kpi) => (
+                  <Card key={kpi.label} className="flex-1 items-center gap-0 rounded-2xl px-2 py-3 shadow-none">
+                    <Text className="font-data text-[22px] leading-7 text-ink">{kpi.value}</Text>
+                    <Text className="mt-0.5 text-xs text-ink-mute">{kpi.label}</Text>
+                  </Card>
+                ))}
+              </View>
 
-          {recordCount > 0 && (
-            <View
-              role="group"
-              aria-label={recordsTitle(recordCount)}
-              accessibilityLabel={recordsTitle(recordCount)}
-              className="mt-4 gap-2 rounded-xl bg-gold-soft p-3"
-            >
-              <RecordGlow />
-              <Text className="text-sm font-semibold text-gold-ink">
-                <Text className="text-sm font-semibold text-gold">★ </Text>
-                {recordsTitle(recordCount)}
-              </Text>
-              {summary.records.map((record) => (
-                <View key={record.name} className="flex-row items-baseline justify-between gap-3">
-                  <Text className="flex-1 text-sm text-gold-ink" numberOfLines={1}>
-                    {record.name}
+              {recordCount > 0 && (
+                <View
+                  role="group"
+                  aria-label={recordsTitle(recordCount)}
+                  accessibilityLabel={recordsTitle(recordCount)}
+                  className="mt-4 gap-2 rounded-xl bg-gold-soft p-3"
+                >
+                  <RecordGlow />
+                  <Text className="text-sm font-semibold text-gold-ink">
+                    <Text className="text-sm font-semibold text-gold">★ </Text>
+                    {recordsTitle(recordCount)}
                   </Text>
-                  <Text className="font-data text-sm text-gold-ink">{recordLabel(record)}</Text>
+                  {summary.records.map((record) => (
+                    <View key={record.name} className="flex-row items-baseline justify-between gap-3">
+                      <Text className="flex-1 text-sm text-gold-ink" numberOfLines={1}>
+                        {record.name}
+                      </Text>
+                      <Text className="font-data text-sm text-gold-ink">{recordLabel(record)}</Text>
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
+              )}
+
+              {summary.debutNames.length > 0 && (
+                <Text className="mt-3 text-sm text-ink-mute">{debutsLabel(summary.debutNames)}</Text>
+              )}
+
+              <View className="mt-5">
+                <Text className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-ink-mute">
+                  Duração
+                </Text>
+                <Input
+                  value={durationText}
+                  onChangeText={(text) => {
+                    setDurationText(text);
+                    setTouched(true);
+                  }}
+                  placeholder="mm:ss"
+                  keyboardType="numbers-and-punctuation"
+                  autoCorrect={false}
+                  editable={!saving}
+                  aria-label="Duração da sessão em minutos e segundos"
+                  aria-invalid={showRequired}
+                  className={`font-data text-center ${showRequired ? "border-accent-red" : ""}`}
+                  onSubmitEditing={handleSavePress}
+                  returnKeyType="done"
+                />
+                <Text className="mt-1.5 text-xs text-ink-mute">
+                  {durationHint(isDistance, hasTimer)}
+                </Text>
+                {showRequired && (
+                  <Text role="alert" className="mt-1 text-sm text-accent-red">
+                    Informe a duração para salvar.
+                  </Text>
+                )}
+              </View>
+
+              {error && (
+                <Text role="alert" className="mt-4 text-sm text-accent-red">
+                  {error}
+                </Text>
+              )}
+
+              <View className={desktop ? "mt-6 flex-row justify-end gap-3" : "mt-6 flex-col gap-2"}>
+                <Button variant="ghost" disabled={saving} onPress={onCancel} className={desktop ? "" : "w-full"}>
+                  <Text>Voltar ao treino</Text>
+                </Button>
+                <Button
+                  ref={saveRef}
+                  disabled={saving}
+                  onPress={handleSavePress}
+                  className={desktop ? "min-w-[140px]" : "w-full"}
+                >
+                  {saving && <ActivityIndicator size={16} color={colors["brand-ink"]} />}
+                  <Text>{saving ? "Salvando…" : "Salvar treino"}</Text>
+                </Button>
+              </View>
+            </>
           )}
-
-          {summary.debutNames.length > 0 && (
-            <Text className="mt-3 text-sm text-ink-mute">{debutsLabel(summary.debutNames)}</Text>
-          )}
-
-          <View className="mt-5">
-            <Text className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-ink-mute">
-              Duração
-            </Text>
-            <Input
-              value={durationText}
-              onChangeText={(text) => {
-                setDurationText(text);
-                setTouched(true);
-              }}
-              placeholder={hasTimer ? "52:00" : "Informe a duração"}
-              keyboardType="numbers-and-punctuation"
-              autoCorrect={false}
-              editable={!saving}
-              aria-label="Duração da sessão em minutos e segundos"
-              aria-invalid={showRequired}
-              className={`font-data text-center ${showRequired ? "border-accent-red" : ""}`}
-              onSubmitEditing={handleSavePress}
-              returnKeyType="done"
-            />
-            <Text className="mt-1.5 text-xs text-ink-mute">
-              {durationHint(isDistance, hasTimer)}
-            </Text>
-            {showRequired && (
-              <Text role="alert" className="mt-1 text-sm text-accent-red">
-                Informe a duração para salvar.
-              </Text>
-            )}
-          </View>
-
-          {error && (
-            <Text role="alert" className="mt-4 text-sm text-accent-red">
-              {error}
-            </Text>
-          )}
-
-          <View className={desktop ? "mt-6 flex-row justify-end gap-3" : "mt-6 flex-col gap-2"}>
-            <Button variant="ghost" disabled={saving} onPress={onCancel} className={desktop ? "" : "w-full"}>
-              <Text>Voltar ao treino</Text>
-            </Button>
-            <Button
-              ref={saveRef}
-              disabled={saving}
-              onPress={handleSavePress}
-              className={desktop ? "min-w-[140px]" : "w-full"}
-            >
-              {saving && <ActivityIndicator size={16} color={colors["brand-ink"]} />}
-              <Text>{saving ? "Salvando…" : "Salvar treino"}</Text>
-            </Button>
-          </View>
         </ScrollView>
       </SheetDialogContent>
-
-      <AlertDialog open={confirmEmpty} onOpenChange={setConfirmEmpty}>
-        <AlertDialogContent className="max-w-[340px] rounded-3xl bg-card p-6 sm:max-w-[340px]">
-          <AlertDialogHeader className="items-stretch">
-            <AlertDialogTitle className="font-display text-left text-xl">
-              Salvar treino sem séries?
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-left">
-              Nenhuma série foi marcada.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="flex-row justify-end gap-3">
-            <AlertDialogCancel className="rounded-xl" onPress={() => setTimeout(onCancel, 0)}>
-              <Text>Voltar ao treino</Text>
-            </AlertDialogCancel>
-            <AlertDialogAction className="rounded-xl" onPress={() => setTimeout(save, 0)}>
-              <Text>Salvar mesmo assim</Text>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }
@@ -294,9 +311,11 @@ function durationHint(isDistance: boolean, hasTimer: boolean): string {
   if (isDistance) {
     return hasTimer
       ? "Calculada pela distância e o ritmo. Ajuste se precisar."
-      : "Sem duração informada na corrida.";
+      : "Sem duração informada na corrida. Digite em minutos e segundos.";
   }
-  return hasTimer ? "Calculada pelo cronômetro. Ajuste se precisar." : "Sem cronômetro nesta sessão.";
+  return hasTimer
+    ? "Calculada pelo cronômetro. Ajuste se precisar."
+    : "Sem cronômetro nesta sessão. Digite a duração em minutos e segundos.";
 }
 
 /**

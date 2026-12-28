@@ -3,6 +3,7 @@ import {
   formatFinishClock,
   formatThousands,
   headerGroups,
+  nextFinishStep,
   parseFinishClock,
   recordLabel,
   recordsTitle,
@@ -81,5 +82,22 @@ describe("formatting", () => {
   it("builds the header groups", () => {
     expect(headerGroups(["Peito", "Tríceps", "Ombros", "Peito"])).toBe("PEITO & TRÍCEPS");
     expect(headerGroups([])).toBe("");
+  });
+});
+
+describe("nextFinishStep", () => {
+  it("warns about an empty session before asking for the duration", () => {
+    expect(nextFinishStep(0, false, true)).toBe("warn-empty");
+    expect(nextFinishStep(0, false, false)).toBe("warn-empty");
+  });
+
+  it("asks for the duration only after the empty warning was accepted", () => {
+    expect(nextFinishStep(0, true, true)).toBe("need-duration");
+    expect(nextFinishStep(0, true, false)).toBe("save");
+  });
+
+  it("never warns when there are sets", () => {
+    expect(nextFinishStep(3, false, true)).toBe("need-duration");
+    expect(nextFinishStep(3, false, false)).toBe("save");
   });
 });
