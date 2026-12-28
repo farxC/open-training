@@ -9,6 +9,7 @@ import {
   primaryGroupLabel,
   primaryMuscleGroup,
   resultsLabel,
+  showCreateOption,
   type PickerFilters,
 } from "./exercisePicker";
 
@@ -168,5 +169,14 @@ describe("resultsLabel", () => {
   it("pluralizes", () => {
     expect(resultsLabel(1)).toBe("1 resultado");
     expect(resultsLabel(2)).toBe("2 resultados");
+  });
+});
+
+describe("showCreateOption", () => {
+  it("offers Criar only for a search with no results", () => {
+    expect(showCreateOption("supino", 0)).toBe(true);
+    expect(showCreateOption("supino", 3)).toBe(false);
+    expect(showCreateOption("", 0)).toBe(false);
+    expect(showCreateOption("  ", 0)).toBe(false);
   });
 });

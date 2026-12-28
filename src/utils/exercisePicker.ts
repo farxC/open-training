@@ -216,6 +216,11 @@ export function exerciseMeta(
   return parts.join(" · ");
 }
 
+/** "Criar “termo”" is offered only for a search that found nothing: with results, the exercise exists. */
+export function showCreateOption(term: string, resultCount: number): boolean {
+  return term.trim().length > 0 && resultCount === 0;
+}
+
 /** "1 resultado" / "2 resultados". */
 export function resultsLabel(count: number): string {
   return pluralize(count, "resultado", "resultados");

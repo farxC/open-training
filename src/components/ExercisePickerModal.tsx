@@ -36,6 +36,7 @@ import {
   exerciseMeta,
   primaryGroupLabel,
   resultsLabel,
+  showCreateOption,
   type PickerChip,
   type PickerRow,
 } from "@/utils/exercisePicker";
@@ -431,7 +432,7 @@ function PickerBody({
               </Text>
             }
             ListFooterComponent={
-              term ? (
+              showCreateOption(term, count) ? (
                 <Button
                   variant="ghost"
                   size="none"
