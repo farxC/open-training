@@ -24,6 +24,7 @@ import {
   shortDate,
   suggestedEntries,
   suggestionDetail,
+  isSuggestionDone,
 } from "@/utils/newSession";
 
 const START_ERROR = "Não foi possível começar o treino. Tente de novo.";
@@ -166,7 +167,7 @@ export function NewSessionContent({ variant, onClose, onStarted, onOtherDay, pri
     );
   }
 
-  const done = entry ? sessions.some((s) => s.date === date && s.split_id === entry.split.id) : false;
+  const done = isSuggestionDone(sessions, date, entry?.unit?.id);
   const entryExercises = entry?.unit ? r.resolvedTargetsForUnit(entry.unit, entry.split, date).exercises : [];
   const entryProgram = entry ? ((r.programsBySplit[entry.split.id] ?? []).find((p) => p.is_active) ?? null) : null;
   const dayWord = date === today ? "hoje" : shortDate(date);

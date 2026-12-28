@@ -4,6 +4,7 @@ import {
   elapsedMinutes,
   exerciseCountLabel,
   groupsTitle,
+  isSuggestionDone,
   programWeekLabel,
   repeatSubtitle,
   resumeA11yLabel,
@@ -66,5 +67,13 @@ describe("newSession", () => {
     expect(resumeA11yLabel(60)).toBe("Voltar ao treino em andamento, 1 minuto");
     expect(resumeA11yLabel(10)).toBe("Voltar ao treino em andamento, menos de 1 minuto");
     expect(resumeA11yLabel(null)).toBe("Voltar ao treino em andamento");
+  });
+
+  it("marks a suggestion done by day of the split, not by split", () => {
+    const sessions = [{ date: "2026-12-28", unit_id: 2 }];
+    expect(isSuggestionDone(sessions, "2026-12-28", 2)).toBe(true);
+    expect(isSuggestionDone(sessions, "2026-12-28", 1)).toBe(false);
+    expect(isSuggestionDone(sessions, "2026-12-27", 2)).toBe(false);
+    expect(isSuggestionDone(sessions, "2026-12-28", null)).toBe(false);
   });
 });

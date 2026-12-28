@@ -26,6 +26,20 @@ export function groupsTitle(labels: string[]): string {
 }
 
 /**
+ * Whether the suggested day was already trained on `dateISO`. It looks at the
+ * day (unit) of the split, not at the split: after "Dia 2" the card for "Dia 1"
+ * is still a suggestion, not "Feito hoje".
+ */
+export function isSuggestionDone(
+  sessions: { date: string; unit_id: number | null }[],
+  dateISO: string,
+  unitId: number | null | undefined,
+): boolean {
+  if (unitId == null) return false;
+  return sessions.some((s) => s.date === dateISO && s.unit_id === unitId);
+}
+
+/**
  * Plan entries worth suggesting for a day: workouts with a day to run, none when
  * the day is marked as rest.
  */
