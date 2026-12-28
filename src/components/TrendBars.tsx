@@ -76,7 +76,7 @@ export function TrendBars({ bars, caption, formatValue, highlightIndex, onBarPre
                   style={{
                     width: "100%",
                     height,
-                    backgroundColor: isCurrent ? colors["brand-500"] : colors["secondary-light"],
+                    backgroundColor: isCurrent ? colors["secondary"] : colors["secondary-light"],
                     borderTopLeftRadius: 3,
                     borderTopRightRadius: 3,
                   }}
