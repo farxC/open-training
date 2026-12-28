@@ -580,9 +580,15 @@ function FilterChip({ value, label, on }: { value: string; label: string; on: bo
       role="radio"
       aria-label={label}
       hitSlop={{ top: 4, bottom: 4 }}
-      className={cn("h-9 min-h-9 rounded-full border border-input px-3 shadow-none", on && "border-primary bg-accent")}
+      // flex-none: a chip is as wide as its label, never a share of the row.
+      className={cn(
+        "h-9 min-h-9 flex-none shrink-0 rounded-full border border-input px-4 shadow-none",
+        on && "border-primary bg-accent"
+      )}
     >
-      <Text className={cn("text-[13px]", on && "font-semibold text-primary")}>{label}</Text>
+      <Text numberOfLines={1} className={cn("text-[13px]", on && "font-semibold text-primary")}>
+        {label}
+      </Text>
     </ToggleGroupItem>
   );
 }
@@ -638,7 +644,8 @@ function PickerRowView({
         disabled={alreadyInSession}
         onCheckedChange={() => onToggle(target)}
         aria-label={label}
-        className="size-6 rounded-md"
+        // The default input border is too faint on the card; ink-mute reads at 3:1 in both themes.
+        className={cn("size-6 rounded-md", !(selected || alreadyInSession) && "border-ink-mute")}
         hitSlop={8}
       />
       {/* The name is a second way to hit the same control. Screen readers and the keyboard
