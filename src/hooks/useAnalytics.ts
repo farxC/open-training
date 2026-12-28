@@ -62,7 +62,7 @@ const EMPTY_DISTANCE_RECORDS: DistanceRecords = {
 /** The window every number on the screen is measured over. */
 export interface AnalysisWindow {
   range: DateRange;
-  /** Mon–Sun weeks in the window — the divisor behind every "por semana" value. */
+  /** 7-day blocks in the window — the divisor behind every "por semana" value. */
   weekCount: number;
   /** Ready-to-render caption, e.g. "últimas 4 semanas · 06/07 – 02/08". */
   label: string;

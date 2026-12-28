@@ -149,33 +149,35 @@ describe("analysisWeeks", () => {
     ]);
   });
 
-  it("month: returns the last 4 complete weeks, excluding the in-progress one", () => {
+  it("month: returns 4 whole 7-day blocks ending today", () => {
     const weeks = analysisWeeks("month", "2026-07-08");
     expect(weeks).toHaveLength(4);
     expect(weeks.map((w) => w.start)).toEqual([
-      "2026-06-08",
-      "2026-06-15",
-      "2026-06-22",
-      "2026-06-29",
+      "2026-06-11",
+      "2026-06-18",
+      "2026-06-25",
+      "2026-07-02",
     ]);
-    // ends the Sunday before the current week's Monday
-    expect(weeks[3].end).toBe("2026-07-05");
+    expect(weeks[3].end).toBe("2026-07-08");
   });
 
-  it("semester and year: 26 and 52 complete weeks", () => {
+  it("semester and year: 26 and 52 blocks", () => {
     expect(analysisWeeks("semester", "2026-07-08")).toHaveLength(26);
     expect(analysisWeeks("year", "2026-07-08")).toHaveLength(52);
   });
 
-  it("excludes the current week even when refISO is a Monday", () => {
-    const weeks = analysisWeeks("month", "2026-07-06"); // a Monday
-    expect(weeks[weeks.length - 1].end).toBe("2026-07-05");
-  });
-
-  it("excludes the current week even when refISO is a Sunday", () => {
-    const weeks = analysisWeeks("month", "2026-07-12"); // a Sunday
-    expect(weeks[weeks.length - 1].end).toBe("2026-07-05");
-  });
+  // Regression: the window used to stop on the Sunday before the current week, so
+  // a session logged today showed "0 kg / 0 treinos" beside a chart bar that
+  // already counted it (the bar buckets are calendar months).
+  it.each(["2026-07-06", "2026-07-08", "2026-07-12"])(
+    "includes today (%s) in every non-week window",
+    (today) => {
+      for (const g of ["month", "semester", "year"] as const) {
+        const { start, end } = analysisRange(g, today);
+        expect(start <= today && today <= end).toBe(true);
+      }
+    },
+  );
 
   it("returns contiguous, chronological weeks", () => {
     const weeks = analysisWeeks("year", "2026-07-08");
@@ -187,19 +189,19 @@ describe("analysisWeeks", () => {
   it("crosses year boundaries", () => {
     const weeks = analysisWeeks("month", "2027-01-06"); // Wednesday
     expect(weeks.map((w) => w.start)).toEqual([
-      "2026-12-07",
-      "2026-12-14",
-      "2026-12-21",
-      "2026-12-28",
+      "2026-12-10",
+      "2026-12-17",
+      "2026-12-24",
+      "2026-12-31",
     ]);
   });
 });
 
 describe("analysisRange", () => {
-  it("spans the first Monday to the last Sunday of the window", () => {
+  it("spans exactly N*7 days ending today, so per-week averages are not deflated", () => {
     expect(analysisRange("month", "2026-07-08")).toEqual({
-      start: "2026-06-08",
-      end: "2026-07-05",
+      start: "2026-06-11",
+      end: "2026-07-08",
     });
   });
 
@@ -214,7 +216,7 @@ describe("analysisRange", () => {
 describe("previousAnalysisRange", () => {
   it("is the same number of weeks, immediately before the window", () => {
     const prev = previousAnalysisRange("month", "2026-07-08");
-    expect(prev).toEqual({ start: "2026-05-11", end: "2026-06-07" });
+    expect(prev).toEqual({ start: "2026-05-14", end: "2026-06-10" });
     // abuts the window with no gap and no overlap
     expect(addDays(prev.end, 1)).toBe(analysisRange("month", "2026-07-08").start);
   });
@@ -241,15 +243,15 @@ describe("analysisWindowLabel", () => {
     );
   });
 
-  it("counts the complete weeks behind a long window", () => {
+  it("counts the 7-day blocks behind a long window", () => {
     expect(analysisWindowLabel("month", analysisWeeks("month", "2026-07-08"))).toBe(
-      "últimas 4 semanas · 08/06 – 05/07"
+      "últimas 4 semanas · 11/06 – 08/07"
     );
   });
 
   it("adds the year when the window spans two of them", () => {
     expect(analysisWindowLabel("year", analysisWeeks("year", "2026-08-04"))).toBe(
-      "últimas 52 semanas · 04/08/25 – 02/08/26"
+      "últimas 52 semanas · 06/08/25 – 04/08/26"
     );
   });
 
