@@ -25,6 +25,7 @@ import { fromMuscleMap, MuscleGroupEditor, toMuscleMap } from "@/components/Musc
 import type { Exercise, Modality, MuscleGroup } from "@/types";
 import { useTheme } from "@/theme";
 import { EQUIPMENT_LABELS, TYPE_LABELS } from "@/data/exerciseMeta";
+import { useDialogLayout } from "@/components/ui/dialogLayout";
 
 interface Props {
   visible: boolean;
@@ -35,6 +36,8 @@ interface Props {
 
 export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: Props) {
   const { colors } = useTheme();
+  // Desktop: a centered dialog beside the sidebar. Mobile: the bottom sheet.
+  const layout = useDialogLayout({ sheetMinHeight: "62%", desktopHeight: 720 });
   const [search, setSearch] = useState("");
   const { exercises, createCustom, updateMuscleGroups } = useExercises();
 
@@ -238,10 +241,10 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
 
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+      <View style={layout.overlay}>
         <Pressable accessibilityRole="button" accessibilityLabel="Fechar"
           onPress={onClose}
-          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+          style={{ position: "absolute", top: 0, left: layout.leftInset, right: 0, bottom: 0 }}
         >
           <Animated.View
             style={{ flex: 1, backgroundColor: colors["ink"], opacity: backdropOpacity.interpolate({
@@ -253,13 +256,10 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
 
         <Animated.View
           style={{
-            transform: [{ translateY: translateY.interpolate({ inputRange: [0, 48], outputRange: [0, 420] }) }],
+            transform: [{ translateY: translateY.interpolate({ inputRange: [0, 48], outputRange: [0, layout.desktop ? 24 : 420] }) }],
             opacity: backdropOpacity.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }),
             backgroundColor: colors["surface"],
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
-            maxHeight: "88%",
-            minHeight: "62%",
+            ...layout.panel,
             shadowColor: colors["shadow"],
             shadowOffset: { width: 0, height: -8 },
             shadowOpacity: 0.16,
@@ -268,9 +268,11 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
           }}
         >
           <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
-            <View style={{ alignItems: "center", paddingTop: 10, paddingBottom: 2 }}>
-              <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors["surface-border"] }} />
-            </View>
+            {!layout.desktop && (
+              <View style={{ alignItems: "center", paddingTop: 10, paddingBottom: 2 }}>
+                <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors["surface-border"] }} />
+              </View>
+            )}
 
             <View className="flex-row items-center px-4 pt-3 pb-2">
               <View className="flex-1">

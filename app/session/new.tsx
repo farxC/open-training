@@ -41,6 +41,7 @@ import {
   addSessionPhoto,
   removeSessionPhoto,
   getMuscleSeriesForSession,
+  getSetsBySession,
 } from "@/db/queries";
 import { confirmAction, notify } from "@/components/AppModal";
 import { dateToISO, todayISO } from "@/utils/cycle";
@@ -55,6 +56,7 @@ import type {
 } from "@/types";
 import { useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
+import { initialFinishDuration } from "@/utils/sessionDuration";
 
 type MciName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -377,7 +379,16 @@ export default function NewSessionScreen() {
           Math.round((Date.now() - recorder.startTime.getTime()) / 1000),
         )
       : 0;
-    setFinishInitialDuration(elapsed);
+    setFinishInitialDuration(
+      initialFinishDuration({
+        isDistance: isDistanceModality(modality),
+        timerElapsedSec: elapsed,
+        setDurationsSec:
+          recorder.sessionId != null
+            ? getSetsBySession(recorder.sessionId).map((set) => set.duration_sec)
+            : [],
+      }),
+    );
     setFinishModalVisible(true);
   };
 
