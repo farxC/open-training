@@ -481,7 +481,7 @@ export function SetLogger({
           <Button
             variant="ghost"
             size="sm"
-            className="mt-1 self-start"
+            className="mt-1 h-11 self-start"
             onPress={handleAddRow}
           >
             <Text className="text-primary">＋ Série</Text>

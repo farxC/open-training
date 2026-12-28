@@ -287,14 +287,19 @@ function FinishContent({
               )}
 
               <View className={desktop ? "mt-6 flex-row justify-end gap-3" : "mt-6 flex-col gap-2"}>
-                <Button variant="ghost" disabled={saving} onPress={onCancel} className={desktop ? "" : "w-full"}>
+                <Button
+              variant="ghost"
+              disabled={saving}
+              onPress={onCancel}
+              className={desktop ? "" : "h-11 w-full"}
+            >
                   <Text>Voltar ao treino</Text>
                 </Button>
                 <Button
                   ref={saveRef}
                   disabled={saving}
                   onPress={handleSavePress}
-                  className={desktop ? "min-w-[140px]" : "w-full"}
+                  className={desktop ? "min-w-[140px]" : "h-11 w-full"}
                 >
                   {saving && <ActivityIndicator size={16} color={colors["brand-ink"]} />}
                   <Text>{saving ? "Salvando…" : "Salvar treino"}</Text>

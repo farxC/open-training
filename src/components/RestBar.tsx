@@ -57,6 +57,7 @@ export function RestBar({ rest, block = false, className }: Props) {
       <Button
         variant="ghost"
         size="sm"
+        className="h-11"
         aria-label={`Diminuir descanso em ${REST_STEP_SEC} segundos`}
         onPress={() => rest.adjust(-REST_STEP_SEC)}
       >
@@ -65,12 +66,13 @@ export function RestBar({ rest, block = false, className }: Props) {
       <Button
         variant="ghost"
         size="sm"
+        className="h-11"
         aria-label={`Aumentar descanso em ${REST_STEP_SEC} segundos`}
         onPress={() => rest.adjust(REST_STEP_SEC)}
       >
         <Text className="font-data">+{REST_STEP_SEC}s</Text>
       </Button>
-      <Button variant="outline" size="sm" onPress={rest.skip}>
+      <Button variant="outline" size="sm" className="h-11" onPress={rest.skip}>
         <Text>Pular</Text>
       </Button>
     </View>

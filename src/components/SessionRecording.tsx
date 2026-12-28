@@ -219,7 +219,8 @@ export function SessionRecording({
     <Button
       variant="link"
       size="none"
-      className="h-auto p-0"
+      // 44 px to touch, with negative margins so the line keeps its height (web ignores hitSlop).
+      className="-mx-2.5 -my-3.5 h-11 px-2.5"
       aria-label={`Data do treino: ${dateLabel(date)}. Alterar`}
       onPress={onChangeDate}
     >
@@ -231,7 +232,7 @@ export function SessionRecording({
     <Button
       variant={canFinish && (isDistance || exercises.length > 0) ? "default" : "outline"}
       disabled={!canFinish}
-      className={cn(desktop ? "w-full" : "flex-[3]")}
+      className={cn(desktop ? "w-full" : "h-11 flex-[3]")}
       onPress={onFinish}
     >
       <Text>Concluir treino</Text>
@@ -509,7 +510,7 @@ export function SessionRecording({
         style={{ paddingTop: Math.max(insets.top, 8) }}
       >
         <View className="min-h-11 flex-row items-center justify-between">
-          <Button variant="ghost" size="sm" onPress={requestDiscard}>
+          <Button variant="ghost" size="sm" className="h-11" onPress={requestDiscard}>
             <Text>Descartar</Text>
           </Button>
           <SessionTimerBadge
@@ -561,7 +562,7 @@ export function SessionRecording({
         {!isDistance && (
           <Button
             variant="outline"
-            className="flex-[2]"
+            className="h-11 flex-[2]"
             onPress={onOpenPicker}
           >
             <Text>＋ Exercício</Text>
