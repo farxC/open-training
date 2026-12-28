@@ -44,6 +44,22 @@ import type {
 
 // ─── Sessions ────────────────────────────────────────────────────────────────
 
+/**
+ * A session row is created the moment the recording screen opens, so leaving by
+ * any other way than Descartar (sidebar, browser back, a swipe) strands it. A
+ * stranded row with no sets, never finished and holding no name, notes or photo
+ * is not a workout, only a leftover: the history and the streak skip it. It is
+ * hidden rather than deleted, so nothing the user typed or logged can be lost.
+ */
+const SESSION_HAS_CONTENT = `(
+  EXISTS (SELECT 1 FROM sets WHERE session_id = s.id)
+  OR s.end_time IS NOT NULL
+  OR TRIM(COALESCE(s.name, '')) <> ''
+  OR TRIM(COALESCE(s.notes, '')) <> ''
+  OR s.photo_uri IS NOT NULL
+  OR EXISTS (SELECT 1 FROM session_photos WHERE session_id = s.id)
+)`;
+
 export function getSessions(): SessionSummary[] {
   const rows = db.getAllSync<{
     id: number;
@@ -77,6 +93,7 @@ export function getSessions(): SessionSummary[] {
     FROM sessions s
     LEFT JOIN sets st ON st.session_id = s.id
     LEFT JOIN exercises e ON e.id = st.exercise_id
+    WHERE ${SESSION_HAS_CONTENT}
     GROUP BY s.id
     ORDER BY s.date DESC`
   );
@@ -1489,7 +1506,11 @@ export function getDistanceRecords(modality: Modality): DistanceRecords {
 
 export function getSessionDatesByModality(modality: Modality): string[] {
   const rows = db.getAllSync<{ date: string }>(
-    "SELECT DISTINCT date FROM sessions WHERE modality = ? ORDER BY date DESC",
+    `SELECT DISTINCT s.date AS date
+     FROM sessions s
+     WHERE s.modality = ?
+       AND EXISTS (SELECT 1 FROM sets WHERE session_id = s.id)
+     ORDER BY s.date DESC`,
     [modality]
   );
   return rows.map((r) => r.date);

@@ -35,6 +35,11 @@ import {
   getDistanceRecords,
   getExerciseDailyMaxes,
   getStrengthRecords,
+  getSessions,
+  getSessionDatesByModality,
+  updateSession,
+  addSessionPhoto,
+  deleteSession,
   getExerciseConfig,
   updateExerciseConfig,
   updateSessionExerciseConfig,
@@ -1181,5 +1186,74 @@ describe("exercise variations", () => {
         VariationAlreadyInSessionError
       );
     });
+  });
+});
+
+describe("stranded empty sessions", () => {
+  function logSet(sessionId: number, exerciseId: number) {
+    addSet({
+      session_id: sessionId, exercise_id: exerciseId, set_number: 1, reps: 5,
+      weight_kg: 50, rpe: null, rir: null, notes: null,
+      distance_km: null, duration_sec: null, pace_sec: null, failure: 0,
+    });
+  }
+  function exercise() {
+    return createExercise({
+      name: "Supino", muscle_groups: ["chest"], equipment: "barbell",
+      type: "compound", modality: "musculacao", is_custom: 0,
+    });
+  }
+
+  // Regression: opening the recorder inserts the session, and leaving without
+  // Descartar left it in the history (and counted it in the streak) with nothing in it.
+  it("hides a session that was started and abandoned", () => {
+    const abandoned = createSession("2026-03-02", { modality: "musculacao" });
+    const real = createSession("2026-03-01", { modality: "musculacao" });
+    logSet(real, exercise().id);
+
+    expect(getSessions().map((s) => s.id)).toEqual([real]);
+    expect(abandoned).not.toBe(real);
+  });
+
+  it("keeps a session that has sets, even when it was never finished", () => {
+    const id = createSession("2026-03-02", { modality: "musculacao" });
+    logSet(id, exercise().id);
+    expect(getSessions().map((s) => s.id)).toEqual([id]);
+  });
+
+  it("keeps an empty session once it is finished, named, annotated or photographed", () => {
+    const finished = createSession("2026-03-05", { modality: "musculacao" });
+    updateSession(finished, { end_time: "2026-03-05T10:00:00.000Z", duration_seconds: 600 });
+    const named = createSession("2026-03-04", { modality: "musculacao", name: "Costas" });
+    const noted = createSession("2026-03-03", { modality: "musculacao", notes: "lesão no ombro" });
+    const photographed = createSession("2026-03-02", { modality: "musculacao" });
+    addSessionPhoto(photographed, "file:///foto.jpg");
+    const blank = createSession("2026-03-01", { modality: "musculacao", name: "  ", notes: "" });
+
+    expect(getSessions().map((s) => s.id).sort()).toEqual([finished, named, noted, photographed].sort());
+    expect(getSessions().map((s) => s.id)).not.toContain(blank);
+  });
+
+  it("shows the session again as soon as a set is logged", () => {
+    const id = createSession("2026-03-02", { modality: "musculacao" });
+    expect(getSessions()).toHaveLength(0);
+    logSet(id, exercise().id);
+    expect(getSessions()).toHaveLength(1);
+  });
+
+  it("does not count an empty session in the streak dates", () => {
+    createSession("2026-03-02", { modality: "corrida" });
+    const lifted = createSession("2026-03-01", { modality: "musculacao" });
+    logSet(lifted, exercise().id);
+
+    expect(getSessionDatesByModality("corrida")).toEqual([]);
+    expect(getSessionDatesByModality("musculacao")).toEqual(["2026-03-01"]);
+  });
+
+  it("deleteSession still removes a session and its sets", () => {
+    const id = createSession("2026-03-02", { modality: "musculacao" });
+    logSet(id, exercise().id);
+    deleteSession(id);
+    expect(getSessions()).toHaveLength(0);
   });
 });
