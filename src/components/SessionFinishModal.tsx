@@ -150,7 +150,9 @@ function FinishContent({
       ? { value: formatDecimal(summary.distanceKm) || "—", label: "km" }
       : { value: formatThousands(summary.volumeKg), label: "kg de volume" },
     // A distance session is one effort, not a count of sets.
-    ...(isDistance ? [] : [{ value: String(summary.setCount), label: "Séries" }]),
+    ...(isDistance
+      ? []
+      : [{ value: String(summary.setCount), label: summary.setCount === 1 ? "Série" : "Séries" }]),
   ];
 
   return (
