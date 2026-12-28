@@ -9,7 +9,7 @@ type SheetDialogContentProps = Omit<
 > & {
   /** Sizing, see `dialogLayout`. Only the sheet options matter on mobile. */
   layoutOptions?: Parameters<typeof useDialogLayout>[0];
-  /** Desktop panel width cap; defaults to the 640 of `dialogLayout`. */
+  /** Desktop panel width; defaults to the full 640 of `dialogLayout`. */
   desktopMaxWidth?: number;
 };
 
@@ -29,7 +29,10 @@ function SheetDialogContent({
   ...props
 }: SheetDialogContentProps) {
   const layout: DialogLayout = useDialogLayout(layoutOptions);
-  const panelStyle = desktopMaxWidth && layout.desktop ? { ...layout.panel, maxWidth: desktopMaxWidth } : layout.panel;
+  // The portal wrapper around the panel shrinks to its content, so a "100%"
+  // width would collapse; a narrower panel gets its width fixed instead.
+  const panelStyle =
+    desktopMaxWidth && layout.desktop ? { ...layout.panel, width: desktopMaxWidth, maxWidth: desktopMaxWidth } : layout.panel;
   return (
     <DialogContent
       hideClose

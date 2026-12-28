@@ -16,7 +16,7 @@ import { useSessionRecorder } from "@/hooks/useSessionRecorder";
 import { MonthCalendar } from "@/components/MonthCalendar";
 import { ExercisePickerModal } from "@/components/ExercisePickerModal";
 import { SessionRecording } from "@/components/SessionRecording";
-import { SessionFinishModal } from "@/components/SessionFinishModal";
+import { SessionFinishModal, type FinishSummary } from "@/components/SessionFinishModal";
 import { ModalityCardGrid } from "@/components/ModalityCardGrid";
 import {
   formatDistanceValue,
@@ -32,6 +32,7 @@ import {
   addSessionPhoto,
   removeSessionPhoto,
   getSetsBySession,
+  getStrengthMaxBefore,
 } from "@/db/queries";
 import { notify } from "@/components/AppModal";
 import { dateToISO, todayISO } from "@/utils/cycle";
@@ -46,6 +47,8 @@ import type {
 import { useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
 import { initialFinishDuration } from "@/utils/sessionDuration";
+import { headerGroups, summarizeSession } from "@/utils/sessionSummary";
+import { primaryGroupLabel } from "@/utils/exercisePicker";
 
 type MciName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -87,6 +90,15 @@ function describeTarget(t: RoutineUnitExercise, modality: Modality): string {
   const weight = t.target_weight_kg ? ` @ ${t.target_weight_kg}kg` : "";
   return `${t.target_sets}×${reps} reps${weight}`;
 }
+
+const EMPTY_FINISH_SUMMARY: FinishSummary = {
+  setCount: 0,
+  volumeKg: 0,
+  distanceKm: null,
+  groups: "",
+  records: [],
+  debutNames: [],
+};
 
 export default function NewSessionScreen() {
   const { colors } = useTheme();
@@ -154,6 +166,9 @@ export default function NewSessionScreen() {
   const [pickerVisible, setPickerVisible] = useState(false);
   const [finishModalVisible, setFinishModalVisible] = useState(false);
   const [finishInitialDuration, setFinishInitialDuration] = useState(0);
+  const [finishSummary, setFinishSummary] = useState<FinishSummary>(EMPTY_FINISH_SUMMARY);
+  const [finishSaving, setFinishSaving] = useState(false);
+  const [finishError, setFinishError] = useState<string | null>(null);
 
   const split =
     splitId != null ? (r.splits.find((s) => s.id === splitId) ?? null) : null;
@@ -355,23 +370,62 @@ export default function NewSessionScreen() {
           Math.round((Date.now() - recorder.startTime.getTime()) / 1000),
         )
       : 0;
+    const isDistance = isDistanceModality(modality);
+    const sets =
+      recorder.sessionId != null ? getSetsBySession(recorder.sessionId) : [];
     setFinishInitialDuration(
       initialFinishDuration({
-        isDistance: isDistanceModality(modality),
+        isDistance,
         timerElapsedSec: elapsed,
-        setDurationsSec:
-          recorder.sessionId != null
-            ? getSetsBySession(recorder.sessionId).map((set) => set.duration_sec)
-            : [],
+        setDurationsSec: sets.map((set) => set.duration_sec),
       }),
     );
+    const exerciseIds = recorder.selectedExercises.map((e) => e.id);
+    const summary = summarizeSession(
+      sets,
+      recorder.sessionId != null && !isDistance
+        ? getStrengthMaxBefore(recorder.sessionId, exerciseIds, modality)
+        : new Map(),
+    );
+    const nameOf = (id: number) =>
+      recorder.selectedExercises.find((e) => e.id === id)?.name ?? "";
+    setFinishSummary({
+      setCount: summary.setCount,
+      volumeKg: summary.volumeKg,
+      distanceKm: isDistance
+        ? sets.reduce((total, set) => total + (set.distance_km ?? 0), 0)
+        : null,
+      groups: isDistance
+        ? ""
+        : headerGroups(recorder.selectedExercises.map(primaryGroupLabel)),
+      records: summary.records.map((record) => ({
+        name: nameOf(record.exerciseId),
+        weightKg: record.weightKg,
+        deltaKg: record.deltaKg,
+      })),
+      debutNames: summary.debutExerciseIds.map(nameOf),
+    });
+    setFinishError(null);
+    setFinishSaving(false);
     setFinishModalVisible(true);
   };
 
   const handleConfirmFinish = (durationSeconds: number) => {
-    recorder.finishSession(durationSeconds, notes);
-    setFinishModalVisible(false);
-    router.replace("/");
+    setFinishSaving(true);
+    setFinishError(null);
+    // Let the "Salvando…" state paint before the synchronous write.
+    setTimeout(() => {
+      try {
+        recorder.finishSession(durationSeconds, notes);
+      } catch {
+        setFinishSaving(false);
+        setFinishError("Não foi possível salvar. Tente de novo.");
+        return;
+      }
+      setFinishModalVisible(false);
+      setFinishSaving(false);
+      router.replace("/");
+    }, 0);
   };
 
   const handleDiscard = () => {
@@ -409,6 +463,9 @@ export default function NewSessionScreen() {
       <SessionFinishModal
         visible={finishModalVisible}
         initialDurationSec={finishInitialDuration}
+        summary={finishSummary}
+        saving={finishSaving}
+        error={finishError}
         onCancel={() => setFinishModalVisible(false)}
         onConfirm={handleConfirmFinish}
       />
