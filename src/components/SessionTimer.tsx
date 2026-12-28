@@ -40,9 +40,13 @@ export function SessionTimer({ startTime, onStart }: SessionTimerProps) {
 
   useEffect(() => {
     if (!startTime) return;
-    activateKeepAwakeAsync(KEEP_AWAKE_TAG);
+    // Keeping the screen on is a nicety. On the web the Wake Lock request is
+    // rejected whenever the browser refuses it (hidden tab, no permission, API
+    // missing), and deactivating a lock that never activated throws too. Left
+    // unhandled, either one opens the dev error panel, so both fail silently.
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
     return () => {
-      deactivateKeepAwake(KEEP_AWAKE_TAG);
+      deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
     };
   }, [startTime]);
 
