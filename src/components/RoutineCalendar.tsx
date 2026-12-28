@@ -126,6 +126,8 @@ export function RoutineCalendar({
           return (
             <View key={date} style={styles.slot}>
               <Button
+                variant="plain"
+                size="none"
                 accessibilityLabel={`${day} de ${MONTHS[month]}: ${labels}${trained ? ", treino realizado" : ""}`}
                 accessibilityState={{ selected }}
                 onPress={() => onSelectDate(date)}

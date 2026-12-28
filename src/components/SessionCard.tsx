@@ -71,6 +71,8 @@ export function SessionCard({ session, title, onPress }: Props) {
 
   return (
     <Button
+      variant="plain"
+      size="none"
       accessibilityLabel={`${name}, ${date.getDate()} de ${MONTHS[date.getMonth()]}, ${meta}`}
       onPress={onPress}
       style={styles.card}

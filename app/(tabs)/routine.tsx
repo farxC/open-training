@@ -174,6 +174,8 @@ export default function RoutineScreen() {
               ) : (
                 routine.splits.map((split) => (
                   <Button
+                    variant="plain"
+                    size="none"
                     key={split.id}
                     accessibilityLabel={`Editar split ${split.name}`}
                     onPress={() => router.push(`/routine/${split.id}`)}

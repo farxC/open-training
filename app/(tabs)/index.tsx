@@ -103,6 +103,8 @@ export default function FeedScreen() {
             <>
               {(recording || today) && (
                 <Button
+                  variant="plain"
+                  size="none"
                   accessibilityLabel={
                     recording
                       ? "Continuar treino em andamento"
