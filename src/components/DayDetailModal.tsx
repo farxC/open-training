@@ -30,7 +30,7 @@ interface Props {
 function OverrideButton({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <TouchableOpacity
+    <TouchableOpacity accessibilityRole="button"
       onPress={onPress}
       className="px-3 py-2 rounded-xl"
       style={{
@@ -71,7 +71,7 @@ export function DayDetailModal({
           <Text className="text-ink font-display font-semibold text-2xl flex-1" style={{ letterSpacing: -0.4 }}>
             {dateISO ? fmt(dateISO) : ""}
           </Text>
-          <TouchableOpacity onPress={onClose}>
+          <TouchableOpacity accessibilityRole="button" onPress={onClose}>
             <Text className="font-sans text-ink-soft text-base">Fechar</Text>
           </TouchableOpacity>
         </View>

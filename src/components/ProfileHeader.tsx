@@ -56,7 +56,7 @@ export function ProfileHeader({ profile, onUpdate }: Props) {
           onChange={(uri) => onUpdate({ cover_photo_uri: uri })}
           editable={editing}
         />
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={editing ? "Concluir edição" : "Editar perfil"}
           onPress={() => setEditing((v) => !v)}
           hitSlop={8}
           style={{

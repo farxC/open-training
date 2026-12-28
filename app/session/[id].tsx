@@ -215,10 +215,10 @@ export default function SessionDetailScreen() {
         fallbackHref="/"
         right={
           <View className="flex-row items-center" style={{ gap: 14 }}>
-            <TouchableOpacity onPress={editing ? exitEdit : enterEdit} className="p-1">
+            <TouchableOpacity accessibilityRole="button" onPress={editing ? exitEdit : enterEdit} className="p-1">
               <Text className="font-sans text-ink-soft text-sm font-medium">{editing ? "Concluir" : "Editar"}</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={handleDelete} className="p-1">
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir" onPress={handleDelete} className="p-1">
               <MaterialCommunityIcons name="trash-can-outline" size={20} color={colors["accent-red"]} />
             </TouchableOpacity>
           </View>
@@ -273,7 +273,7 @@ export default function SessionDetailScreen() {
               className="flex-row items-center justify-center"
               style={{ gap: 20, marginTop: 16 }}
             >
-              <TouchableOpacity onPress={() => setDateModalVisible(true)}>
+              <TouchableOpacity accessibilityRole="button" onPress={() => setDateModalVisible(true)}>
                 <Text
                   className="font-sans text-ink-soft"
                   style={{ fontSize: 13, textDecorationLine: "underline" }}
@@ -352,7 +352,7 @@ export default function SessionDetailScreen() {
                     )}
                   />
 
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     className="py-3 rounded-xl items-center mb-6"
                     style={{ borderWidth: 1, borderColor: colors["surface-border"], borderStyle: "dashed" }}
                     onPress={() => setPickerVisible(true)}
@@ -573,7 +573,7 @@ export default function SessionDetailScreen() {
             <Text className="text-ink font-display font-semibold text-2xl flex-1" style={{ letterSpacing: -0.4 }}>
               Data da sessão
             </Text>
-            <TouchableOpacity onPress={() => setDateModalVisible(false)}>
+            <TouchableOpacity accessibilityRole="button" onPress={() => setDateModalVisible(false)}>
               <Text className="font-sans text-ink-soft text-base">Cancelar</Text>
             </TouchableOpacity>
           </View>
@@ -584,7 +584,7 @@ export default function SessionDetailScreen() {
               selectedDate={session.date}
               onSelectDate={confirmDate}
             />
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               className="mt-4 py-3 rounded-xl items-center bg-brand-500"
               onPress={() => confirmDate(dateToISO(new Date()))}
             >

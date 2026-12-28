@@ -20,7 +20,7 @@ export function WeekdayPicker({ selected, onToggle, size = "compact" }: Props) {
         {ORDER.map((wd) => {
           const on = selected.includes(wd);
           return (
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               key={wd}
               onPress={() => onToggle(wd)}
               activeOpacity={0.85}
@@ -55,7 +55,7 @@ export function WeekdayPicker({ selected, onToggle, size = "compact" }: Props) {
       {ORDER.map((wd) => {
         const on = selected.includes(wd);
         return (
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             key={wd}
             onPress={() => onToggle(wd)}
             style={{

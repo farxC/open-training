@@ -22,7 +22,7 @@ export function AvatarPicker({ uri, onChange, size = 84, editable = false }: Pro
   };
 
   return (
-    <TouchableOpacity
+    <TouchableOpacity accessibilityRole={editable ? "button" : "image"} accessibilityLabel={editable ? "Alterar foto de perfil" : "Foto de perfil"}
       onPress={editable ? () => inputRef.current?.click() : undefined}
       activeOpacity={editable ? 0.8 : 1}
       style={{ width: size, height: size }}

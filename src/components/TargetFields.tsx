@@ -178,7 +178,7 @@ export function DistanceTargetFields({
         className="flex-row mb-2 rounded-lg overflow-hidden self-start"
         style={{ borderWidth: 1, borderColor: colors["surface-border"] }}
       >
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button"
           className="px-3 py-1"
           style={{ backgroundColor: isInterval ? "transparent" : colors["ink"] }}
           onPress={() => onChange({ run_type: "continuous" })}
@@ -187,7 +187,7 @@ export function DistanceTargetFields({
             Contínuo
           </Text>
         </TouchableOpacity>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button"
           className="px-3 py-1"
           style={{ backgroundColor: isInterval ? colors["ink"] : "transparent" }}
           onPress={() => onChange({ run_type: "interval" })}

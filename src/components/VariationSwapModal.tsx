@@ -30,7 +30,7 @@ export function VariationSwapModal({ visible, currentExerciseId, family, onSelec
           >
             Trocar variação
           </Text>
-          <TouchableOpacity onPress={onClose} hitSlop={10} style={{ padding: 4 }}>
+          <TouchableOpacity accessibilityRole="button" onPress={onClose} hitSlop={10} style={{ padding: 4 }}>
             <Text className="font-sans text-ink-soft text-base">Fechar</Text>
           </TouchableOpacity>
         </View>
@@ -39,7 +39,7 @@ export function VariationSwapModal({ visible, currentExerciseId, family, onSelec
           {family.map((exercise) => {
             const isCurrent = exercise.id === currentExerciseId;
             return (
-              <Pressable
+              <Pressable accessibilityRole="button"
                 key={exercise.id}
                 onPress={() => !isCurrent && onSelect(exercise)}
                 disabled={isCurrent}

@@ -76,16 +76,16 @@ export function UnitCard({
         {onDelete && (
           <View className="flex-row items-center" style={{ gap: 10 }}>
             {onMoveUp && (
-              <TouchableOpacity onPress={onMoveUp} className="px-1">
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mover para cima" onPress={onMoveUp} className="px-1">
                 <Text className="font-sans text-ink-mute text-base">↑</Text>
               </TouchableOpacity>
             )}
             {onMoveDown && (
-              <TouchableOpacity onPress={onMoveDown} className="px-1">
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mover para baixo" onPress={onMoveDown} className="px-1">
                 <Text className="font-sans text-ink-mute text-base">↓</Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity onPress={onDelete} className="px-1">
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir" onPress={onDelete} className="px-1">
               <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors["accent-red"]} />
             </TouchableOpacity>
           </View>
@@ -104,7 +104,7 @@ export function UnitCard({
         )
       ) : (
         <>
-          <TouchableOpacity onPress={onToggleExpand} className="px-4 pb-3">
+          <TouchableOpacity accessibilityRole="button" onPress={onToggleExpand} className="px-4 pb-3">
             <Text className="font-sans text-ink-mute text-sm">
               {pluralize(exercises.length, "exercício", "exercícios")} {expanded ? "▲" : "▼"}
             </Text>
@@ -124,7 +124,7 @@ export function UnitCard({
                         <Text className="font-sans text-ink-mute text-xs" style={{ width: 20 }}>{index + 1}.</Text>
                         <Text className="font-sans text-ink text-sm flex-1">{re.exercise_name}</Text>
                       </DragHandle>
-                      <TouchableOpacity onPress={() => onRemoveExercise(re.id)} className="px-2">
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir" onPress={() => onRemoveExercise(re.id)} className="px-2">
                         <MaterialCommunityIcons name="trash-can-outline" size={16} color={colors["ink-soft"]} />
                       </TouchableOpacity>
                     </View>
@@ -158,7 +158,7 @@ export function UnitCard({
                   </View>
                 )}
               />
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="mt-3 py-2.5 rounded-xl items-center"
                 style={{ borderWidth: 1, borderColor: colors["surface-border"], borderStyle: "dashed" }}
                 onPress={onAddExercise}

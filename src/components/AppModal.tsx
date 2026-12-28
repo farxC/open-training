@@ -155,7 +155,7 @@ export function AppModalHost() {
           </Text>
           <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 12 }}>
             {request.actions.map((action) => (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 key={action.label}
                 onPress={() => handleAction(action)}
                 activeOpacity={0.8}

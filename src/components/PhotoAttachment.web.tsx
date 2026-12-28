@@ -49,7 +49,7 @@ export function PhotoAttachment({ photos, onAdd, onRemove, onMove }: Props) {
               style={{ width: "100%", height: "100%" }}
               resizeMode="cover"
             />
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Remover foto"
               className="absolute items-center justify-center"
               style={{
                 top: 6,
@@ -69,7 +69,7 @@ export function PhotoAttachment({ photos, onAdd, onRemove, onMove }: Props) {
                 className="absolute flex-row items-center justify-center"
                 style={{ bottom: 6, left: 6, right: 6, gap: 6 }}
               >
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mover foto para a esquerda"
                   className="items-center justify-center"
                   style={{
                     width: 24,
@@ -84,7 +84,7 @@ export function PhotoAttachment({ photos, onAdd, onRemove, onMove }: Props) {
                 >
                   <MaterialCommunityIcons name="chevron-left" size={16} color={colors["surface-card"]} />
                 </TouchableOpacity>
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mover foto para a direita"
                   className="items-center justify-center"
                   style={{
                     width: 24,
@@ -104,7 +104,7 @@ export function PhotoAttachment({ photos, onAdd, onRemove, onMove }: Props) {
           </View>
         ))}
 
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button"
           className="items-center justify-center"
           style={{
             width: TILE_SIZE,

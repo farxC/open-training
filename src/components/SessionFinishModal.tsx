@@ -44,7 +44,7 @@ export function SessionFinishModal({
           >
             Finalizar sessão
           </Text>
-          <TouchableOpacity onPress={onCancel}>
+          <TouchableOpacity accessibilityRole="button" onPress={onCancel}>
             <Text className="font-sans text-ink-soft text-base">Cancelar</Text>
           </TouchableOpacity>
         </View>
@@ -69,7 +69,7 @@ export function SessionFinishModal({
             Revise ou ajuste o tempo antes de salvar.
           </Text>
 
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             className="py-3 rounded-xl items-center bg-brand-500"
             onPress={handleConfirm}
             activeOpacity={0.85}

@@ -25,7 +25,7 @@ export function CoverPhotoPicker({ uri, onChange, height = 140, editable = false
   };
 
   return (
-    <TouchableOpacity
+    <TouchableOpacity accessibilityRole={editable ? "button" : "image"} accessibilityLabel={editable ? "Alterar foto de capa" : "Foto de capa"}
       onPress={editable ? handlePick : undefined}
       activeOpacity={editable ? 0.9 : 1}
       style={{ height, backgroundColor: colors["surface-elevated"], alignItems: "center", justifyContent: "center", overflow: "hidden" }}

@@ -440,7 +440,7 @@ export default function NewSessionScreen() {
             {stepTitle[step]}
           </Text>
           {step !== "modality" && step !== "details" && (
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               className="px-2.5 py-1.5 rounded-full flex-row items-center"
               style={{ backgroundColor: colors["surface-elevated"], gap: 4 }}
               onPress={() => setDateModalVisible(true)}
@@ -455,7 +455,7 @@ export default function NewSessionScreen() {
               </Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             onPress={step === "details" ? handleDiscard : goBack}
           >
             <Text className="font-sans text-ink-soft text-base">
@@ -531,7 +531,7 @@ export default function NewSessionScreen() {
                       />
                     ))}
                 </View>
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   className="mt-4 py-3 rounded-xl items-center"
                   style={{
                     borderWidth: 1,
@@ -610,7 +610,7 @@ export default function NewSessionScreen() {
                         Nenhum exercício definido ainda — adicione ao registrar.
                       </Text>
                     )}
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       className="py-3 rounded-xl items-center bg-brand-500"
                       style={{ width: "100%" }}
                       onPress={() =>
@@ -627,7 +627,7 @@ export default function NewSessionScreen() {
                         Continuar com este treino
                       </Text>
                     </TouchableOpacity>
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       className="mt-4 py-2 items-center"
                       onPress={() => setStep("changeUnit")}
                     >
@@ -662,7 +662,7 @@ export default function NewSessionScreen() {
                         ? "Este split ainda não tem uma data de início definida."
                         : "Não há treino previsto neste dia."}
                     </Text>
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       className="py-3 rounded-xl items-center mb-3"
                       style={{
                         width: "100%",
@@ -684,7 +684,7 @@ export default function NewSessionScreen() {
                         Registrar mesmo assim
                       </Text>
                     </TouchableOpacity>
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       className="py-2 items-center"
                       onPress={() => setStep("changeUnit")}
                     >
@@ -720,7 +720,7 @@ export default function NewSessionScreen() {
                     />
                   ))}
                 </View>
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   className="mt-4 py-3 rounded-xl items-center"
                   style={{
                     borderWidth: 1,
@@ -833,7 +833,7 @@ export default function NewSessionScreen() {
                       )}
                     />
 
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       className="py-3 rounded-xl items-center mb-6"
                       style={{
                         borderWidth: 1,
@@ -968,7 +968,7 @@ export default function NewSessionScreen() {
             >
               Data da sessão
             </Text>
-            <TouchableOpacity onPress={() => setDateModalVisible(false)}>
+            <TouchableOpacity accessibilityRole="button" onPress={() => setDateModalVisible(false)}>
               <Text className="font-sans text-ink-soft text-base">
                 Cancelar
               </Text>
@@ -981,7 +981,7 @@ export default function NewSessionScreen() {
               selectedDate={date}
               onSelectDate={confirmDate}
             />
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               className="mt-4 py-3 rounded-xl items-center bg-brand-500"
               onPress={() => confirmDate(dateToISO(new Date()))}
             >
@@ -1009,7 +1009,7 @@ function SplitOption({
 }) {
   const { colors } = useTheme();
   return (
-    <TouchableOpacity
+    <TouchableOpacity accessibilityRole="button"
       className="flex-row items-center rounded-2xl px-4 py-3.5 bg-surface-card"
       style={{ borderWidth: 1, borderColor: colors["surface-border"], gap: 14 }}
       onPress={onPress}

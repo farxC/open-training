@@ -144,7 +144,7 @@ export default function EditProgramWeekScreen() {
               <Text className="font-sans text-sm mb-2" style={{ color: colors["accent-amber-ink"] }}>
                 Você está editando a Semana {week.week_number}. A semana atual do plano é a Semana {currentWeekNumber}.
               </Text>
-              <TouchableOpacity onPress={goToCurrentWeek} className="self-start">
+              <TouchableOpacity accessibilityRole="button" onPress={goToCurrentWeek} className="self-start">
                 <Text className="font-sans" style={{ color: colors["accent-amber-ink"], fontSize: 13, fontWeight: "700", textDecorationLine: "underline" }}>
                   Ir para a semana atual →
                 </Text>
@@ -178,7 +178,7 @@ export default function EditProgramWeekScreen() {
                     <View className="flex-row items-center justify-between mb-2">
                       <Text className="font-sans text-ink-mute text-xs font-medium flex-1">{ex.exercise_name}</Text>
                       {entry && (
-                        <TouchableOpacity onPress={() => resetToDefault(entry)}>
+                        <TouchableOpacity accessibilityRole="button" onPress={() => resetToDefault(entry)}>
                           <Text className="font-sans text-ink-mute text-xs underline">Usar padrão</Text>
                         </TouchableOpacity>
                       )}
@@ -225,7 +225,7 @@ export default function EditProgramWeekScreen() {
 
         {isWizard && (
           <>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               className="mt-2 py-2.5 rounded-xl items-center bg-brand-500"
               onPress={goToNextWizardWeek}
             >
@@ -233,7 +233,7 @@ export default function EditProgramWeekScreen() {
                 {isLastWizardWeek ? "Concluir e ver split" : "Próxima semana →"}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity className="mt-4 py-1 items-center" onPress={close}>
+            <TouchableOpacity accessibilityRole="button" className="mt-4 py-1 items-center" onPress={close}>
               <Text className="font-sans text-ink-mute text-sm" style={{ textDecorationLine: "underline" }}>
                 Continuar depois
               </Text>

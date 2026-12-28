@@ -73,7 +73,7 @@ export function ExerciseSessionCard({
         elevation: 2,
       }}
     >
-      <TouchableOpacity
+      <TouchableOpacity accessibilityRole="button"
         activeOpacity={0.6}
         onPress={() => router.push(`/exercises/${exerciseId}`)}
         className="flex-row items-center"

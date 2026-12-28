@@ -110,7 +110,7 @@ export function ModalityToggle<T extends string>({
         const active = opt.key === value;
         const color = active ? colors["ink"] : colors["ink-soft"];
         return (
-          <Pressable
+          <Pressable accessibilityRole="button"
             key={opt.key}
             onPress={() => onChange(opt.key)}
             style={{

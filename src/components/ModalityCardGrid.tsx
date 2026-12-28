@@ -38,7 +38,7 @@ export function ModalityCardGrid({ value, onSelect }: Props) {
             {modalitiesOfCategory(cat.key).map((m) => {
               const on = value === m.key;
               return (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   key={m.key}
                   className="items-center justify-center rounded-2xl"
                   style={{

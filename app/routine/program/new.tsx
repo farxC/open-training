@@ -46,7 +46,7 @@ export default function NewProgramScreen() {
           Novo Plano
         </Text>
         {!isDistance && (
-          <TouchableOpacity onPress={() => router.back()}>
+          <TouchableOpacity accessibilityRole="button" onPress={() => router.back()}>
             <Text className="font-sans text-ink-soft text-base">Cancelar</Text>
           </TouchableOpacity>
         )}
@@ -69,7 +69,7 @@ export default function NewProgramScreen() {
           <Text className="font-sans text-ink-mute text-sm">Semanas</Text>
           <NumField value={totalWeeks} onChange={setTotalWeeks} integer />
         </View>
-        <TouchableOpacity className="py-2.5 rounded-xl items-center bg-brand-500" onPress={create}>
+        <TouchableOpacity accessibilityRole="button" className="py-2.5 rounded-xl items-center bg-brand-500" onPress={create}>
           <Text className="font-sans text-brand-ink text-sm font-medium">Criar plano</Text>
         </TouchableOpacity>
       </ScrollView>

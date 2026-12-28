@@ -52,7 +52,7 @@ export function SessionTimer({ startTime, onStart }: SessionTimerProps) {
 
   if (!startTime) {
     return (
-      <TouchableOpacity
+      <TouchableOpacity accessibilityRole="button"
         className="py-3 rounded-xl items-center bg-brand-500"
         onPress={onStart}
         activeOpacity={0.85}

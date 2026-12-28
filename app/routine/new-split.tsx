@@ -158,7 +158,7 @@ export default function NewSplitScreen() {
             {step === "cyclicStart" && "Início do ciclo"}
             {step === "cyclicDays" && "Dias do ciclo"}
           </Text>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             onPress={() => {
               if (step === "basics") router.back();
               else if (step === "days") setStep("basics");
@@ -261,7 +261,7 @@ export default function NewSplitScreen() {
                   ? "Nenhum dia selecionado"
                   : `${selectedDays.length} dia${selectedDays.length > 1 ? "s" : ""} por semana`}
               </Text>
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="mt-8 py-3 rounded-xl items-center bg-brand-500"
                 style={{ opacity: selectedDays.length === 0 ? 0.4 : 1, width: "100%" }}
                 disabled={selectedDays.length === 0}
@@ -298,7 +298,7 @@ export default function NewSplitScreen() {
                 <Text className="font-sans text-ink-mute text-sm">Duração</Text>
                 <NumField value={totalWeeks} onChange={setTotalWeeks} integer suffix="semanas" />
               </View>
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="py-3 rounded-xl items-center bg-brand-500"
                 style={{ width: "100%" }}
                 onPress={createWeeklyDistanceSplit}
@@ -320,7 +320,7 @@ export default function NewSplitScreen() {
                 Esses dias da semana não contam como treino no ciclo. Pode deixar em branco e ajustar depois.
               </Text>
               <WeekdayPicker selected={cyclicRestDays} onToggle={toggleCyclicRestDay} size="large" />
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="mt-8 py-3 rounded-xl items-center bg-brand-500"
                 style={{ width: "100%" }}
                 onPress={() => setStep("cyclicStart")}
@@ -349,7 +349,7 @@ export default function NewSplitScreen() {
                   onSelectDate={setCyclicAnchorDate}
                 />
               </View>
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="mt-6 py-3 rounded-xl items-center bg-brand-500"
                 style={{ width: "100%" }}
                 onPress={() => setStep("cyclicDays")}
@@ -382,7 +382,7 @@ export default function NewSplitScreen() {
                       style={{ borderWidth: 1, borderColor: colors["surface-border"] }}
                     >
                       <Text className="font-sans text-ink text-sm font-medium">Dia {i + 1}</Text>
-                      <TouchableOpacity onPress={() => setCyclicDayKeys((prev) => prev.filter((k) => k !== key))}>
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir" onPress={() => setCyclicDayKeys((prev) => prev.filter((k) => k !== key))}>
                         <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors["accent-red"]} />
                       </TouchableOpacity>
                     </View>
@@ -390,7 +390,7 @@ export default function NewSplitScreen() {
                 </View>
               )}
 
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="py-3 rounded-xl items-center mb-6"
                 style={{ width: "100%", borderWidth: 1, borderColor: colors["surface-border"], borderStyle: "dashed" }}
                 onPress={() => setCyclicDayKeys((prev) => [...prev, nextCyclicDayKey.current++])}
@@ -398,7 +398,7 @@ export default function NewSplitScreen() {
                 <Text className="font-sans text-ink text-sm font-medium">+ Adicionar dia</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="py-3 rounded-xl items-center bg-brand-500"
                 style={{ width: "100%" }}
                 onPress={createCyclicSplit}
@@ -428,7 +428,7 @@ function FormatOption({
 }) {
   const { colors } = useTheme();
   return (
-    <TouchableOpacity
+    <TouchableOpacity accessibilityRole="button"
       className="flex-row items-center rounded-2xl px-4 py-3.5 bg-surface-card"
       style={{ borderWidth: 1, borderColor: colors["surface-border"], gap: 14 }}
       onPress={onPress}

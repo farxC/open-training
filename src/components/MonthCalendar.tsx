@@ -34,13 +34,13 @@ export function MonthCalendar({ monthDate, onMonthChange, selectedDate, onSelect
   return (
     <View>
       <View className="flex-row items-center justify-between mb-3">
-        <TouchableOpacity onPress={() => onMonthChange(new Date(year, month - 1, 1))} className="px-3 py-2">
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={() => onMonthChange(new Date(year, month - 1, 1))} className="px-3 py-2">
           <Text className="font-sans text-ink-mute text-lg">‹</Text>
         </TouchableOpacity>
         <Text className="text-ink font-display font-semibold text-lg">
           {MONTHS[month]} {year}
         </Text>
-        <TouchableOpacity onPress={() => onMonthChange(new Date(year, month + 1, 1))} className="px-3 py-2">
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={() => onMonthChange(new Date(year, month + 1, 1))} className="px-3 py-2">
           <Text className="font-sans text-ink-mute text-lg">›</Text>
         </TouchableOpacity>
       </View>
@@ -60,7 +60,7 @@ export function MonthCalendar({ monthDate, onMonthChange, selectedDate, onSelect
           const isToday = cellISO === today;
           const isSelected = cellISO === selectedDate;
           return (
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               key={i}
               style={{ width: `${100 / 7}%`, aspectRatio: 1, padding: 3 }}
               onPress={() => onSelectDate(cellISO)}

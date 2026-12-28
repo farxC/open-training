@@ -133,7 +133,7 @@ export default function EditSplitScreen() {
       <ScreenHeader
         fallbackHref="/routine"
         titleNode={
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="none"
             activeOpacity={1}
             onPress={() => nameInputRef.current?.focus()}
             className="flex-row items-center"
@@ -152,7 +152,7 @@ export default function EditSplitScreen() {
           </TouchableOpacity>
         }
         right={
-          <TouchableOpacity onPress={confirmRemoveSplit} className="p-1">
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir" onPress={confirmRemoveSplit} className="p-1">
             <MaterialCommunityIcons name="trash-can-outline" size={20} color={colors["accent-red"]} />
           </TouchableOpacity>
         }
@@ -213,7 +213,7 @@ export default function EditSplitScreen() {
               />
             )}
 
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               className="py-3 rounded-xl items-center mb-6"
               style={{ borderWidth: 1, borderColor: colors["surface-border"], borderStyle: "dashed" }}
               onPress={() => r.addUnit(split)}
@@ -236,7 +236,7 @@ export default function EditSplitScreen() {
                   ? `Dia 1 do ciclo: ${formatLongDate(split.anchor_date)}`
                   : "Dia 1 do ciclo ainda não definido"}
               </Text>
-              <TouchableOpacity onPress={() => setAnchorPickerOpen(true)}>
+              <TouchableOpacity accessibilityRole="button" onPress={() => setAnchorPickerOpen(true)}>
                 <Text className="font-sans text-ink-soft text-xs font-semibold" style={{ textDecorationLine: "underline" }}>
                   {split.anchor_date ? "Alterar" : "Definir"}
                 </Text>
@@ -257,7 +257,7 @@ export default function EditSplitScreen() {
                   style={{ borderWidth: 1, borderColor: colors["surface-border"], borderStyle: "dashed" }}
                 >
                   <Text className="font-sans text-ink-mute text-sm">{WD_SHORT[wd]} · livre</Text>
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     onPress={() => r.addUnit(split, { ordinal: wd, label: split.name })}
                   >
                     <Text className="font-sans text-ink text-sm font-medium">+ Adicionar</Text>
@@ -272,7 +272,7 @@ export default function EditSplitScreen() {
 
         {/* ── PLANOS: optional week-by-week progression layered on top of the structure above ── */}
         {plansAreOptionalHere ? (
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             className="flex-row items-center justify-between py-2 mb-1"
             onPress={() => setPlansExpanded((v) => !v)}
             activeOpacity={0.7}
@@ -319,7 +319,7 @@ export default function EditSplitScreen() {
                 <Text className="font-sans text-sm font-medium mb-2" style={{ color: colors["accent-red-ink"] }}>
                   Este split de {modalityLabel(split.modality).toLowerCase()} precisa de um plano.
                 </Text>
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   className="self-start px-3 py-2 rounded-xl"
                   style={{ backgroundColor: colors["accent-red-ink"] }}
                   onPress={() => router.push({ pathname: "/routine/program/new", params: { splitId: String(split.id) } })}
@@ -337,7 +337,7 @@ export default function EditSplitScreen() {
                   borderColor: program.is_active ? colors["ink"] : colors["surface-border"],
                 }}
               >
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   className="flex-row items-center justify-between"
                   onPress={() => router.push(`/routine/program/${program.id}`)}
                   activeOpacity={0.7}
@@ -357,7 +357,7 @@ export default function EditSplitScreen() {
                   <MaterialCommunityIcons name="chevron-right" size={20} color={colors["ink-faint"]} />
                 </TouchableOpacity>
                 {program.setup_week_number != null && (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     className="mt-2 self-start px-3 py-1.5 rounded-full"
                     style={{ backgroundColor: colors["surface-elevated"] }}
                     onPress={() => resumeSetup(program)}
@@ -372,7 +372,7 @@ export default function EditSplitScreen() {
             {programs.length === 0 && !isDistanceModality(split.modality) && (
               <Text className="font-sans text-ink-faint text-sm mb-2">Nenhum plano ainda.</Text>
             )}
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               className="mb-2 py-2.5 rounded-xl items-center"
               style={{ borderWidth: 1, borderColor: colors["surface-border"], borderStyle: "dashed" }}
               onPress={() => router.push({ pathname: "/routine/program/new", params: { splitId: String(split.id) } })}

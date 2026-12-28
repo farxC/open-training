@@ -239,7 +239,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: "flex-end" }}>
-        <Pressable
+        <Pressable accessibilityRole="button" accessibilityLabel="Fechar"
           onPress={onClose}
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
         >
@@ -283,7 +283,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                   </Text>
                 )}
               </View>
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 onPress={editingExercise ? () => setEditingExercise(null) : creating ? resetForm : onClose}
                 hitSlop={10}
                 style={{ padding: 4 }}
@@ -296,7 +296,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
               <View className="mx-4 flex-1">
                 <Text className="font-sans text-ink text-sm font-medium mb-3">{editingExercise.name}</Text>
                 <MuscleGroupEditor value={editMuscles} onChange={setEditMuscles} />
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   className="py-3 rounded-xl items-center bg-brand-500"
                   style={{ opacity: editMuscles.size > 0 ? 1 : 0.5 }}
                   disabled={editMuscles.size === 0}
@@ -333,7 +333,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                           {modalitiesOfCategory(cat.key).map((m) => {
                             const on = formModality === m.key;
                             return (
-                              <TouchableOpacity
+                              <TouchableOpacity accessibilityRole="button"
                                 key={m.key}
                                 className="py-2 px-3 rounded-xl items-center"
                                 style={{
@@ -366,7 +366,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                       {MUSCLE_OPTIONS.map((mg) => {
                         const on = formMuscles.has(mg);
                         return (
-                          <TouchableOpacity
+                          <TouchableOpacity accessibilityRole="button"
                             key={mg}
                             className="px-3 py-1.5 rounded-full"
                             style={{
@@ -390,7 +390,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                   Modalidade: {modalityLabel(effModality)}
                 </Text>
 
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   className="py-3 rounded-xl items-center bg-brand-500"
                   style={{ opacity: name.trim() && (!isStrengthCategory(effModality) || formMuscles.size > 0) ? 1 : 0.5 }}
                   disabled={!name.trim() || (isStrengthCategory(effModality) && formMuscles.size === 0)}
@@ -409,7 +409,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                     value={search}
                     onChangeText={setSearch}
                   />
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     className="rounded-xl items-center justify-center px-4 bg-brand-500"
                     onPress={() => setCreating(true)}
                   >
@@ -439,7 +439,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                         item.variations.find((v) => v.is_default_variation) ?? item.variations[0];
                       const selected = selectedIds.has(defaultVariation.id);
                       return (
-                        <TouchableOpacity
+                        <TouchableOpacity accessibilityRole="button"
                           className="flex-row items-center px-4 py-3"
                           style={{
                             gap: 12,
@@ -468,7 +468,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                             <Text className="font-sans text-ink text-sm">{item.root.name}</Text>
                             <Text className="font-sans text-ink-mute text-xs">{defaultVariation.name}</Text>
                           </View>
-                          <TouchableOpacity
+                          <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.expanded ? "Recolher variações" : "Expandir variações"}
                             onPress={(e) => {
                               e.stopPropagation();
                               toggleExpanded(item.root.id);
@@ -487,7 +487,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                     }
                     const selected = selectedIds.has(item.exercise.id);
                     return (
-                      <TouchableOpacity
+                      <TouchableOpacity accessibilityRole="button"
                         className="flex-row items-center px-4 py-3"
                         style={{
                           gap: 12,
@@ -526,7 +526,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                           </Text>
                         </View>
                         {isStrengthCategory(item.exercise.modality) && (
-                          <TouchableOpacity
+                          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Editar exercício"
                             onPress={(e) => {
                               e.stopPropagation();
                               startEdit(item.exercise);
@@ -554,7 +554,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                       backgroundColor: colors["surface"],
                     }}
                   >
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       className="py-3 rounded-xl items-center bg-brand-500"
                       onPress={handleConfirm}
                       activeOpacity={0.85}

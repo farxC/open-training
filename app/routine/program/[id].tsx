@@ -155,7 +155,7 @@ export default function EditProgramScreen() {
       <ScreenHeader
         fallbackHref={`/routine/${split.id}`}
         titleNode={
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="none"
             activeOpacity={1}
             onPress={() => nameInputRef.current?.focus()}
             className="flex-row items-center"
@@ -174,7 +174,7 @@ export default function EditProgramScreen() {
           </TouchableOpacity>
         }
         right={
-          <TouchableOpacity onPress={confirmDeleteProgram} className="p-1">
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir" onPress={confirmDeleteProgram} className="p-1">
             <MaterialCommunityIcons name="trash-can-outline" size={20} color={colors["accent-red"]} />
           </TouchableOpacity>
         }
@@ -196,7 +196,7 @@ export default function EditProgramScreen() {
                 <Text className="font-sans" style={{ color: colors["accent-green"], fontSize: 12, fontWeight: "700" }}>Ativo</Text>
               </View>
             ) : (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="px-3 py-1.5 rounded-full bg-brand-500"
                 onPress={() => r.activateProgram(split.id, program.id)}
               >
@@ -212,7 +212,7 @@ export default function EditProgramScreen() {
         </View>
 
         {program.setup_week_number != null && (
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             className="flex-row items-center justify-between rounded-2xl px-4 py-3 mb-5"
             style={{ backgroundColor: colors["accent-amber-soft"], borderWidth: 1, borderColor: colors["gold-soft"] }}
             onPress={resumeSetup}
@@ -235,7 +235,7 @@ export default function EditProgramScreen() {
               As {program.total_weeks} semanas deste plano já passaram. Adicione mais semanas para continuar
               acompanhando, ou crie um novo plano.
             </Text>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               className="self-start px-3 py-2 rounded-xl bg-brand-500"
               onPress={addWeek}
             >
@@ -283,7 +283,7 @@ export default function EditProgramScreen() {
               </Text>
             )}
 
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               className="self-start px-3 py-2 rounded-xl flex-row items-center"
               style={{ backgroundColor: withAlpha(colors["brand-ink"], 0.14), gap: 4 }}
               onPress={() => router.push(`/routine/program/week/${currentWeek.id}`)}
@@ -308,7 +308,7 @@ export default function EditProgramScreen() {
                 borderColor: isCurrent ? colors["ink"] : colors["surface-border"],
               }}
             >
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="flex-1 flex-row items-center"
                 style={{ gap: 8 }}
                 onPress={() => router.push(`/routine/program/week/${week.id}`)}
@@ -322,7 +322,7 @@ export default function EditProgramScreen() {
                   </View>
                 )}
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => confirmDeleteWeek(week.id)} className="px-2">
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir" onPress={() => confirmDeleteWeek(week.id)} className="px-2">
                 <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors["accent-red"]} />
               </TouchableOpacity>
             </View>
@@ -332,7 +332,7 @@ export default function EditProgramScreen() {
           <Text className="font-sans text-ink-faint text-sm mb-3">Nenhuma semana definida ainda.</Text>
         )}
 
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button"
           className="mt-2 py-3 rounded-xl items-center"
           style={{ borderWidth: 1, borderColor: colors["surface-border"], borderStyle: "dashed" }}
           onPress={addWeek}

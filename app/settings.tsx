@@ -92,7 +92,7 @@ export default function SettingsScreen() {
         </View>
         <SectionLabel>DADOS</SectionLabel>
 
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button"
           className={card}
           style={{ marginBottom: 12 }}
           onPress={handleExport}
@@ -105,7 +105,7 @@ export default function SettingsScreen() {
           {busy === "export" && <ActivityIndicator style={{ marginTop: 8 }} color={colors["ink"]} />}
         </TouchableOpacity>
 
-        <TouchableOpacity className={card} onPress={handleImport} disabled={busy !== null}>
+        <TouchableOpacity accessibilityRole="button" className={card} onPress={handleImport} disabled={busy !== null}>
           <Text className="font-sans text-ink font-semibold text-base">Importar dados</Text>
           <Text className="font-sans text-ink-mute text-xs mt-1">
             Sessões, exercícios e rotinas do arquivo serão adicionados aos seus dados atuais.

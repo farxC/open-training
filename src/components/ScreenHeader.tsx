@@ -30,7 +30,7 @@ export function ScreenHeader({ title, titleNode, onBack, fallbackHref, right, sh
   return (
     <View className="flex-row items-center px-4 py-3" style={{ gap: 2 }}>
       {showBack && (
-        <TouchableOpacity onPress={handleBack} hitSlop={12} style={{ marginLeft: -8, padding: 6 }}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Voltar" onPress={handleBack} hitSlop={12} style={{ marginLeft: -8, padding: 6 }}>
           <MaterialCommunityIcons name="chevron-left" size={28} color={colors["ink"]} />
         </TouchableOpacity>
       )}

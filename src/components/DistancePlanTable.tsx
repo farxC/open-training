@@ -76,7 +76,7 @@ export function DistancePlanTable({
             style={i > 0 ? { borderTopWidth: 1, borderTopColor: colors["surface-border"] } : undefined}
           >
             {/* Compact summary row */}
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               onPress={() => onToggleExpand(unit.id)}
               className="flex-row items-center px-3 py-3"
               style={{ gap: 10 }}
@@ -145,17 +145,17 @@ export function DistancePlanTable({
                     className="font-sans flex-1 text-ink text-sm bg-surface-elevated rounded-lg px-3 py-2"
                   />
                   {onMoveUp && i > 0 && (
-                    <TouchableOpacity onPress={() => onMoveUp(unit.id)} className="px-1">
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mover para cima" onPress={() => onMoveUp(unit.id)} className="px-1">
                       <Text className="font-sans text-ink-mute text-base">↑</Text>
                     </TouchableOpacity>
                   )}
                   {onMoveDown && i < units.length - 1 && (
-                    <TouchableOpacity onPress={() => onMoveDown(unit.id)} className="px-1">
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mover para baixo" onPress={() => onMoveDown(unit.id)} className="px-1">
                       <Text className="font-sans text-ink-mute text-base">↓</Text>
                     </TouchableOpacity>
                   )}
                   {onDelete && (
-                    <TouchableOpacity onPress={() => onDelete(unit.id)} className="px-1">
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir" onPress={() => onDelete(unit.id)} className="px-1">
                       <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors["accent-red"]} />
                     </TouchableOpacity>
                   )}

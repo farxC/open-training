@@ -208,7 +208,7 @@ export function SetLogger({
         </HandleWrapper>
         <View className="flex-row items-center" style={{ gap: 14 }}>
           {sessionExercise && (
-            <TouchableOpacity onPress={openConfigEditor} hitSlop={10}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Configurar exercício" onPress={openConfigEditor} hitSlop={10}>
               <MaterialCommunityIcons
                 name="tune-variant"
                 size={18}
@@ -299,7 +299,7 @@ export function SetLogger({
             >
               {exerciseName}
             </Text>
-            <TouchableOpacity onPress={() => setConfigModalVisible(false)}>
+            <TouchableOpacity accessibilityRole="button" onPress={() => setConfigModalVisible(false)}>
               <Text className="font-sans text-ink-soft text-base">
                 Cancelar
               </Text>
@@ -317,7 +317,7 @@ export function SetLogger({
                 onChange={setDraftConfig}
               />
             )}
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               className="mt-4 py-3 rounded-xl items-center bg-brand-500"
               onPress={saveConfig}
             >
@@ -325,7 +325,7 @@ export function SetLogger({
                 Salvar para esta sessão
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               className="mt-2 py-3 items-center"
               onPress={restoreExerciseDefault}
             >

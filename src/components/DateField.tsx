@@ -16,7 +16,7 @@ export function DateField({ value, onChange }: Props) {
   const { colors } = useTheme();
   if (Platform.OS === "android") {
     return (
-      <Pressable
+      <Pressable accessibilityRole="button"
         onPress={() =>
           DateTimePickerAndroid.open({
             value: toDate(value),

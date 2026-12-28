@@ -54,7 +54,7 @@ export function DayBreakdownModal({ dateISO, modality, rows, onClose }: Props) {
 
   return (
     <Modal visible={dateISO != null} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
+      <Pressable accessibilityRole="button" accessibilityLabel="Fechar"
         onPress={onClose}
         style={{
           flex: 1,
@@ -65,7 +65,7 @@ export function DayBreakdownModal({ dateISO, modality, rows, onClose }: Props) {
         }}
       >
         {/* Swallows presses so tapping the card itself doesn't close the dialog. */}
-        <Pressable
+        <Pressable accessibilityRole="none"
           onPress={() => {}}
           style={{
             width: "100%",

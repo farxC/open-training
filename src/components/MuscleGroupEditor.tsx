@@ -43,7 +43,7 @@ export function MuscleGroupEditor({ value, onChange, title = "Grupo muscular" }:
           const on = value.has(mg);
           return (
             <View key={mg} style={{ alignItems: "flex-start" }}>
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 className="px-3 py-1.5 rounded-full"
                 style={{
                   borderWidth: 1,

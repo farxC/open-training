@@ -130,20 +130,20 @@ export default function ExerciseVariationsScreen() {
             </Text>
 
             <View className="flex-row" style={{ gap: 8, marginTop: 14 }}>
-              <Pressable
+              <Pressable accessibilityRole="button"
                 onPress={() => setCreating(false)}
                 className="flex-1 py-3 rounded-xl items-center"
                 style={{ borderWidth: 1, borderColor: colors["surface-border"] }}
               >
                 <Text className="font-sans" style={{ color: colors["ink-soft"], fontSize: 13, fontWeight: "600" }}>Cancelar</Text>
               </Pressable>
-              <Pressable onPress={handleCreate} className="flex-1 py-3 rounded-xl items-center bg-brand-500">
+              <Pressable accessibilityRole="button" onPress={handleCreate} className="flex-1 py-3 rounded-xl items-center bg-brand-500">
                 <Text className="font-sans" style={{ color: colors["surface-card"], fontSize: 13, fontWeight: "700" }}>Criar</Text>
               </Pressable>
             </View>
           </View>
         ) : (
-          <Pressable
+          <Pressable accessibilityRole="button"
             onPress={startCreating}
             className="flex-row items-center justify-center rounded-2xl mb-4"
             style={{ borderWidth: 1, borderColor: colors["surface-border"], borderStyle: "dashed", paddingVertical: 14, gap: 6 }}
@@ -159,7 +159,7 @@ export default function ExerciseVariationsScreen() {
           </Text>
         ) : (
           variations.map((v) => (
-            <Pressable
+            <Pressable accessibilityRole="button"
               key={v.id}
               onPress={() => (v.is_default_variation ? router.push(`/exercises/${v.id}`) : setDefaultVariationOf(v.id))}
               className="flex-row items-center rounded-2xl mb-2"

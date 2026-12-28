@@ -50,7 +50,7 @@ export function PeriodTabs<T extends string>({ options, value, onChange }: Props
         {options.map((opt) => {
           const active = opt.key === value;
           return (
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               key={opt.key}
               activeOpacity={0.7}
               onPress={() => onChange(opt.key)}
