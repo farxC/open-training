@@ -7,7 +7,6 @@ import { useFonts } from "expo-font";
 import { HankenGrotesk_400Regular } from "@expo-google-fonts/hanken-grotesk/400Regular";
 import { Fraunces_600SemiBold } from "@expo-google-fonts/fraunces/600SemiBold";
 import { JetBrainsMono_400Regular } from "@expo-google-fonts/jetbrains-mono/400Regular";
-import { GluestackUIProvider } from "@/components/ui/gluestack-ui-provider";
 import { AppShell } from "@/components/ui/AppShell";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -108,50 +107,48 @@ function RootLayoutInner() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <GluestackUIProvider>
-          <SessionRecorderProvider>
-            <AppShell>
-              {statusBar}
-              <AppModalHost />
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors["surface"] },
+        <SessionRecorderProvider>
+          <AppShell>
+            {statusBar}
+            <AppModalHost />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors["surface"] },
+              }}
+            >
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="settings" />
+              <Stack.Screen
+                name="session/new"
+                options={{
+                  presentation: "modal",
+                  animation: "slide_from_bottom",
                 }}
-              >
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="settings" />
-                <Stack.Screen
-                  name="session/new"
-                  options={{
-                    presentation: "modal",
-                    animation: "slide_from_bottom",
-                  }}
-                />
-                <Stack.Screen name="session/[id]" />
-                <Stack.Screen name="exercises/[id]" />
-                <Stack.Screen name="exercises/[id]/variations" />
-                <Stack.Screen
-                  name="routine/new-split"
-                  options={{
-                    presentation: "modal",
-                    animation: "slide_from_bottom",
-                  }}
-                />
-                <Stack.Screen name="routine/[id]" />
-                <Stack.Screen
-                  name="routine/program/new"
-                  options={{
-                    presentation: "modal",
-                    animation: "slide_from_bottom",
-                  }}
-                />
-                <Stack.Screen name="routine/program/[id]" />
-                <Stack.Screen name="routine/program/week/[id]" />
-              </Stack>
-            </AppShell>
-          </SessionRecorderProvider>
-        </GluestackUIProvider>
+              />
+              <Stack.Screen name="session/[id]" />
+              <Stack.Screen name="exercises/[id]" />
+              <Stack.Screen name="exercises/[id]/variations" />
+              <Stack.Screen
+                name="routine/new-split"
+                options={{
+                  presentation: "modal",
+                  animation: "slide_from_bottom",
+                }}
+              />
+              <Stack.Screen name="routine/[id]" />
+              <Stack.Screen
+                name="routine/program/new"
+                options={{
+                  presentation: "modal",
+                  animation: "slide_from_bottom",
+                }}
+              />
+              <Stack.Screen name="routine/program/[id]" />
+              <Stack.Screen name="routine/program/week/[id]" />
+            </Stack>
+          </AppShell>
+        </SessionRecorderProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

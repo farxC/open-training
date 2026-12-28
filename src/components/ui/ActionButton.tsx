@@ -1,9 +1,9 @@
 import type { ComponentProps } from "react";
-import { StyleSheet } from "react-native";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { Button, ButtonText } from "./button";
-import { useTheme, useThemedStyles } from "@/theme";
-import type { ThemeColors } from "@/theme";
+import { Button } from "@/components/ui/button";
+import { Text } from "@/components/ui/text";
+import { useTheme } from "@/theme";
+import { cn } from "@/lib/utils";
 
 type Props = {
   label: string;
@@ -20,32 +20,32 @@ export function ActionButton({
   variant = "primary",
   disabled,
 }: Props) {
-  const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
-  const foreground = variant === "primary" ? colors["surface-card"] : colors["brand-500"];
+  const foreground = variant === "primary" ? colors["brand-ink"] : colors["brand-500"];
   return (
     <Button
       accessibilityLabel={label}
       onPress={onPress}
-      isDisabled={disabled}
-      style={[
-        styles.button,
-        variant === "primary"
-          ? styles.primary
-          : variant === "secondary"
-            ? styles.secondary
-            : styles.ghost,
-      ]}
+      disabled={disabled}
+      variant={variant === "primary" ? "default" : "ghost"}
+      size="none"
+      className={cn(
+        "min-h-[46px] gap-2 rounded-lg px-4 py-3",
+        variant === "secondary" && "bg-accent web:hover:bg-accent/80",
+      )}
     >
       {icon && (
         <MaterialCommunityIcons name={icon} size={18} color={foreground} />
       )}
-      <ButtonText
-        className="font-sans"
-        style={[styles.label, { color: foreground }]}
+      <Text
+        className={cn(
+          "text-[13px] font-semibold",
+          variant !== "primary" &&
+            "text-primary group-active:text-primary web:group-hover:text-primary",
+        )}
       >
         {label}
-      </ButtonText>
+      </Text>
     </Button>
   );
 }
@@ -55,15 +55,20 @@ export function IconButton({
   icon,
   onPress,
 }: Pick<Props, "icon" | "onPress"> & { label: string }) {
-  const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
   return (
     <Button
       accessibilityLabel={label}
       onPress={onPress}
-      style={styles.iconButton}
+      variant="ghost"
+      size="none"
+      className="h-11 w-11 rounded-full"
     >
-      <MaterialCommunityIcons name={icon} size={22} color={colors["ink-soft"]} />
+      <MaterialCommunityIcons
+        name={icon}
+        size={22}
+        color={colors["ink-soft"]}
+      />
     </Button>
   );
 }
@@ -77,47 +82,26 @@ export function FilterChip({
   active: boolean;
   onPress: () => void;
 }) {
-  const styles = useThemedStyles(makeStyles);
   return (
     <Button
       accessibilityLabel={label}
       accessibilityState={{ selected: active }}
       onPress={onPress}
-      style={[styles.chip, active && styles.activeChip]}
+      variant="plain"
+      size="none"
+      className={cn(
+        "min-h-9 rounded-full border border-border px-[15px] py-2",
+        active && "border-foreground bg-foreground",
+      )}
     >
-      <ButtonText
-        className="font-sans"
-        style={[styles.chipText, active && styles.activeChipText]}
+      <Text
+        className={cn(
+          "text-xs font-semibold text-muted-foreground",
+          active && "text-card",
+        )}
       >
         {label}
-      </ButtonText>
+      </Text>
     </Button>
   );
 }
-
-const makeStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-  button: {
-    minHeight: 46,
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 8,
-  },
-  primary: { backgroundColor: colors["brand-500"] },
-  secondary: { backgroundColor: colors["brand-100"] },
-  ghost: { backgroundColor: "transparent" },
-  label: { fontSize: 13, fontWeight: "600" },
-  iconButton: { width: 44, height: 44, borderRadius: 22 },
-  chip: {
-    minHeight: 36,
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: colors["surface-border"],
-    borderRadius: 20,
-  },
-  activeChip: { backgroundColor: colors["ink"], borderColor: colors["ink"] },
-  chipText: { color: colors["ink-soft"], fontSize: 12, fontWeight: "600" },
-  activeChipText: { color: colors["surface-card"] },
-});

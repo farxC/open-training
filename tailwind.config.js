@@ -65,6 +65,9 @@ module.exports = {
           ink: ref("brand-ink"),
         },
         accent: {
+          // shadcn `accent` (selected row / hover wash), see the aliases below.
+          DEFAULT: ref("brand-100"),
+          foreground: ref("ink"),
           green: ref("accent-green"),
           "green-soft": ref("accent-green-soft"),
           "green-ink": ref("accent-green-ink"),
@@ -94,6 +97,27 @@ module.exports = {
           caminhada: ref("dot-caminhada"),
         },
         shadow: ref("shadow"),
+        // shadcn / React Native Reusables token names. These are ALIASES of the
+        // tokens above: no new CSS variable and no new color, so the palette
+        // test and noRawHex still own every value. `secondary` is deliberately
+        // not redefined (it is the slate of the charts); the neutral shadcn
+        // button uses `muted` instead. `accent` only gains DEFAULT/foreground,
+        // next to the existing accent-green / accent-red families.
+        background: ref("surface"),
+        foreground: ref("ink"),
+        card: { DEFAULT: ref("surface-card"), foreground: ref("ink") },
+        popover: { DEFAULT: ref("surface-raised"), foreground: ref("ink") },
+        primary: { DEFAULT: ref("brand-500"), foreground: ref("brand-ink") },
+        muted: { DEFAULT: ref("surface-tint"), foreground: ref("ink-soft") },
+        destructive: { DEFAULT: ref("accent-red"), foreground: ref("brand-ink") },
+        border: ref("surface-border"),
+        input: ref("surface-border-strong"),
+        ring: ref("brand-500"),
+        "chart-1": ref("secondary"),
+        "chart-2": ref("secondary-light"),
+        "chart-3": ref("accent-green"),
+        "chart-4": ref("gold"),
+        "chart-5": ref("copper"),
       },
       fontFamily: {
         sans: ["Hanken Grotesk", "system-ui", "-apple-system", "sans-serif"],
@@ -103,6 +127,10 @@ module.exports = {
     },
   },
   plugins: [
+    // Web enter/exit animations (`animate-in fade-in-0 zoom-in-95`) that the
+    // React Native Reusables dialog and tooltip use. Native animates with
+    // reanimated instead, so these classes are gated behind Platform.select.
+    require("tailwindcss-animate"),
     // `.dark:root` — the exact pair css-to-rn/normalize-selectors.js matches to
     // tag these as the dark variable set. `.dark :root` or `:root.dark` do not
     // register, and the vars silently stay light on native.

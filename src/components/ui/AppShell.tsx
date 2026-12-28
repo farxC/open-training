@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { router, usePathname } from "expo-router";
+import { PortalHost } from "@rn-primitives/portal";
 import { DesktopNavigation } from "./DesktopNavigation";
 import { SIDEBAR_EXPANDED_WIDTH, SIDEBAR_RAIL_WIDTH, SidebarWidthContext } from "./dialogLayout";
 import { useTheme } from "@/theme";
@@ -73,6 +74,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </View>
       </View>
     </View>
+    {/* Where RNR dialogs and tooltips render on native. Inside the provider so a
+        dialog still sees the sidebar width. On web the primitives use Radix portals. */}
+    <PortalHost />
     </SidebarWidthContext.Provider>
   );
 }

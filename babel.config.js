@@ -4,6 +4,11 @@ module.exports = function (api) {
     presets: [
       ["babel-preset-expo", { jsxImportSource: "nativewind" }],
     ],
-    plugins: ["react-native-reanimated/plugin"],
+    plugins: [
+      // Current Radix builds (web only, behind @rn-primitives) use ES2022 static class blocks,
+      // which babel-preset-expo in SDK 52 does not transform.
+      "@babel/plugin-transform-class-static-block",
+      "react-native-reanimated/plugin",
+    ],
   };
 };

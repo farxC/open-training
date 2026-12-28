@@ -139,6 +139,8 @@ export function SetRow({ set, onChange, onDelete }: Props) {
           onChangeText={handleRepsChange}
         />
         <Button
+          variant="plain"
+          size="none"
           accessibilityLabel={`Excluir série ${set.set_number}`}
           onPress={onDelete}
           style={{ width: 36, height: 44, borderRadius: 18 }}
@@ -151,6 +153,8 @@ export function SetRow({ set, onChange, onDelete }: Props) {
         </Button>
       </View>
       <Button
+        variant="plain"
+        size="none"
         accessibilityLabel={`Esforço da série ${set.set_number}`}
         accessibilityState={{ expanded: showEffort }}
         onPress={() => setShowEffort((value) => !value)}
@@ -238,6 +242,8 @@ export function SetRow({ set, onChange, onDelete }: Props) {
             }}
           />
           <Button
+            variant="plain"
+            size="none"
             accessibilityLabel={`Falha na série ${set.set_number}`}
             accessibilityState={{ checked: Boolean(set.failure) }}
             onPress={() => onChange({ failure: set.failure ? 0 : 1 })}
