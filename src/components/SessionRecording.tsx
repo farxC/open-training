@@ -464,7 +464,7 @@ export function SessionRecording({
                       {formatStopwatch(elapsedSec)}
                     </Text>
                   </View>
-                  {!running && (
+                  {!running && !isDistance && (
                     <Button
                       variant="link"
                       size="none"

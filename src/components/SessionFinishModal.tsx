@@ -98,6 +98,9 @@ function FinishContent({
   const [touched, setTouched] = useState(false);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const hasTimer = initialDurationSec > 0;
+  const isDistance = summary.distanceKm != null;
+  // Nothing was logged: no celebration and no group header, just the way out.
+  const hasSets = summary.setCount > 0;
 
   useEffect(() => {
     setDurationText(formatFinishClock(initialDurationSec));
@@ -134,7 +137,7 @@ function FinishContent({
     summary.distanceKm != null
       ? `${formatDecimal(summary.distanceKm) || "0"} km`
       : `${formatThousands(summary.volumeKg)} kg de volume`,
-    `${summary.setCount} ${summary.setCount === 1 ? "série" : "séries"}`,
+    ...(isDistance ? [] : [`${summary.setCount} ${summary.setCount === 1 ? "série" : "séries"}`]),
   ].join(", ");
 
   const recordCount = summary.records.length;
@@ -143,7 +146,8 @@ function FinishContent({
     summary.distanceKm != null
       ? { value: formatDecimal(summary.distanceKm) || "—", label: "km" }
       : { value: formatThousands(summary.volumeKg), label: "kg de volume" },
-    { value: String(summary.setCount), label: "Séries" },
+    // A distance session is one effort, not a count of sets.
+    ...(isDistance ? [] : [{ value: String(summary.setCount), label: "Séries" }]),
   ];
 
   return (
@@ -158,11 +162,13 @@ function FinishContent({
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 24, paddingBottom: 24 + (desktop ? 0 : insets.bottom) }}
         >
-          <Text className="text-xs font-semibold uppercase tracking-widest text-ink-mute">
-            {summary.groups ? `Treino concluído · ${summary.groups}` : "Treino concluído"}
-          </Text>
+          {hasSets && (
+            <Text className="text-xs font-semibold uppercase tracking-widest text-ink-mute">
+              {summary.groups ? `Treino concluído · ${summary.groups}` : "Treino concluído"}
+            </Text>
+          )}
           <DialogTitle className="mt-1 font-display text-[28px] leading-9 tracking-tight">
-            Bom treino!
+            {hasSets ? "Bom treino!" : "Concluir treino"}
           </DialogTitle>
 
           <View
@@ -227,7 +233,7 @@ function FinishContent({
               returnKeyType="done"
             />
             <Text className="mt-1.5 text-xs text-ink-mute">
-              {hasTimer ? "Calculada pelo cronômetro. Ajuste se precisar." : "Sem cronômetro nesta sessão."}
+              {durationHint(isDistance, hasTimer)}
             </Text>
             {showRequired && (
               <Text role="alert" className="mt-1 text-sm text-accent-red">
@@ -281,6 +287,16 @@ function FinishContent({
       </AlertDialog>
     </>
   );
+}
+
+/** The line under the duration field: where the number came from. */
+function durationHint(isDistance: boolean, hasTimer: boolean): string {
+  if (isDistance) {
+    return hasTimer
+      ? "Calculada pela distância e o ritmo. Ajuste se precisar."
+      : "Sem duração informada na corrida.";
+  }
+  return hasTimer ? "Calculada pelo cronômetro. Ajuste se precisar." : "Sem cronômetro nesta sessão.";
 }
 
 /**
