@@ -1,4 +1,4 @@
-import { Tabs, router } from "expo-router";
+import { Tabs } from "expo-router";
 import { Pressable, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -122,16 +122,10 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="settings-tab"
+        name="settings"
         options={{
           title: "Ajustes",
           tabBarIcon: ({ color }) => <Ionicons name="settings-outline" size={22} color={color} />,
-        }}
-        listeners={{
-          tabPress: (event) => {
-            event.preventDefault();
-            router.push("/settings");
-          },
         }}
       />
       {/* The old "Treino" tab: the "+" took its job. The route stays for old links. */}

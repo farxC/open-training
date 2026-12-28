@@ -118,7 +118,6 @@ function RootLayoutInner() {
               }}
             >
               <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="settings" />
               <Stack.Screen
                 name="session/new"
                 options={{
