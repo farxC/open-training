@@ -24,6 +24,7 @@ import { MUSCLE_LABELS, MUSCLE_OPTIONS, muscleGroupLabel } from "@/data/muscleGr
 import { fromMuscleMap, MuscleGroupEditor, toMuscleMap } from "@/components/MuscleGroupEditor";
 import type { Exercise, Modality, MuscleGroup } from "@/types";
 import { useTheme } from "@/theme";
+import { EQUIPMENT_LABELS, TYPE_LABELS } from "@/data/exerciseMeta";
 
 interface Props {
   visible: boolean;
@@ -514,11 +515,11 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                         </View>
                         <View className="flex-1">
                           <Text className="font-sans text-ink text-sm">{item.exercise.name}</Text>
-                          <Text className="font-sans text-ink-mute text-xs capitalize">
+                          <Text className="font-sans text-ink-mute text-xs">
                             {[
                               item.exercise.muscle_groups.map((g) => muscleGroupLabel(g.muscle_group)).join(", "),
-                              item.exercise.equipment,
-                              item.exercise.type,
+                              EQUIPMENT_LABELS[item.exercise.equipment],
+                              TYPE_LABELS[item.exercise.type],
                             ]
                               .filter(Boolean)
                               .join(" · ")}

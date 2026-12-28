@@ -1,20 +1,20 @@
 import type { MuscleGroup, MuscleSeriesRow } from "@/types";
 
 export const MUSCLE_LABELS: Record<MuscleGroup, string> = {
-  chest: "Chest",
-  back: "Back",
-  traps: "Traps",
-  shoulders: "Shoulders",
-  biceps: "Biceps",
-  triceps: "Triceps",
-  legs: "Legs",
+  chest: "Peito",
+  back: "Costas",
+  traps: "Trapézio",
+  shoulders: "Ombros",
+  biceps: "Bíceps",
+  triceps: "Tríceps",
+  legs: "Pernas",
   femoral: "Femoral",
-  adductor: "Adductor",
-  glutes: "Glutes",
-  calves: "Calves",
+  adductor: "Adutores",
+  glutes: "Glúteos",
+  calves: "Panturrilhas",
   core: "Core",
   cardio: "Cardio",
-  full_body: "Full Body",
+  full_body: "Corpo inteiro",
 };
 
 // Muscle groups offered when creating/editing a strength exercise. `cardio` is

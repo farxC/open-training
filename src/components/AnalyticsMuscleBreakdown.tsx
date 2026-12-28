@@ -216,7 +216,7 @@ function LoadRow({
         {...handlers}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${label}: ${seriesNumber} ${seriesUnit(row.series, row.isAverage)}, ${freqNumber} sessões${row.isAverage ? " por semana" : ""}. Toque para ver os exercícios.`}
+        accessibilityLabel={`${label}: ${seriesNumber} ${seriesUnit(row.series, row.isAverage)}, ${freqNumber} ${freqNumber === "1" ? "sessão" : "sessões"}${row.isAverage ? " por semana" : ""}. Toque para ver os exercícios.`}
         style={{
           paddingHorizontal: 14,
           paddingVertical: 11,

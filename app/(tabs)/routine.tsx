@@ -17,6 +17,7 @@ import { useRoutine } from "@/hooks/useRoutine";
 import { modalityLabel } from "@/data/modalities";
 import { todayISO } from "@/utils/cycle";
 import { useTheme, ThemeColors, useThemedStyles } from "@/theme";
+import { pluralize } from "@/utils/plural";
 
 export default function RoutineScreen() {
   const styles = useThemedStyles(makeStyles);
@@ -104,8 +105,12 @@ export default function RoutineScreen() {
                       className="font-sans"
                       style={[styles.caption, { marginTop: 6 }]}
                     >
-                      {(routine.exercisesByUnit[entry.unit!.id] ?? []).length}{" "}
-                      exercícios · {entry.split.name}
+                      {pluralize(
+                        (routine.exercisesByUnit[entry.unit!.id] ?? []).length,
+                        "exercício",
+                        "exercícios",
+                      )}{" "}
+                      · {entry.split.name}
                     </Text>
                   </View>
                 ))

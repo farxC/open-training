@@ -10,6 +10,7 @@ import { notify } from "@/components/AppModal";
 import { router } from "expo-router";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { useTheme } from "@/theme";
+import { pluralize } from "@/utils/plural";
 
 function SectionLabel({ children }: { children: string }) {
   return (
@@ -46,7 +47,12 @@ export default function SettingsScreen() {
       const summary = applyImport(payload);
       notify(
         "Importação concluída",
-        `${summary.exercisesAdded} exercícios novos\n${summary.sessionsAdded} sessões novas\n${summary.splitsAdded} rotinas novas\n${summary.programsAdded} programas novos`
+        [
+          pluralize(summary.exercisesAdded, "exercício novo", "exercícios novos"),
+          pluralize(summary.sessionsAdded, "sessão nova", "sessões novas"),
+          pluralize(summary.splitsAdded, "rotina nova", "rotinas novas"),
+          pluralize(summary.programsAdded, "programa novo", "programas novos"),
+        ].join("\n")
       );
     } catch (err) {
       notify("Erro ao importar", err instanceof Error ? err.message : String(err));

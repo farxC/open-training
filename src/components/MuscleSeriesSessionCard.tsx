@@ -9,7 +9,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { FadeInRow } from "@/components/FadeInRow";
 import { TickBar } from "@/components/TickBar";
-import { formatMuscleSeriesValue, formatSeriesNumber, muscleGroupLabel } from "@/data/muscleGroups";
+import { formatMuscleSeriesValue, formatSeriesNumber, muscleGroupLabel, seriesUnit } from "@/data/muscleGroups";
 import type { MuscleSeriesRow } from "@/types";
 import { useTheme, withAlpha } from "@/theme";
 
@@ -102,7 +102,7 @@ export function MuscleSeriesSessionCard({ data }: Props) {
               key={item.muscle_group}
               index={index}
               step={45}
-              accessibilityLabel={`${label}: ${formatMuscleSeriesValue(item)} séries`}
+              accessibilityLabel={`${label}: ${formatMuscleSeriesValue(item)} ${seriesUnit(item.value, item.isAverage)}`}
               style={{
                 flexDirection: "row",
                 alignItems: "center",

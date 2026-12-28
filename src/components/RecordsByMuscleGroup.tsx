@@ -26,6 +26,7 @@ import {
   summarizeRecords,
   type StampTone,
 } from "@/utils/recordsGamification";
+import { pluralize } from "@/utils/plural";
 
 const MONO = "JetBrains Mono";
 
@@ -158,7 +159,7 @@ function MuscleShelf({
         activeOpacity={0.85}
         accessibilityRole="button"
         accessibilityState={{ expanded: isOpen }}
-        accessibilityLabel={`${groupLabel(group.muscle_group)}, ${group.records.length} records`}
+        accessibilityLabel={`${groupLabel(group.muscle_group)}, ${pluralize(group.records.length, "recorde", "recordes")}`}
         className="rounded-2xl px-3.5 py-3"
         style={{ backgroundColor: isOpen ? colors["ink"] : colors["surface-card"] }}
       >
@@ -230,7 +231,7 @@ function MuscleShelf({
             }}
           >
             <Text className="font-sans" style={{ color: mutedColor, fontSize: 10, fontWeight: "600" }}>
-              {group.records.length} {group.records.length === 1 ? "record" : "records"}
+              {pluralize(group.records.length, "recorde", "recordes")}
             </Text>
           </View>
 
@@ -348,7 +349,7 @@ function EmptyCase() {
         Vitrine vazia
       </Text>
       <Text className="font-sans text-ink-mute text-xs text-center" style={{ marginTop: 4, lineHeight: 17 }}>
-        Registre uma série com carga e o primeiro record aparece aqui.
+        Registre uma série com carga e o primeiro recorde aparece aqui.
       </Text>
     </View>
   );

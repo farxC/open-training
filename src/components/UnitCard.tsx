@@ -6,6 +6,7 @@ import { modalityConfig } from "@/data/modalities";
 import { DistanceTargetFields, NumField } from "@/components/TargetFields";
 import { SortableExerciseList } from "@/components/SortableExerciseList";
 import { useTheme } from "@/theme";
+import { pluralize } from "@/utils/plural";
 
 interface Props {
   unit: RoutineUnit;
@@ -105,7 +106,7 @@ export function UnitCard({
         <>
           <TouchableOpacity onPress={onToggleExpand} className="px-4 pb-3">
             <Text className="font-sans text-ink-mute text-sm">
-              {exercises.length} {exercises.length === 1 ? "exercício" : "exercícios"} {expanded ? "▲" : "▼"}
+              {pluralize(exercises.length, "exercício", "exercícios")} {expanded ? "▲" : "▼"}
             </Text>
           </TouchableOpacity>
 

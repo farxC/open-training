@@ -31,7 +31,7 @@ const STAMP_COPY = {
   cold: {
     icon: "snowflake",
     text: "FRIO",
-    meaning: `Sem record novo há ${STALE_AFTER_DAYS}+ dias.`,
+    meaning: `Sem recorde novo há ${STALE_AFTER_DAYS}+ dias.`,
   },
 } as const satisfies Record<StampTone, unknown>;
 

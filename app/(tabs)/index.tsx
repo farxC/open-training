@@ -26,6 +26,7 @@ import { todayISO } from "@/utils/cycle";
 import type { Modality, SessionSummary } from "@/types";
 import { useTheme, useThemedStyles } from "@/theme";
 import type { ThemeColors } from "@/theme";
+import { pluralize } from "@/utils/plural";
 
 const MONTHS = [
   "Janeiro",
@@ -147,8 +148,8 @@ export default function FeedScreen() {
                       numberOfLines={1}
                     >
                       {recording
-                        ? `${recorder.selectedExercises.length} exercícios`
-                        : `${(routine.exercisesByUnit[today.unit!.id] ?? []).length} exercícios · ${today.split.name}${planned.length > 1 ? ` · +${planned.length - 1} treinos hoje` : ""}`}
+                        ? pluralize(recorder.selectedExercises.length, "exercício", "exercícios")
+                        : `${pluralize((routine.exercisesByUnit[today.unit!.id] ?? []).length, "exercício", "exercícios")} · ${today.split.name}${planned.length > 1 ? ` · +${planned.length - 1} ${planned.length - 1 === 1 ? "treino" : "treinos"} hoje` : ""}`}
                     </Text>
                   </View>
                   <Text className="font-sans" style={styles.todayAction}>
@@ -203,12 +204,13 @@ export default function FeedScreen() {
                       {item.date.slice(0, 4)}
                     </Text>
                     <Text className="font-sans" style={styles.caption}>
-                      {
+                      {pluralize(
                         visible.filter((session) =>
                           session.date.startsWith(month),
-                        ).length
-                      }{" "}
-                      sessões
+                        ).length,
+                        "sessão",
+                        "sessões",
+                      )}
                     </Text>
                   </View>
                 )}

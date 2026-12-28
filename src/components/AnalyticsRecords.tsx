@@ -109,7 +109,7 @@ export function AnalyticsRecords({
               />
             ))
           ) : (
-            <Text className="font-sans text-ink-mute text-xs">Nenhum record ainda</Text>
+            <Text className="font-sans text-ink-mute text-xs">Nenhum recorde ainda</Text>
           );
         })()
       )}

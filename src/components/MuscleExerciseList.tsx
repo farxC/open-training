@@ -14,6 +14,7 @@ import type { MuscleExerciseRow } from "@/types";
 import { useInteractionState } from "@/hooks/useInteractionState";
 import { EXERCISE_HEAD, splitExerciseRows, type ExerciseTail } from "@/utils/muscleLoad";
 import { useTheme, withAlpha } from "@/theme";
+import { pluralize } from "@/utils/plural";
 
 const MONO = "JetBrains Mono";
 
@@ -170,7 +171,7 @@ function ExerciseRow({
 }
 
 function sessionsLabel(count: number): string {
-  return `${count} ${count === 1 ? "sessão" : "sessões"}`;
+  return pluralize(count, "sessão", "sessões");
 }
 
 /** The folded tail, and the control that unfolds it. It carries its série total
