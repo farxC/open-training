@@ -9,7 +9,7 @@ export function DistanceSessionSplits({ sets, modality }: { sets: WorkoutSet[]; 
   const { colors } = useTheme();
   if (sets.length === 0) return null;
   const rows = [...sets].sort((a, b) => a.set_number - b.set_number || a.id - b.id);
-  const effortLabel = distanceDisplay(modality).effortMode === "speed" ? "Velocidade" : "Pace";
+  const effortLabel = distanceDisplay(modality).effortMode === "speed" ? "Velocidade" : "Ritmo";
   const completeDistance = rows.every((s) => s.distance_km !== null);
   const completeDuration = rows.every((s) => s.duration_sec !== null);
   const distance = completeDistance ? rows.reduce((sum, s) => sum + (s.distance_km ?? 0), 0) : null;
