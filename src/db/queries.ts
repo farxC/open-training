@@ -1,5 +1,5 @@
 import { db } from "./client";
-import { todayISO } from "../utils/cycle";
+import { addDays, todayISO } from "../utils/cycle";
 import { generateUuid } from "../utils/uuid";
 import {
   CONFIG_COLUMNS,
@@ -11,7 +11,7 @@ import {
   rowToConfig,
 } from "./configColumns";
 import type { ConfigRow } from "./configColumns";
-import { isDistanceModality } from "../data/modalities";
+import { isDistanceModality, modalitiesOfCategory } from "../data/modalities";
 import type {
   Exercise,
   ExerciseConfig,
@@ -1459,6 +1459,149 @@ export function getExerciseDailyMaxes(modality: Modality): ExerciseDailyMax[] {
      ORDER BY st.exercise_id ASC, s.date ASC`,
     [modality]
   );
+}
+
+// ─── Session logging ─────────────────────────────────────────────────────────
+
+const placeholders = (n: number) => Array(n).fill("?").join(",");
+
+/**
+ * The sets each exercise had the last time it was trained, for the recorder's
+ * "Anterior" column. Per exercise it picks the most recent OTHER session that
+ * logged at least one set of that exact exercise (`date DESC, id DESC`), so a
+ * different variation is a different exercise and never leaks in. Exercises
+ * never trained elsewhere are absent from the map. Sets are ordered by
+ * `set_number`.
+ */
+export function getPreviousSetsForExercises(
+  sessionId: number,
+  exerciseIds: number[]
+): Map<number, WorkoutSet[]> {
+  const result = new Map<number, WorkoutSet[]>();
+  if (exerciseIds.length === 0) return result;
+  const rows = db.getAllSync<WorkoutSet>(
+    `SELECT st.*
+     FROM sets st
+     WHERE st.exercise_id IN (${placeholders(exerciseIds.length)})
+       AND st.session_id = (
+         SELECT s2.id
+         FROM sessions s2
+         WHERE s2.id <> ?
+           AND EXISTS (
+             SELECT 1 FROM sets st2
+             WHERE st2.session_id = s2.id AND st2.exercise_id = st.exercise_id
+           )
+         ORDER BY s2.date DESC, s2.id DESC
+         LIMIT 1
+       )
+     ORDER BY st.exercise_id, st.set_number, st.id`,
+    [...exerciseIds, sessionId]
+  );
+  for (const row of rows) {
+    const list = result.get(row.exercise_id);
+    if (list) list.push(row);
+    else result.set(row.exercise_id, [row]);
+  }
+  return result;
+}
+
+/**
+ * Exercises trained within the last `days` days, most recently used first, for
+ * the picker's "Recentes" chip. A day counts from today (`days` = 30 includes
+ * the date 30 days ago). Ties on the date fall back to the newest session.
+ */
+export function getRecentExerciseIds(days = 30, limit = 30): number[] {
+  const since = addDays(todayISO(), -days);
+  return db
+    .getAllSync<{ exercise_id: number }>(
+      `SELECT st.exercise_id
+       FROM sets st
+       JOIN sessions s ON s.id = st.session_id
+       WHERE s.date >= ?
+       GROUP BY st.exercise_id
+       ORDER BY MAX(s.date) DESC, MAX(s.id) DESC
+       LIMIT ?`,
+      [since, limit]
+    )
+    .map((r) => r.exercise_id);
+}
+
+/**
+ * The heaviest `weight_kg` each exercise had BEFORE `sessionId`, within one
+ * modality: sessions with an earlier date, or the same date and a smaller id.
+ * The recorder compares today's max against it to tell a record from a tie,
+ * so only loads above zero count. An exercise with no earlier load (a debut)
+ * is absent from the map.
+ */
+export function getStrengthMaxBefore(
+  sessionId: number,
+  exerciseIds: number[],
+  modality: Modality
+): Map<number, number> {
+  const result = new Map<number, number>();
+  if (exerciseIds.length === 0) return result;
+  const current = db.getFirstSync<{ date: string }>("SELECT date FROM sessions WHERE id = ?", [
+    sessionId,
+  ]);
+  if (!current) return result;
+  const rows = db.getAllSync<{ exercise_id: number; max_weight_kg: number }>(
+    `SELECT st.exercise_id, MAX(st.weight_kg) AS max_weight_kg
+     FROM sets st
+     JOIN sessions s ON s.id = st.session_id
+     WHERE st.exercise_id IN (${placeholders(exerciseIds.length)})
+       AND s.modality = ?
+       AND st.weight_kg > 0
+       AND (s.date < ? OR (s.date = ? AND s.id < ?))
+     GROUP BY st.exercise_id`,
+    [...exerciseIds, modality, current.date, current.date, sessionId]
+  );
+  for (const row of rows) result.set(row.exercise_id, row.max_weight_kg);
+  return result;
+}
+
+export interface LastStrengthSession {
+  session_id: number;
+  date: string;
+  name: string | null;
+  modality: Modality;
+  split_id: number | null;
+  unit_id: number | null;
+  unit_label: string | null;
+  /** Exercises that logged sets, in the order they appear in the session. */
+  exercise_ids: number[];
+}
+
+/**
+ * The latest session of a strength-category modality that has at least one set
+ * ("Repetir último treino"). Empty sessions and distance sessions are skipped.
+ * `excludeSessionId` keeps the session being recorded from offering itself.
+ */
+export function getLastStrengthSession(excludeSessionId?: number): LastStrengthSession | null {
+  const modalities = modalitiesOfCategory("strength").map((m) => m.key);
+  const row = db.getFirstSync<Omit<LastStrengthSession, "exercise_ids">>(
+    `SELECT s.id AS session_id, s.date, s.name, s.modality, s.split_id, s.unit_id,
+            ru.label AS unit_label
+     FROM sessions s
+     LEFT JOIN routine_units ru ON ru.id = s.unit_id
+     WHERE s.modality IN (${placeholders(modalities.length)})
+       AND s.id <> ?
+       AND EXISTS (SELECT 1 FROM sets st WHERE st.session_id = s.id)
+     ORDER BY s.date DESC, s.id DESC
+     LIMIT 1`,
+    [...modalities, excludeSessionId ?? -1]
+  );
+  if (!row) return null;
+  const ids = db.getAllSync<{ exercise_id: number }>(
+    `SELECT st.exercise_id
+     FROM sets st
+     LEFT JOIN session_exercises se
+       ON se.session_id = st.session_id AND se.exercise_id = st.exercise_id
+     WHERE st.session_id = ?
+     GROUP BY st.exercise_id
+     ORDER BY COALESCE(se."order", 1000000), MIN(st.id)`,
+    [row.session_id]
+  );
+  return { ...row, exercise_ids: ids.map((r) => r.exercise_id) };
 }
 
 /** Records for one distance modality. Values stay canonical (km, seconds-per-km);

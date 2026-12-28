@@ -35,6 +35,10 @@ import {
   getDistanceRecords,
   getExerciseDailyMaxes,
   getStrengthRecords,
+  getPreviousSetsForExercises,
+  getRecentExerciseIds,
+  getStrengthMaxBefore,
+  getLastStrengthSession,
   getSessions,
   getSessionDatesByModality,
   updateSession,
@@ -1255,5 +1259,211 @@ describe("stranded empty sessions", () => {
     logSet(id, exercise().id);
     deleteSession(id);
     expect(getSessions()).toHaveLength(0);
+  });
+});
+
+describe("session logging queries", () => {
+  function lift(name = "Supino reto") {
+    return createExercise({
+      name, muscle_groups: ["chest"],
+      equipment: "barbell", type: "compound", modality: "musculacao", is_custom: 0,
+    });
+  }
+  function log(sessionId: number, exerciseId: number, setNumber: number, weightKg: number, reps = 8) {
+    return addSet({
+      session_id: sessionId, exercise_id: exerciseId, set_number: setNumber, reps,
+      weight_kg: weightKg, rpe: null, rir: null, notes: null,
+      distance_km: null, duration_sec: null, pace_sec: null, failure: 0,
+    });
+  }
+
+  describe("getPreviousSetsForExercises", () => {
+    it("returns the most recent other session that trained the exercise, ordered by set", () => {
+      const bench = lift();
+      const old = createSession("2026-03-01");
+      log(old, bench.id, 1, 60);
+      const last = createSession("2026-03-08");
+      log(last, bench.id, 2, 82.5);
+      log(last, bench.id, 1, 80);
+      const current = createSession("2026-03-15");
+      log(current, bench.id, 1, 85);
+
+      const previous = getPreviousSetsForExercises(current, [bench.id]);
+      expect(previous.get(bench.id)?.map((s) => [s.set_number, s.weight_kg])).toEqual([
+        [1, 80],
+        [2, 82.5],
+      ]);
+    });
+
+    it("ignores the current session and sessions without that exercise", () => {
+      const bench = lift();
+      const squat = lift("Agachamento");
+      const withBench = createSession("2026-03-01");
+      log(withBench, bench.id, 1, 70);
+      const onlySquat = createSession("2026-03-08");
+      log(onlySquat, squat.id, 1, 100);
+      const current = createSession("2026-03-15");
+      log(current, bench.id, 1, 85);
+
+      const previous = getPreviousSetsForExercises(current, [bench.id, squat.id]);
+      expect(previous.get(bench.id)?.map((s) => s.weight_kg)).toEqual([70]);
+      expect(previous.get(squat.id)?.map((s) => s.weight_kg)).toEqual([100]);
+      // The session being recorded is never its own "previous".
+      expect(getPreviousSetsForExercises(current, [bench.id]).get(bench.id)?.[0].session_id).not.toBe(current);
+    });
+
+    it("breaks a same-date tie by the higher session id", () => {
+      const bench = lift();
+      const morning = createSession("2026-03-08");
+      log(morning, bench.id, 1, 60);
+      const evening = createSession("2026-03-08");
+      log(evening, bench.id, 1, 65);
+      const current = createSession("2026-03-09");
+
+      expect(getPreviousSetsForExercises(current, [bench.id]).get(bench.id)?.[0].weight_kg).toBe(65);
+    });
+
+    it("does not count a different variation as the same exercise", () => {
+      const bench = lift();
+      const incline = createVariation(bench.id, { name: "Supino inclinado", equipment: "barbell", type: "compound", is_custom: 0 });
+      const old = createSession("2026-03-01");
+      log(old, incline.id, 1, 50);
+      const current = createSession("2026-03-08");
+
+      expect(getPreviousSetsForExercises(current, [bench.id]).has(bench.id)).toBe(false);
+      expect(getPreviousSetsForExercises(current, [incline.id]).get(incline.id)).toHaveLength(1);
+    });
+
+    it("returns an empty map without ids", () => {
+      expect(getPreviousSetsForExercises(1, []).size).toBe(0);
+    });
+  });
+
+  describe("getRecentExerciseIds", () => {
+    const iso = (offset: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+
+    it("lists exercises used in the window, newest first, without duplicates", () => {
+      const bench = lift();
+      const squat = lift("Agachamento");
+      const stale = lift("Remada");
+      const a = createSession(iso(-10));
+      log(a, bench.id, 1, 60);
+      log(a, bench.id, 2, 60);
+      const b = createSession(iso(-2));
+      log(b, squat.id, 1, 100);
+      const c = createSession(iso(-60));
+      log(c, stale.id, 1, 40);
+
+      expect(getRecentExerciseIds()).toEqual([squat.id, bench.id]);
+    });
+
+    it("honours the limit and the day window", () => {
+      const bench = lift();
+      const squat = lift("Agachamento");
+      log(createSession(iso(-3)), bench.id, 1, 60);
+      log(createSession(iso(-1)), squat.id, 1, 100);
+
+      expect(getRecentExerciseIds(30, 1)).toEqual([squat.id]);
+      expect(getRecentExerciseIds(2)).toEqual([squat.id]);
+    });
+  });
+
+  describe("getStrengthMaxBefore", () => {
+    it("takes the heaviest load from earlier sessions only", () => {
+      const bench = lift();
+      const old = createSession("2026-03-01");
+      log(old, bench.id, 1, 80);
+      log(old, bench.id, 2, 77.5);
+      const current = createSession("2026-03-08");
+      log(current, bench.id, 1, 90);
+      const later = createSession("2026-03-15");
+      log(later, bench.id, 1, 120);
+
+      expect(getStrengthMaxBefore(current, [bench.id], "musculacao").get(bench.id)).toBe(80);
+    });
+
+    it("uses the session id as the tiebreak on the same date", () => {
+      const bench = lift();
+      const first = createSession("2026-03-08");
+      log(first, bench.id, 1, 80);
+      const second = createSession("2026-03-08");
+      log(second, bench.id, 1, 100);
+
+      expect(getStrengthMaxBefore(second, [bench.id], "musculacao").get(bench.id)).toBe(80);
+      expect(getStrengthMaxBefore(first, [bench.id], "musculacao").has(bench.id)).toBe(false);
+    });
+
+    it("reports a tie as the same prior max, so equal loads are not a record", () => {
+      const bench = lift();
+      const old = createSession("2026-03-01");
+      log(old, bench.id, 1, 80);
+      const current = createSession("2026-03-08");
+      log(current, bench.id, 1, 80);
+
+      const prior = getStrengthMaxBefore(current, [bench.id], "musculacao").get(bench.id);
+      expect(prior).toBe(80);
+      expect(80 > (prior ?? 0)).toBe(false);
+    });
+
+    it("omits a debut and ignores zero loads", () => {
+      const bench = lift();
+      const squat = lift("Agachamento");
+      const old = createSession("2026-03-01");
+      log(old, squat.id, 1, 0, 12);
+      const current = createSession("2026-03-08");
+      log(current, bench.id, 1, 60);
+
+      const prior = getStrengthMaxBefore(current, [bench.id, squat.id], "musculacao");
+      expect(prior.size).toBe(0);
+    });
+  });
+
+  describe("getLastStrengthSession", () => {
+    it("returns null when nothing was ever logged", () => {
+      expect(getLastStrengthSession()).toBeNull();
+    });
+
+    it("picks the latest strength session with sets, with ordered exercises", () => {
+      const bench = lift();
+      const squat = lift("Agachamento");
+      const split = createSplit({ name: "ABC", mode: "cyclic", modality: "musculacao" });
+      const unit = createUnit({ split_id: split, ordinal: 0, label: "Dia A" });
+      const old = createSession("2026-03-01");
+      log(old, bench.id, 1, 60);
+      const last = createSession("2026-03-08", { split_id: split, unit_id: unit });
+      addSessionExercise(last, squat.id);
+      addSessionExercise(last, bench.id);
+      log(last, bench.id, 1, 80);
+      log(last, squat.id, 1, 100);
+
+      const result = getLastStrengthSession();
+      expect(result).toMatchObject({
+        session_id: last, date: "2026-03-08", split_id: split, unit_id: unit, unit_label: "Dia A",
+      });
+      expect(result?.exercise_ids).toEqual([squat.id, bench.id]);
+    });
+
+    it("ignores empty sessions, distance sessions and the excluded session", () => {
+      const bench = lift();
+      const lifted = createSession("2026-03-01");
+      log(lifted, bench.id, 1, 60);
+      createSession("2026-03-05"); // empty
+      const run = createExercise({
+        name: "Corrida livre", muscle_groups: [],
+        equipment: "bodyweight", type: "compound", modality: "corrida", is_custom: 0,
+      });
+      const ran = createSession("2026-03-06", { modality: "corrida" });
+      addSet({
+        session_id: ran, exercise_id: run.id, set_number: 1, reps: 0, weight_kg: 0,
+        rpe: null, rir: null, notes: null, distance_km: 5, duration_sec: 1500, pace_sec: 300, failure: 0,
+      });
+
+      expect(getLastStrengthSession()?.session_id).toBe(lifted);
+      expect(getLastStrengthSession(lifted)).toBeNull();
+    });
   });
 });
