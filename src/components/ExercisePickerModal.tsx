@@ -441,7 +441,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                         item.variations.find((v) => v.is_default_variation) ?? item.variations[0];
                       const selected = selectedIds.has(defaultVariation.id);
                       return (
-                        <TouchableOpacity accessibilityRole="button"
+                        <View
                           className="flex-row items-center px-4 py-3"
                           style={{
                             gap: 12,
@@ -449,9 +449,17 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                             borderBottomColor: colors["surface-border"],
                             backgroundColor: selected ? colors["surface-elevated"] : "transparent",
                           }}
-                          onPress={() => toggleExercise(defaultVariation)}
-                          activeOpacity={0.6}
                         >
+                          {/* The row's buttons are siblings, not nested: a button inside a
+                              button is invalid HTML on web and merges their names. */}
+                          <TouchableOpacity
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: selected }}
+                            className="flex-1 flex-row items-center"
+                            style={{ gap: 12 }}
+                            onPress={() => toggleExercise(defaultVariation)}
+                            activeOpacity={0.6}
+                          >
                           <View
                             style={{
                               width: 22,
@@ -470,6 +478,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                             <Text className="font-sans text-ink text-sm">{item.root.name}</Text>
                             <Text className="font-sans text-ink-mute text-xs">{defaultVariation.name}</Text>
                           </View>
+                          </TouchableOpacity>
                           <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.expanded ? "Recolher variações" : "Expandir variações"}
                             onPress={(e) => {
                               e.stopPropagation();
@@ -484,12 +493,12 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                               color={colors["ink-soft"]}
                             />
                           </TouchableOpacity>
-                        </TouchableOpacity>
+                        </View>
                       );
                     }
                     const selected = selectedIds.has(item.exercise.id);
                     return (
-                      <TouchableOpacity accessibilityRole="button"
+                      <View
                         className="flex-row items-center px-4 py-3"
                         style={{
                           gap: 12,
@@ -498,9 +507,15 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                           borderBottomColor: colors["surface-border"],
                           backgroundColor: selected ? colors["surface-elevated"] : "transparent",
                         }}
-                        onPress={() => toggleExercise(item.exercise)}
-                        activeOpacity={0.6}
                       >
+                        <TouchableOpacity
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: selected }}
+                          className="flex-1 flex-row items-center"
+                          style={{ gap: 12 }}
+                          onPress={() => toggleExercise(item.exercise)}
+                          activeOpacity={0.6}
+                        >
                         <View
                           style={{
                             width: 22,
@@ -527,6 +542,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                               .join(" · ")}
                           </Text>
                         </View>
+                        </TouchableOpacity>
                         {isStrengthCategory(item.exercise.modality) && (
                           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Editar exercício"
                             onPress={(e) => {
@@ -539,7 +555,7 @@ export function ExercisePickerModal({ visible, onConfirm, onClose, modality }: P
                             <MaterialCommunityIcons name="pencil-outline" size={18} color={colors["ink-soft"]} />
                           </TouchableOpacity>
                         )}
-                      </TouchableOpacity>
+                      </View>
                     );
                   }}
                   keyboardShouldPersistTaps="handled"
