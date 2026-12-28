@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, ScrollView, View } from "react-native";
+import { ActivityIndicator, Animated, Easing, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AlertDialog,
@@ -18,6 +18,7 @@ import { useDialogLayout } from "@/components/ui/dialogLayout";
 import { Input } from "@/components/ui/input";
 import { SheetDialogContent } from "@/components/ui/sheet-dialog";
 import { Text } from "@/components/ui/text";
+import { useReduceMotion } from "@/hooks/useReduceMotion";
 import { useTheme } from "@/theme";
 import { readFinishDuration } from "@/utils/sessionDuration";
 import { formatDecimal } from "@/utils/sessionLogging";
@@ -185,6 +186,7 @@ function FinishContent({
               accessibilityLabel={recordsTitle(recordCount)}
               className="mt-4 gap-2 rounded-xl bg-gold-soft p-3"
             >
+              <RecordGlow />
               <Text className="text-sm font-semibold text-gold-ink">
                 <Text className="text-sm font-semibold text-gold">★ </Text>
                 {recordsTitle(recordCount)}
@@ -278,5 +280,38 @@ function FinishContent({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+/**
+ * A gold wash that fades out over 600 ms, once, when the records block appears.
+ * With reduced motion there is none: the gold block is already the signal.
+ */
+function RecordGlow() {
+  const reduceMotion = useReduceMotion();
+  const opacity = useRef(new Animated.Value(reduceMotion ? 0 : 0.4)).current;
+
+  useEffect(() => {
+    if (reduceMotion) {
+      opacity.setValue(0);
+      return;
+    }
+    const animation = Animated.timing(opacity, {
+      toValue: 0,
+      duration: 600,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: Platform.OS !== "web",
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [opacity, reduceMotion]);
+
+  return (
+    <Animated.View
+      aria-hidden
+      pointerEvents="none"
+      className="absolute inset-0 rounded-xl bg-gold"
+      style={{ opacity }}
+    />
   );
 }

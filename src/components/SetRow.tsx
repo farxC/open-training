@@ -1,6 +1,8 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Platform,
   Pressable,
   TextInput,
@@ -8,6 +10,7 @@ import {
 } from "react-native";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
+import { useReduceMotion } from "@/hooks/useReduceMotion";
 import { cn } from "@/lib/utils";
 import {
   parseDecimal,
@@ -74,6 +77,24 @@ export function SetRow({
   const repsValue = parseDecimal(draft.reps);
   const weightValue = parseDecimal(draft.weight);
   const canCheck = done || repsValue > 0;
+
+  // The ✓ pops from 0.92 to 1 when a set becomes done. With reduced motion only
+  // the color changes. The first render is not a check, so it does not pop.
+  const reduceMotion = useReduceMotion();
+  const checkScale = useRef(new Animated.Value(1)).current;
+  const wasDone = useRef(done);
+  useEffect(() => {
+    if (done && !wasDone.current && !reduceMotion) {
+      checkScale.setValue(0.92);
+      Animated.timing(checkScale, {
+        toValue: 1,
+        duration: 140,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: Platform.OS !== "web",
+      }).start();
+    }
+    wasDone.current = done;
+  }, [done, reduceMotion, checkScale]);
 
   const inputClass = cn(
     "font-data h-11 min-w-0 flex-1 rounded-lg border px-2 text-center text-xl",
@@ -148,33 +169,35 @@ export function SetRow({
             if (!done && canCheck) onToggle();
           }}
         />
-        <Pressable
-          role="checkbox"
-          aria-checked={done}
-          aria-disabled={!canCheck}
-          aria-label={checkLabel}
-          disabled={!canCheck || saving}
-          onPress={onToggle}
-          className={cn(
-            "h-11 w-11 items-center justify-center rounded-full border-2",
-            done && "border-accent-green bg-accent-green",
-            !done && !failed && "border-ink-mute bg-transparent",
-            failed && "border-accent-red bg-transparent",
-            !canCheck && "opacity-50",
-          )}
-        >
-          {saving ? (
-            <ActivityIndicator size={16} color={colors["ink-mute"]} />
-          ) : done ? (
-            <Icon name="check" size={22} className="text-surface-card" />
-          ) : failed ? (
-            <Icon
-              name="exclamation-thick"
-              size={20}
-              className="text-accent-red"
-            />
-          ) : null}
-        </Pressable>
+        <Animated.View style={{ transform: [{ scale: checkScale }] }}>
+          <Pressable
+            role="checkbox"
+            aria-checked={done}
+            aria-disabled={!canCheck}
+            aria-label={checkLabel}
+            disabled={!canCheck || saving}
+            onPress={onToggle}
+            className={cn(
+              "h-11 w-11 items-center justify-center rounded-full border-2",
+              done && "border-accent-green bg-accent-green",
+              !done && !failed && "border-ink-mute bg-transparent",
+              failed && "border-accent-red bg-transparent",
+              !canCheck && "opacity-50",
+            )}
+          >
+            {saving ? (
+              <ActivityIndicator size={16} color={colors["ink-mute"]} />
+            ) : done ? (
+              <Icon name="check" size={22} className="text-surface-card" />
+            ) : failed ? (
+              <Icon
+                name="exclamation-thick"
+                size={20}
+                className="text-accent-red"
+              />
+            ) : null}
+          </Pressable>
+        </Animated.View>
       </View>
 
       {!done && repsValue === 0 && draft.weight !== "" && (
