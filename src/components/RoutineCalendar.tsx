@@ -10,6 +10,8 @@ import type { ThemeColors } from "@/theme";
 interface Props {
   monthDate: Date;
   selectedDate?: string;
+  /** Dates (YYYY-MM-DD) with a logged session, marked as trained next to manual marks. */
+  trainedDates?: ReadonlySet<string>;
   scheduleForDate: (iso: string) => {
     planned: DayScheduleEntry[];
     override: OverrideStatus | null;
@@ -46,6 +48,7 @@ export function RoutineCalendar({
   monthDate,
   selectedDate,
   scheduleForDate,
+  trainedDates,
   onPrevMonth,
   onNextMonth,
   onSelectDate,
@@ -113,6 +116,8 @@ export function RoutineCalendar({
           const workouts = schedule.planned.filter(
             (entry) => entry.status === "workout" && entry.unit,
           );
+          const trained =
+            schedule.override === "trained" || (trainedDates?.has(date) ?? false);
           const selected = selectedDate === date;
           const isToday = today === date;
           const foreground = selected ? colors["surface-card"] : colors["ink"];
@@ -121,7 +126,7 @@ export function RoutineCalendar({
           return (
             <View key={date} style={styles.slot}>
               <Button
-                accessibilityLabel={`${day} de ${MONTHS[month]}: ${labels}${schedule.override === "trained" ? ", treino realizado" : ""}`}
+                accessibilityLabel={`${day} de ${MONTHS[month]}: ${labels}${trained ? ", treino realizado" : ""}`}
                 accessibilityState={{ selected }}
                 onPress={() => onSelectDate(date)}
                 className="flex-col"
@@ -158,10 +163,10 @@ export function RoutineCalendar({
                     {workouts
                       .slice(0, 2)
                       .map((entry) => shortLabel(entry.unit!))
-                      .join("·") || "—"}
+                      .join("·")}
                     {workouts.length > 2 ? "+" : ""}
                   </Text>
-                  {schedule.override === "trained" && (
+                  {trained && (
                     <MaterialCommunityIcons
                       name="check-circle"
                       size={10}

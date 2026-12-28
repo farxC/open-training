@@ -1,5 +1,5 @@
 import { useFocusEffect } from "@react-navigation/native";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -14,6 +14,7 @@ import { DayDetailModal } from "@/components/DayDetailModal";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { Button } from "@/components/ui/button";
 import { useRoutine } from "@/hooks/useRoutine";
+import { useSessions } from "@/hooks/useSessions";
 import { modalityLabel } from "@/data/modalities";
 import { todayISO } from "@/utils/cycle";
 import { useTheme, ThemeColors, useThemedStyles } from "@/theme";
@@ -24,6 +25,11 @@ export default function RoutineScreen() {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
   const routine = useRoutine();
+  const { sessions, refresh: refreshSessions } = useSessions();
+  const trainedDates = useMemo(
+    () => new Set(sessions.map((session) => session.date)),
+    [sessions],
+  );
   const { refreshAll } = routine;
   const { width } = useWindowDimensions();
   const desktop = width >= 960;
@@ -33,9 +39,12 @@ export default function RoutineScreen() {
   useFocusEffect(
     useCallback(() => {
       refreshAll();
-    }, [refreshAll]),
+      refreshSessions();
+    }, [refreshAll, refreshSessions]),
   );
   const schedule = routine.scheduleForDate(selectedDate);
+  const selectedTrained =
+    schedule.override === "trained" || trainedDates.has(selectedDate);
   const workouts = schedule.planned.filter(
     (entry) => entry.status === "workout" && entry.unit,
   );
@@ -65,6 +74,7 @@ export default function RoutineScreen() {
               monthDate={monthDate}
               selectedDate={selectedDate}
               scheduleForDate={routine.scheduleForDate}
+              trainedDates={trainedDates}
               onPrevMonth={() =>
                 setMonthDate(
                   new Date(
@@ -123,7 +133,7 @@ export default function RoutineScreen() {
                   Nenhum treino previsto
                 </Text>
               )}
-              {schedule.override && (
+              {(schedule.override || selectedTrained) && (
                 <Text
                   className="font-sans"
                   style={[
@@ -131,13 +141,13 @@ export default function RoutineScreen() {
                     {
                       marginTop: 12,
                       color:
-                        schedule.override === "trained"
+                        selectedTrained
                           ? colors["accent-green"]
                           : colors["secondary"],
                     },
                   ]}
                 >
-                  {schedule.override === "trained"
+                  {selectedTrained
                     ? "Treino realizado"
                     : "Descanso registrado"}
                 </Text>
