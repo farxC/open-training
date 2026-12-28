@@ -64,6 +64,7 @@ describe("newSession", () => {
     expect(elapsedMinutes(-5)).toBe(0);
     expect(resumeA11yLabel(1421)).toBe("Voltar ao treino em andamento, 23 minutos");
     expect(resumeA11yLabel(60)).toBe("Voltar ao treino em andamento, 1 minuto");
-    expect(resumeA11yLabel(10)).toBe("Voltar ao treino em andamento");
+    expect(resumeA11yLabel(10)).toBe("Voltar ao treino em andamento, menos de 1 minuto");
+    expect(resumeA11yLabel(null)).toBe("Voltar ao treino em andamento");
   });
 });

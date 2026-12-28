@@ -69,9 +69,13 @@ export function elapsedMinutes(totalSec: number): number {
   return Math.floor(Math.max(0, totalSec) / 60);
 }
 
-/** Screen reader label of the "+" while a workout is running. */
-export function resumeA11yLabel(totalSec: number): string {
+/**
+ * Screen reader label of the "+" while a workout is running. `totalSec` is null
+ * when the timer has not started (no time to announce).
+ */
+export function resumeA11yLabel(totalSec: number | null): string {
+  if (totalSec == null) return "Voltar ao treino em andamento";
   const minutes = elapsedMinutes(totalSec);
-  if (minutes === 0) return "Voltar ao treino em andamento";
+  if (minutes === 0) return "Voltar ao treino em andamento, menos de 1 minuto";
   return `Voltar ao treino em andamento, ${minutes} ${minutes === 1 ? "minuto" : "minutos"}`;
 }

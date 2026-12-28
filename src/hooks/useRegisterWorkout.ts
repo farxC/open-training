@@ -28,6 +28,6 @@ export function useRegisterWorkout() {
     inProgress,
     /** "23:41", the running time, when a workout is in progress. */
     elapsedLabel: inProgress ? formatStopwatch(elapsedSec) : null,
-    label: inProgress ? resumeA11yLabel(elapsedSec) : "Registrar treino",
+    label: inProgress ? resumeA11yLabel(recorder.startTime ? elapsedSec : null) : "Registrar treino",
   };
 }
