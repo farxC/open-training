@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { ThemePicker } from "@/components/ThemePicker";
 import { exportBackup } from "@/db/exportFile";
@@ -11,6 +11,7 @@ import { router } from "expo-router";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { useTheme } from "@/theme";
 import { pluralize } from "@/utils/plural";
+import { ScreenContainer } from "@/components/ui/ScreenContainer";
 
 function SectionLabel({ children }: { children: string }) {
   return (
@@ -26,6 +27,7 @@ function SectionLabel({ children }: { children: string }) {
 export default function SettingsScreen() {
   const [busy, setBusy] = useState<"export" | "import" | null>(null);
   const { colors, scheme, preference } = useTheme();
+  const desktop = useWindowDimensions().width >= 960;
 
   const handleExport = async () => {
     setBusy("export");
@@ -65,8 +67,12 @@ export default function SettingsScreen() {
 
   return (
     <View className="flex-1 bg-surface">
-      <ScreenHeader title="Configurações" />
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
+      {/* Desktop reaches Ajustes from the sidebar, so it is a section like the
+          others and gets the shared title row; on mobile it is a pushed screen
+          that needs the back arrow. */}
+      {desktop ? null : <ScreenHeader title="Ajustes" />}
+      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+      <ScreenContainer title={desktop ? "Ajustes" : undefined} style={desktop ? undefined : { paddingTop: 4 }}>
         <SectionLabel>APARÊNCIA</SectionLabel>
         <View className={card} style={{ marginBottom: 24 }}>
           <Text className="font-sans text-ink font-semibold text-base">Tema</Text>
@@ -112,6 +118,7 @@ export default function SettingsScreen() {
           </Text>
           {busy === "import" && <ActivityIndicator style={{ marginTop: 8 }} color={colors["ink"]} />}
         </TouchableOpacity>
+      </ScreenContainer>
       </ScrollView>
     </View>
   );

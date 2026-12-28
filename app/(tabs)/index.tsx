@@ -27,6 +27,7 @@ import type { Modality, SessionSummary } from "@/types";
 import { useTheme, useThemedStyles } from "@/theme";
 import type { ThemeColors } from "@/theme";
 import { pluralize } from "@/utils/plural";
+import { ScreenContainer } from "@/components/ui/ScreenContainer";
 
 const MONTHS = [
   "Janeiro",
@@ -47,6 +48,7 @@ export default function FeedScreen() {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
+  const desktop = width >= 960;
   const { sessions, refresh } = useSessions();
   const routine = useRoutine();
   const { refreshAll } = routine;
@@ -78,29 +80,20 @@ export default function FeedScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={["top"]}>
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <Text
-            accessibilityRole="header"
-            className="font-display"
-            style={[styles.title, width < 360 && { fontSize: 28 }]}
-          >
-            Histórico
-          </Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+      <ScreenContainer
+        title="Histórico"
+        fill
+        actions={
+          // The sidebar carries Ajustes on desktop; on mobile no tab does.
+          desktop ? undefined : (
             <IconButton
-              label="Configurações"
+              label="Ajustes"
               icon="cog-outline"
               onPress={() => router.push("/settings")}
             />
-            <ActionButton
-              label={recording ? "Continuar" : "Registrar"}
-              icon={recording ? "play-outline" : "plus"}
-              onPress={start}
-            />
-          </View>
-        </View>
-
+          )
+        }
+      >
         <FlatList<SessionSummary>
           data={visible}
           keyExtractor={(item) => String(item.id)}
@@ -241,15 +234,19 @@ export default function FeedScreen() {
               >
                 Seu histórico aparece aqui depois do primeiro treino.
               </Text>
-              <ActionButton
-                label="Registrar treino"
-                icon="plus"
-                onPress={start}
-              />
+              {/* Desktop has the sidebar's "Registrar treino"; a second primary
+                  button here would repeat it. */}
+              {!desktop && (
+                <ActionButton
+                  label="Registrar treino"
+                  icon="plus"
+                  onPress={start}
+                />
+              )}
             </View>
           }
         />
-      </View>
+      </ScreenContainer>
     </SafeAreaView>
   );
 }
@@ -257,22 +254,6 @@ export default function FeedScreen() {
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors["surface"] },
-  content: {
-    flex: 1,
-    width: "100%",
-    maxWidth: 920,
-    alignSelf: "center",
-    paddingHorizontal: 20,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-    paddingTop: 14,
-    paddingBottom: 20,
-  },
-  title: { fontSize: 32, letterSpacing: -1, color: colors["ink"] },
   today: {
     flexDirection: "row",
     alignItems: "center",

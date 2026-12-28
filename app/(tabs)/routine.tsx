@@ -18,6 +18,7 @@ import { modalityLabel } from "@/data/modalities";
 import { todayISO } from "@/utils/cycle";
 import { useTheme, ThemeColors, useThemedStyles } from "@/theme";
 import { pluralize } from "@/utils/plural";
+import { ScreenContainer } from "@/components/ui/ScreenContainer";
 
 export default function RoutineScreen() {
   const styles = useThemedStyles(makeStyles);
@@ -46,18 +47,18 @@ export default function RoutineScreen() {
     >
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 40 }}
       >
-        <View style={styles.heading}>
-          <Text className="font-display" style={styles.title}>
-            Rotina
-          </Text>
-          <ActionButton
-            label="Novo split"
-            icon="plus"
-            onPress={() => router.push("/routine/new-split")}
-          />
-        </View>
+        <ScreenContainer
+          title="Rotina"
+          actions={
+            <ActionButton
+              label="Novo split"
+              icon="plus"
+              onPress={() => router.push("/routine/new-split")}
+            />
+          }
+        >
         <View style={{ flexDirection: desktop ? "row" : "column", gap: 24 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <RoutineCalendar
@@ -157,13 +158,8 @@ export default function RoutineScreen() {
               {routine.splits.length === 0 ? (
                 <View style={{ gap: 12, marginTop: 14 }}>
                   <Text className="font-sans" style={styles.caption}>
-                    Crie um split para organizar os treinos no calendário.
+                    Nenhum split ainda. Use “Novo split” para organizar os treinos no calendário.
                   </Text>
-                  <ActionButton
-                    label="Criar split"
-                    icon="plus"
-                    onPress={() => router.push("/routine/new-split")}
-                  />
                 </View>
               ) : (
                 routine.splits.map((split) => (
@@ -202,6 +198,7 @@ export default function RoutineScreen() {
             </View>
           </View>
         </View>
+        </ScreenContainer>
       </ScrollView>
       <DayDetailModal
         dateISO={editingDate}
@@ -221,13 +218,6 @@ export default function RoutineScreen() {
 }
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-  heading: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 22,
-  },
-  title: { fontSize: 32, color: colors["ink"], letterSpacing: -1 },
   label: {
     color: colors["ink-soft"],
     fontSize: 10,

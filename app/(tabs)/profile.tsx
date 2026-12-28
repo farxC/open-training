@@ -1,6 +1,6 @@
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useState } from "react";
-import { ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { ScrollView, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AnalyticsFilters } from "@/components/AnalyticsFilters";
 import { AnalyticsMuscleBreakdown } from "@/components/AnalyticsMuscleBreakdown";
@@ -14,10 +14,9 @@ import { isStrengthCategory, targetKindOf } from "@/data/modalities";
 import { useAnalytics } from "@/hooks/useAnalytics";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { todayISO } from "@/utils/cycle";
-import { useTheme } from "@/theme";
+import { ScreenContainer } from "@/components/ui/ScreenContainer";
 
 export default function ProfileScreen() {
-  const { colors } = useTheme();
   const [showProfile, setShowProfile] = useState(false);
   const { width } = useWindowDimensions();
   const desktop = width >= 960;
@@ -68,32 +67,20 @@ export default function ProfileScreen() {
         contentContainerStyle={{ paddingBottom: 48 }}
         showsVerticalScrollIndicator={false}
       >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            paddingHorizontal: 20,
-            paddingTop: 14,
-            paddingBottom: 20,
-          }}
-        >
-          <Text
-            className="font-display"
-            style={{ color: colors["ink"], fontSize: 32, letterSpacing: -1 }}
-          >
-            Evolução
-          </Text>
-          <IconButton
-            label={showProfile ? "Ocultar perfil" : "Editar perfil"}
-            icon="account-circle-outline"
-            onPress={() => setShowProfile((value) => !value)}
-          />
-        </View>
+        <ScreenContainer
+          title="Evolução"
+          actions={
+            <IconButton
+              label={showProfile ? "Ocultar perfil" : "Editar perfil"}
+              icon="account-circle-outline"
+              onPress={() => setShowProfile((value) => !value)}
+            />
+          }
+        />
         {showProfile && (
           <ProfileHeader profile={profile} onUpdate={updateProfile} />
         )}
-        <View style={{ paddingHorizontal: 20 }}>
+        <ScreenContainer>
           <AnalyticsFilters
             modality={modality}
             granularity={granularity}
@@ -162,7 +149,7 @@ export default function ProfileScreen() {
               />
             </View>
           </View>
-        </View>
+        </ScreenContainer>
       </ScrollView>
     </SafeAreaView>
   );
