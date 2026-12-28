@@ -1,32 +1,30 @@
 import { useEffect, useState } from "react";
-import { AppState, Text, TouchableOpacity, View } from "react-native";
+import { AppState, Pressable, View } from "react-native";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { useTheme } from "@/theme";
+import { Badge } from "@/components/ui/badge";
+import { Text } from "@/components/ui/text";
+import { cn } from "@/lib/utils";
+import { formatStopwatch, spokenStopwatch } from "@/utils/sessionLogging";
 
 const KEEP_AWAKE_TAG = "session-timer";
 
-function formatStopwatch(totalSec: number): string {
-  const h = Math.floor(totalSec / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  const mm = String(m).padStart(2, "0");
-  const ss = String(s).padStart(2, "0");
-  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-}
-
-interface SessionTimerProps {
-  startTime: Date | null;
-  onStart: () => void;
-}
-
-export function SessionTimer({ startTime, onStart }: SessionTimerProps) {
-  const { colors } = useTheme();
+/**
+ * Seconds since `startTime` (0 before it starts), ticking each second and
+ * catching up when the app returns to the foreground. While running it also
+ * keeps the screen awake.
+ */
+export function useSessionClock(startTime: Date | null): number {
   const [elapsedSec, setElapsedSec] = useState(0);
 
   useEffect(() => {
-    if (!startTime) return;
+    if (!startTime) {
+      setElapsedSec(0);
+      return;
+    }
     const compute = () =>
-      setElapsedSec(Math.max(0, Math.floor((Date.now() - startTime.getTime()) / 1000)));
+      setElapsedSec(
+        Math.max(0, Math.floor((Date.now() - startTime.getTime()) / 1000)),
+      );
     compute();
     const interval = setInterval(compute, 1000);
     const subscription = AppState.addEventListener("change", (next) => {
@@ -50,30 +48,53 @@ export function SessionTimer({ startTime, onStart }: SessionTimerProps) {
     };
   }, [startTime]);
 
-  if (!startTime) {
-    return (
-      <TouchableOpacity accessibilityRole="button"
-        className="py-3 rounded-xl items-center bg-brand-500"
-        onPress={onStart}
-        activeOpacity={0.85}
-      >
-        <Text className="font-sans text-brand-ink text-sm font-semibold">Iniciar sessão</Text>
-      </TouchableOpacity>
-    );
-  }
+  return elapsedSec;
+}
 
-  return (
-    <View
-      className="flex-row items-center justify-center py-3 rounded-xl"
-      style={{ gap: 8, borderWidth: 1, borderColor: colors["surface-border"] }}
-    >
-      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors["brand-500"] }} />
+interface Props {
+  running: boolean;
+  elapsedSec: number;
+  /** Starts the clock by hand while it has not started yet. */
+  onStart: () => void;
+}
+
+/**
+ * "● 23:41" once the clock runs; a muted "00:00" before that which starts the
+ * clock when tapped. The seconds are not announced as they change (a role
+ * `timer` is not a live region); the label gives the time when it is read.
+ */
+export function SessionTimerBadge({ running, elapsedSec, onStart }: Props) {
+  const content = (
+    <Badge variant="outline" className="h-8 gap-2 px-3">
+      {running && <View className="h-2 w-2 rounded-full bg-accent-green" />}
       <Text
-        className="text-ink font-display font-semibold"
-        style={{ fontSize: 18, fontVariant: ["tabular-nums"] }}
+        className={cn(
+          "font-data text-sm",
+          running ? "text-ink" : "text-ink-mute",
+        )}
       >
         {formatStopwatch(elapsedSec)}
       </Text>
-    </View>
+    </Badge>
+  );
+  if (running) {
+    return (
+      <View
+        role="timer"
+        aria-label={`Tempo de treino ${spokenStopwatch(elapsedSec)}`}
+      >
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      role="button"
+      aria-label="Iniciar cronômetro"
+      onPress={onStart}
+      hitSlop={8}
+    >
+      {content}
+    </Pressable>
   );
 }

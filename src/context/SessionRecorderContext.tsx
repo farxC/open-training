@@ -29,6 +29,7 @@ export type RecorderAction =
   | { type: "ADD_EXERCISES"; items: StartExercise[] }
   | { type: "REMOVE_EXERCISE"; exerciseId: number }
   | { type: "REORDER_EXERCISES"; orderedExerciseIds: number[] }
+  | { type: "REPLACE_EXERCISE"; fromExerciseId: number; exercise: Exercise }
   | { type: "FINISH" }
   | { type: "DISCARD" };
 
@@ -95,6 +96,21 @@ export function reducer(state: RecorderState, action: RecorderAction): RecorderS
         .filter((e): e is Exercise => e !== undefined);
       return { ...state, selectedExercises: reordered };
     }
+    case "REPLACE_EXERCISE": {
+      // A variation swap keeps the exercise's place in the workout and its plan targets.
+      const targets = { ...state.targetsByExerciseId };
+      if (targets[action.fromExerciseId]) {
+        targets[action.exercise.id] = targets[action.fromExerciseId];
+        delete targets[action.fromExerciseId];
+      }
+      return {
+        ...state,
+        selectedExercises: state.selectedExercises.map((e) =>
+          e.id === action.fromExerciseId ? action.exercise : e
+        ),
+        targetsByExerciseId: targets,
+      };
+    }
     case "FINISH":
     case "DISCARD":
       return initialState;
@@ -117,6 +133,7 @@ interface RecorderContextValue {
   addExercises: (items: StartExercise[]) => void;
   removeExercise: (exerciseId: number) => void;
   reorderExercises: (orderedExerciseIds: number[]) => void;
+  replaceExercise: (fromExerciseId: number, exercise: Exercise) => void;
   finish: () => void;
   discard: () => void;
 }
@@ -163,6 +180,10 @@ export function SessionRecorderProvider({
     dispatch({ type: "REORDER_EXERCISES", orderedExerciseIds });
   }, []);
 
+  const replaceExercise = useCallback((fromExerciseId: number, exercise: Exercise) => {
+    dispatch({ type: "REPLACE_EXERCISE", fromExerciseId, exercise });
+  }, []);
+
   const finish = useCallback(() => {
     dispatch({ type: "FINISH" });
   }, []);
@@ -173,7 +194,7 @@ export function SessionRecorderProvider({
 
   return (
     <SessionRecorderContext.Provider
-      value={{ state, start, startTimer, addExercise, addExercises, removeExercise, reorderExercises, finish, discard }}
+      value={{ state, start, startTimer, addExercise, addExercises, removeExercise, reorderExercises, replaceExercise, finish, discard }}
     >
       {children}
     </SessionRecorderContext.Provider>

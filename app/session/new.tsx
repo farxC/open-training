@@ -1,11 +1,10 @@
-import { useReducer, useState, type ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
   Platform,
   ScrollView,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -15,23 +14,15 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useRoutine } from "@/hooks/useRoutine";
 import { useSessionRecorder } from "@/hooks/useSessionRecorder";
 import { MonthCalendar } from "@/components/MonthCalendar";
-import { PhotoAttachment } from "@/components/PhotoAttachment";
 import { ExercisePickerModal } from "@/components/ExercisePickerModal";
-import { ActionButton } from "@/components/ui/ActionButton";
-import { SetLogger } from "@/components/SetLogger";
-import { DistanceSessionForm } from "@/components/DistanceSessionForm";
-import { SortableExerciseList } from "@/components/SortableExerciseList";
-import { SessionTimer } from "@/components/SessionTimer";
+import { SessionRecording } from "@/components/SessionRecording";
 import { SessionFinishModal } from "@/components/SessionFinishModal";
-import { MuscleSeriesSessionCard } from "@/components/MuscleSeriesSessionCard";
 import { ModalityCardGrid } from "@/components/ModalityCardGrid";
 import {
   formatDistanceValue,
   formatEffort,
   isDistanceModality,
-  isStrengthCategory,
   modalityConfig,
-  modalityLabel,
 } from "@/data/modalities";
 import {
   getExercises,
@@ -40,12 +31,10 @@ import {
   getSessionPhotos,
   addSessionPhoto,
   removeSessionPhoto,
-  getMuscleSeriesForSession,
   getSetsBySession,
 } from "@/db/queries";
-import { confirmAction, notify } from "@/components/AppModal";
+import { notify } from "@/components/AppModal";
 import { dateToISO, todayISO } from "@/utils/cycle";
-import { toMuscleSeriesRows } from "@/utils/analyticsAgg";
 import type {
   Exercise,
   Modality,
@@ -117,7 +106,6 @@ export default function NewSessionScreen() {
     initialSplit && initialEntry?.unit
       ? r.resolvedTargetsForUnit(initialEntry.unit, initialSplit, todayISO())
       : undefined;
-  const [showSessionInfo, setShowSessionInfo] = useState(false);
 
   // A leftover session from a previous "New session" attempt that got dismissed
   // without hitting Cancelar/Descartar (e.g. modal swipe-down) stays alive in
@@ -159,7 +147,6 @@ export default function NewSessionScreen() {
   >(initialTargets?.exercises ?? []);
 
   const [name, setName] = useState(() => resumedSession?.name ?? "");
-  const [nameFocused, setNameFocused] = useState(false);
   const [notes, setNotes] = useState(() => resumedSession?.notes ?? "");
   const [photos, setPhotos] = useState<SessionPhoto[]>(() =>
     recorder.sessionId != null ? getSessionPhotos(recorder.sessionId) : [],
@@ -168,21 +155,8 @@ export default function NewSessionScreen() {
   const [finishModalVisible, setFinishModalVisible] = useState(false);
   const [finishInitialDuration, setFinishInitialDuration] = useState(0);
 
-  // Sets are persisted straight to SQLite by SetLogger/DistanceSessionForm (not the
-  // recorder reducer), so this tick just forces a re-render to pick up the
-  // latest getMuscleSeriesForSession() read after each mutation.
-  const [, bumpSetsTick] = useReducer((c: number) => c + 1, 0);
-  const muscleSeries =
-    recorder.sessionId != null
-      ? toMuscleSeriesRows(getMuscleSeriesForSession(recorder.sessionId))
-      : [];
-
   const split =
     splitId != null ? (r.splits.find((s) => s.id === splitId) ?? null) : null;
-
-  // Distance sessions carry exactly one auto-provisioned exercise (see goToDetails).
-  // Read it defensively — the details step must still render if seeding found nothing.
-  const distanceExercise = recorder.selectedExercises[0] ?? null;
 
   // The details step *is* the recording screen now — there's no separate page to hop
   // to just to add exercises. Reaching it lazily creates the live session (once) so
@@ -360,6 +334,8 @@ export default function NewSessionScreen() {
 
   const confirmDate = (newDate: string) => {
     setDate(newDate);
+    if (recorder.sessionId != null)
+      updateSession(recorder.sessionId, { date: newDate });
     setDateModalVisible(false);
     if (split) applyEntryForSplit(split, newDate);
     if (step === "changeUnit" || step === "resolvedDay") setStep("resolvedDay");
@@ -399,25 +375,8 @@ export default function NewSessionScreen() {
   };
 
   const handleDiscard = () => {
-    const hasData =
-      recorder.selectedExercises.length > 0 ||
-      notes.trim().length > 0 ||
-      photos.length > 0 ||
-      name.trim().length > 0;
-    if (!hasData) {
-      if (recorder.sessionId != null) recorder.discardSession();
-      router.replace("/");
-      return;
-    }
-    confirmAction(
-      "Descartar sessão?",
-      "Os dados serão perdidos.",
-      "Descartar",
-      () => {
-        recorder.discardSession();
-        router.replace("/");
-      },
-    );
+    if (recorder.sessionId != null) recorder.discardSession();
+    router.replace("/");
   };
 
   const goBack = () => {
@@ -427,16 +386,98 @@ export default function NewSessionScreen() {
     else if (step === "changeUnit") setStep("resolvedDay");
   };
 
-  const stepTitle: Record<Step, string> = {
+  const stepTitle: Record<Exclude<Step, "details">, string> = {
     modality: "Nova sessão",
     splitChoice: "Escolher split",
     resolvedDay: formatDatePill(date),
     changeUnit: "Trocar dia",
-    details: "Registrar treino",
   };
 
-  const showIndicator = step !== "modality" && step !== "details";
+  const showIndicator = step !== "modality";
   const indicatorPosition = step === "changeUnit" ? "resolvedDay" : step;
+
+  const sharedModals = (
+    <>
+      <ExercisePickerModal
+        visible={pickerVisible}
+        modality={modality}
+        excludeExerciseIds={recorder.selectedExercises.map((e) => e.id)}
+        onConfirm={(exs) => recorder.addExercisesToSession(exs)}
+        onClose={() => setPickerVisible(false)}
+      />
+
+      <SessionFinishModal
+        visible={finishModalVisible}
+        initialDurationSec={finishInitialDuration}
+        onCancel={() => setFinishModalVisible(false)}
+        onConfirm={handleConfirmFinish}
+      />
+
+      <Modal
+        visible={dateModalVisible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setDateModalVisible(false)}
+      >
+        <SafeAreaView className="flex-1 bg-surface">
+          <View className="flex-row items-center px-4 py-3">
+            <Text
+              className="text-ink font-display font-semibold text-2xl flex-1"
+              style={{ letterSpacing: -0.4 }}
+            >
+              Data da sessão
+            </Text>
+            <TouchableOpacity accessibilityRole="button" onPress={() => setDateModalVisible(false)}>
+              <Text className="font-sans text-ink-soft text-base">
+                Cancelar
+              </Text>
+            </TouchableOpacity>
+          </View>
+          <View className="px-4">
+            <MonthCalendar
+              monthDate={dateModalMonth}
+              onMonthChange={setDateModalMonth}
+              selectedDate={date}
+              onSelectDate={confirmDate}
+            />
+            <TouchableOpacity accessibilityRole="button"
+              className="mt-4 py-3 rounded-xl items-center bg-brand-500"
+              onPress={() => confirmDate(dateToISO(new Date()))}
+            >
+              <Text className="font-sans text-brand-ink text-sm font-semibold">
+                Usar hoje
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      </Modal>
+    </>
+  );
+
+  if (step === "details") {
+    return (
+      <View className="flex-1 bg-surface">
+        <SessionRecording
+          modality={modality}
+          date={date}
+          split={split}
+          unit={resolvedUnit}
+          name={name}
+          onNameChange={handleNameChange}
+          notes={notes}
+          onNotesChange={setNotes}
+          photos={photos}
+          onAddPhoto={handleAddPhoto}
+          onRemovePhoto={handleRemovePhoto}
+          onChangeDate={() => setDateModalVisible(true)}
+          onOpenPicker={() => setPickerVisible(true)}
+          onDiscard={handleDiscard}
+          onFinish={handleFinish}
+        />
+        {sharedModals}
+      </View>
+    );
+  }
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
@@ -450,7 +491,7 @@ export default function NewSessionScreen() {
           >
             {stepTitle[step]}
           </Text>
-          {step !== "modality" && step !== "details" && (
+          {step !== "modality" && (
             <TouchableOpacity accessibilityRole="button"
               className="px-2.5 py-1.5 rounded-full flex-row items-center"
               style={{ backgroundColor: colors["surface-elevated"], gap: 4 }}
@@ -466,15 +507,9 @@ export default function NewSessionScreen() {
               </Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity accessibilityRole="button"
-            onPress={step === "details" ? handleDiscard : goBack}
-          >
+          <TouchableOpacity accessibilityRole="button" onPress={goBack}>
             <Text className="font-sans text-ink-soft text-base">
-              {step === "modality"
-                ? "Cancelar"
-                : step === "details"
-                  ? "Descartar"
-                  : "Voltar"}
+              {step === "modality" ? "Cancelar" : "Voltar"}
             </Text>
           </TouchableOpacity>
         </View>
@@ -747,263 +782,11 @@ export default function NewSessionScreen() {
               </>
             )}
 
-            {step === "details" && (
-              <View>
-                <View style={{ marginBottom: 16 }}>
-                  <SessionTimer
-                    startTime={recorder.startTime}
-                    onStart={recorder.startTimer}
-                  />
-                </View>
-
-                {/* Compact modality context — was the big centered icon+badge, now tucked in the corner */}
-                <View className="flex-row items-center mb-6" style={{ gap: 8 }}>
-                  <View
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 15,
-                      backgroundColor: colors["surface-elevated"],
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <MaterialCommunityIcons
-                      name="notebook-outline"
-                      size={15}
-                      color={colors["ink"]}
-                    />
-                  </View>
-                  <Text className="font-sans text-ink-soft text-xs font-medium">
-                    {modalityLabel(modality)}
-                    {split ? ` · ${split.name}` : " · livre"}
-                    {resolvedUnit ? ` · ${resolvedUnit.label}` : ""}
-                    {` · ${formatDatePill(date) === "Hoje" ? "hoje" : formatDatePill(date)}`}
-                  </Text>
-                </View>
-
-                {/* A distance session is the activity itself — one auto-provisioned
-                    exercise, nothing to pick, reorder or remove — so it gets a plain
-                    form instead of the strength exercise list. */}
-                {isDistanceModality(modality) ? (
-                  distanceExercise && (
-                    <DistanceSessionForm
-                      sessionId={recorder.sessionId!}
-                      exerciseId={distanceExercise.id}
-                      modality={modality}
-                      targets={
-                        recorder.targetsByExerciseId[distanceExercise.id]
-                      }
-                      onSetsChanged={bumpSetsTick}
-                    />
-                  )
-                ) : (
-                  <>
-                    <Text
-                      className="font-sans text-ink-mute"
-                      style={{
-                        fontSize: 10,
-                        fontWeight: "700",
-                        letterSpacing: 1.2,
-                        marginBottom: 10,
-                      }}
-                    >
-                      EXERCÍCIOS
-                      {recorder.selectedExercises.length > 0
-                        ? ` · ${recorder.selectedExercises.length}`
-                        : ""}
-                    </Text>
-
-                    <SortableExerciseList
-                      data={recorder.selectedExercises}
-                      keyExtractor={(exercise) => String(exercise.id)}
-                      onReorder={(reordered) =>
-                        recorder.reorderExercisesInSession(
-                          reordered.map((e) => e.id),
-                        )
-                      }
-                      renderItem={({
-                        item: exercise,
-                        index,
-                        dragHandleIcon,
-                        DragHandle,
-                      }) => (
-                        <SetLogger
-                          exerciseId={exercise.id}
-                          exerciseName={exercise.name}
-                          sessionId={recorder.sessionId!}
-                          targets={recorder.targetsByExerciseId[exercise.id]}
-                          onRemoveExercise={() =>
-                            recorder.removeExerciseFromSession(exercise.id)
-                          }
-                          dragHandleIcon={dragHandleIcon}
-                          DragHandle={DragHandle}
-                          index={index}
-                          onSetsChanged={bumpSetsTick}
-                        />
-                      )}
-                    />
-
-                    <TouchableOpacity accessibilityRole="button"
-                      className="py-3 rounded-xl items-center mb-6"
-                      style={{
-                        borderWidth: 1,
-                        borderColor: colors["surface-border"],
-                        borderStyle: "dashed",
-                      }}
-                      onPress={() => setPickerVisible(true)}
-                    >
-                      <Text className="font-sans text-ink text-sm font-medium">
-                        + Adicionar exercícios
-                      </Text>
-                    </TouchableOpacity>
-                  </>
-                )}
-
-                {isStrengthCategory(modality) && muscleSeries.length > 0 && (
-                  <View style={{ marginBottom: 16 }}>
-                    <MuscleSeriesSessionCard data={muscleSeries} />
-                  </View>
-                )}
-                <ActionButton
-                  label={
-                    showSessionInfo
-                      ? "Ocultar informações da sessão"
-                      : "Nome e fotos da sessão"
-                  }
-                  icon="pencil-outline"
-                  variant="ghost"
-                  onPress={() => setShowSessionInfo((value) => !value)}
-                />
-                {showSessionInfo && (
-                  <View style={{ marginTop: 16 }}>
-                    <View style={{ alignItems: "center" }}>
-                      <Text
-                        className="font-sans text-ink-mute text-center"
-                        style={{
-                          fontSize: 10,
-                          fontWeight: "700",
-                          letterSpacing: 1.2,
-                          marginBottom: 5,
-                        }}
-                      >
-                        NOME DA SESSÃO
-                      </Text>
-                      <TextInput
-                        value={name}
-                        onChangeText={handleNameChange}
-                        onFocus={() => setNameFocused(true)}
-                        onBlur={() => setNameFocused(false)}
-                        placeholder="Ex.: Treino de pernas pesado"
-                        placeholderTextColor={colors["ink-faint"]}
-                        className="font-display text-ink text-center"
-                        style={{
-                          width: "100%",
-                          fontSize: 16,
-                          fontWeight: "600",
-                          letterSpacing: -0.1,
-                          paddingVertical: 5,
-                          marginBottom: 3,
-                          borderBottomWidth: 1.5,
-                          borderBottomColor: nameFocused
-                            ? colors["ink"]
-                            : colors["surface-border"],
-                        }}
-                      />
-                      <Text
-                        className="font-sans text-ink-faint text-center italic"
-                        style={{ fontSize: 11, marginBottom: 20 }}
-                      >
-                        opcional
-                      </Text>
-                    </View>
-
-                    <View style={{ marginBottom: 16 }}>
-                      <PhotoAttachment
-                        photos={photos.map((p) => ({ id: p.id, uri: p.uri }))}
-                        onAdd={handleAddPhoto}
-                        onRemove={handleRemovePhoto}
-                      />
-                    </View>
-                  </View>
-                )}
-
-                <TextInput
-                  value={notes}
-                  onChangeText={setNotes}
-                  placeholder="Observações (opcional)"
-                  placeholderTextColor={colors["ink-faint"]}
-                  multiline
-                  numberOfLines={3}
-                  textAlignVertical="top"
-                  className="font-sans bg-surface-elevated text-ink rounded-xl px-4 py-3 mb-6"
-                  style={{ borderWidth: 1, borderColor: colors["surface-border"] }}
-                />
-
-                <ActionButton
-                  label="Concluir treino"
-                  icon="check"
-                  onPress={handleFinish}
-                />
-              </View>
-            )}
           </ScrollView>
         </KeyboardAvoidingView>
       </View>
 
-      <ExercisePickerModal
-        visible={pickerVisible}
-        modality={modality}
-        excludeExerciseIds={recorder.selectedExercises.map((e) => e.id)}
-        onConfirm={(exs) => recorder.addExercisesToSession(exs)}
-        onClose={() => setPickerVisible(false)}
-      />
-
-      <SessionFinishModal
-        visible={finishModalVisible}
-        initialDurationSec={finishInitialDuration}
-        onCancel={() => setFinishModalVisible(false)}
-        onConfirm={handleConfirmFinish}
-      />
-
-      <Modal
-        visible={dateModalVisible}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setDateModalVisible(false)}
-      >
-        <SafeAreaView className="flex-1 bg-surface">
-          <View className="flex-row items-center px-4 py-3">
-            <Text
-              className="text-ink font-display font-semibold text-2xl flex-1"
-              style={{ letterSpacing: -0.4 }}
-            >
-              Data da sessão
-            </Text>
-            <TouchableOpacity accessibilityRole="button" onPress={() => setDateModalVisible(false)}>
-              <Text className="font-sans text-ink-soft text-base">
-                Cancelar
-              </Text>
-            </TouchableOpacity>
-          </View>
-          <View className="px-4">
-            <MonthCalendar
-              monthDate={dateModalMonth}
-              onMonthChange={setDateModalMonth}
-              selectedDate={date}
-              onSelectDate={confirmDate}
-            />
-            <TouchableOpacity accessibilityRole="button"
-              className="mt-4 py-3 rounded-xl items-center bg-brand-500"
-              onPress={() => confirmDate(dateToISO(new Date()))}
-            >
-              <Text className="font-sans text-brand-ink text-sm font-semibold">
-                Usar hoje
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </SafeAreaView>
-      </Modal>
+      {sharedModals}
     </SafeAreaView>
   );
 }

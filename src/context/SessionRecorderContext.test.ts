@@ -66,3 +66,20 @@ describe("SessionRecorderContext reducer — REORDER_EXERCISES", () => {
     expect(next.isRecording).toBe(state.isRecording);
   });
 });
+
+describe("SessionRecorderContext reducer — REPLACE_EXERCISE", () => {
+  it("swaps in place and carries the plan targets over", () => {
+    const a = makeExercise(1, "A");
+    const b = makeExercise(2, "B");
+    const b2 = makeExercise(5, "B variation");
+    const targets = { id: 9, exercise_id: 2 } as unknown as RecorderState["targetsByExerciseId"][number];
+    const state: RecorderState = {
+      ...baseState,
+      selectedExercises: [a, b],
+      targetsByExerciseId: { 2: targets },
+    };
+    const next = reducer(state, { type: "REPLACE_EXERCISE", fromExerciseId: 2, exercise: b2 });
+    expect(next.selectedExercises.map((e) => e.id)).toEqual([1, 5]);
+    expect(next.targetsByExerciseId).toEqual({ 5: targets });
+  });
+});

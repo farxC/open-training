@@ -13,6 +13,8 @@ import {
   removeSessionExercise,
   reorderSessionExercises,
   resolveDefaultExercise,
+  getSessionExercise,
+  swapSessionExerciseVariation,
   getExerciseById,
 } from "@/db/queries";
 import type { Exercise, Modality, RoutineUnitExercise, WorkoutSet } from "@/types";
@@ -26,6 +28,7 @@ export function useSessionRecorder() {
     addExercises,
     removeExercise,
     reorderExercises,
+    replaceExercise,
     finish,
     discard,
   } = useRecorderContext();
@@ -110,6 +113,18 @@ export function useSessionRecorder() {
     [reorderExercises, state.sessionId]
   );
 
+  /** Swaps the logged variation in place: saved sets move to the new exercise. */
+  const swapExerciseVariation = useCallback(
+    (fromExerciseId: number, exercise: Exercise) => {
+      if (!state.sessionId) return;
+      const current = getSessionExercise(state.sessionId, fromExerciseId);
+      if (!current) return;
+      swapSessionExerciseVariation(current.id, exercise.id);
+      replaceExercise(fromExerciseId, exercise);
+    },
+    [state.sessionId, replaceExercise]
+  );
+
   const addSetToSession = useCallback(
     (exerciseId: number, setData: { reps: number; weight_kg: number; rpe?: number; notes?: string }) => {
       if (!state.sessionId) return;
@@ -180,6 +195,7 @@ export function useSessionRecorder() {
     addExercisesToSession,
     removeExerciseFromSession,
     reorderExercisesInSession,
+    swapExerciseVariation,
     addSetToSession,
     updateSetInSession,
     removeSetFromSession,
