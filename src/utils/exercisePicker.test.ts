@@ -6,6 +6,7 @@ import {
   equipmentChoices,
   exerciseMeta,
   normalizeSearch,
+  primaryGroupLabel,
   primaryMuscleGroup,
   resultsLabel,
   type PickerFilters,
@@ -50,6 +51,21 @@ describe("primaryMuscleGroup", () => {
     expect(primaryMuscleGroup(ex("Supino", [["triceps", 0.5], ["chest", 1]]))).toBe("chest");
     expect(primaryMuscleGroup(ex("Agachamento", [["legs", 1], ["glutes", 1], ["core", 1]]))).toBe("legs");
     expect(primaryMuscleGroup(ex("Corrida", []))).toBeNull();
+  });
+});
+
+describe("a squat seeded legs, glutes, core at 1x (E2E: it filed under Core)", () => {
+  // getExercises hands the groups over in seed order, so legs comes first.
+  const squat = ex("Barbell Back Squat", [["legs", 1], ["glutes", 1], ["core", 1]]);
+  const rows = (chip: PickerFilters["chip"]) => buildPickerRows([squat], { ...base, search: "squat", chip });
+
+  it("is labelled Pernas", () => {
+    expect(primaryGroupLabel(squat)).toBe("Pernas");
+  });
+
+  it("is found by the Pernas chip and not by the Core chip", () => {
+    expect(rows("legs").count).toBe(1);
+    expect(rows("core").count).toBe(0);
   });
 });
 

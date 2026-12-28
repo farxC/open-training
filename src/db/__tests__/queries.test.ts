@@ -875,6 +875,29 @@ describe("getStrengthRecords muscle groups", () => {
   });
 });
 
+describe("getExercises muscle group order", () => {
+  // Regression (E2E): the groups came back alphabetically (the index order), so a
+  // squat seeded legs/glutes/core, all at 1x, filed under "Core" in the picker, in
+  // the finish summary and in "Repetir último", and the Pernas chip missed it.
+  it("lists an exercise's groups in the order it was created with", () => {
+    const squat = createExercise({
+      name: "Barbell Back Squat", muscle_groups: ["legs", "glutes", "core"],
+      equipment: "barbell", type: "compound", modality: "musculacao", is_custom: 0,
+    });
+    createExercise({
+      name: "Bench", muscle_groups: ["triceps", "chest"],
+      equipment: "barbell", type: "compound", modality: "musculacao", is_custom: 0,
+    });
+    const listed = getExercises();
+    expect(listed.find((e) => e.id === squat.id)!.muscle_groups.map((g) => g.muscle_group)).toEqual([
+      "legs", "glutes", "core",
+    ]);
+    expect(listed.find((e) => e.name === "Bench")!.muscle_groups.map((g) => g.muscle_group)).toEqual([
+      "triceps", "chest",
+    ]);
+  });
+});
+
 describe("getExerciseDailyMaxes", () => {
   function benchPress() {
     return createExercise({

@@ -493,10 +493,14 @@ export function getExercises(filter?: {
   );
   if (rows.length === 0) return [];
 
-  // Batch-fetch all muscle groups for the returned exercises — no N+1.
+  // Batch-fetch all muscle groups for the returned exercises — no N+1. In insertion
+  // order (rowid): the first group listed is the tie-break for an exercise's primary
+  // group, the same one getStrengthRecords picks. Without it SQLite reads the
+  // (exercise_id, muscle_group) index, i.e. alphabetically, and a squat became "Core".
   const ids = rows.map((r) => r.id);
   const mgRows = db.getAllSync<{ exercise_id: number; muscle_group: string; counting_factor: number }>(
-    `SELECT exercise_id, muscle_group, counting_factor FROM exercise_muscle_groups WHERE exercise_id IN (${ids.map(() => "?").join(",")})`,
+    `SELECT exercise_id, muscle_group, counting_factor FROM exercise_muscle_groups WHERE exercise_id IN (${ids.map(() => "?").join(",")})
+     ORDER BY exercise_id, rowid`,
     ids
   );
   const groupsByExerciseId = new Map<number, ExerciseMuscleGroup[]>();
