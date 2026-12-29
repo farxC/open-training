@@ -7,7 +7,7 @@ import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { useNewSessionSheet } from "@/context/NewSessionSheetContext";
 import { useRecorderContext } from "@/context/SessionRecorderContext";
-import { getExerciseById, getLastStrengthSession } from "@/db/queries";
+import { getExerciseById, getLastStrengthSession, getSessionById } from "@/db/queries";
 import type { HistoryData } from "@/hooks/useHistoryData";
 import { useRegisterWorkout } from "@/hooks/useRegisterWorkout";
 import type { useRoutine } from "@/hooks/useRoutine";
@@ -59,8 +59,18 @@ export function useHistoryToday({ routine, sessions, history }: TodayProps) {
   const entry = entries[0];
 
   const liveRow = recorder.isRecording ? sessions.find((s) => s.id === recorder.sessionId) : undefined;
-  const unitLabelOf = (s: SessionSummary) =>
-    s.split_id == null ? undefined : routine.unitsBySplit[s.split_id]?.find((u) => u.id === s.unit_id)?.label;
+  // A workout without sets is not in `sessions` yet (`getSessions` leaves it out), so the
+  // name comes from the recorder (split day) and the row itself (the name the user gave).
+  const liveName = useMemo(
+    () => (recorder.isRecording && recorder.sessionId != null ? getSessionById(recorder.sessionId)?.name : null),
+    // `sessions` is only a trigger: the name is re-read when the screen refocuses.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [recorder.isRecording, recorder.sessionId, sessions],
+  );
+  const liveUnitLabel =
+    recorder.splitId == null || recorder.unitId == null
+      ? undefined
+      : routine.unitsBySplit[recorder.splitId]?.find((u) => u.id === recorder.unitId)?.label;
 
   const noSplit = routine.splits.length === 0;
   // `sessions` is only a trigger: the list is re-read when the screen refocuses.
@@ -79,9 +89,9 @@ export function useHistoryToday({ routine, sessions, history }: TodayProps) {
     recording: recorder.isRecording
       ? {
           title: sessionDisplayName({
-            name: liveRow?.name,
-            modality: liveRow?.modality ?? "musculacao",
-            unitLabel: liveRow ? unitLabelOf(liveRow) : undefined,
+            name: liveRow?.name ?? liveName,
+            modality: liveRow?.modality ?? recorder.modality,
+            unitLabel: liveUnitLabel,
             groupLabels: liveRow
               ? (history.groupLabelsBySession.get(liveRow.id) ?? [])
               : recorder.selectedExercises.map(primaryGroupLabel),
