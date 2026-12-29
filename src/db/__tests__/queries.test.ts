@@ -41,6 +41,7 @@ import {
   getStrengthMaxBefore,
   getLastStrengthSession,
   getSessions,
+  getSessionGroupBreakdown,
   getSessionDatesByModality,
   updateSession,
   addSessionPhoto,
@@ -1504,6 +1505,136 @@ describe("session logging queries", () => {
 
       expect(getLastStrengthSession()?.session_id).toBe(lifted);
       expect(getLastStrengthSession(lifted)).toBeNull();
+    });
+  });
+});
+
+describe("history overview queries", () => {
+  function strength(name: string, groups: Parameters<typeof createExercise>[0]["muscle_groups"]) {
+    return createExercise({
+      name, muscle_groups: groups,
+      equipment: "barbell", type: "compound", modality: "musculacao", is_custom: 0,
+    });
+  }
+  function log(sessionId: number, exerciseId: number, setNumber: number, weightKg = 50) {
+    return addSet({
+      session_id: sessionId, exercise_id: exerciseId, set_number: setNumber, reps: 8,
+      weight_kg: weightKg, rpe: null, rir: null, notes: null,
+      distance_km: null, duration_sec: null, pace_sec: null, failure: 0,
+    });
+  }
+
+  describe("getSessions set count and duration", () => {
+    it("is 0 sets for a strength workout saved without any", () => {
+      const id = createSession("2026-03-02", { modality: "musculacao" });
+      updateSession(id, { end_time: "2026-03-02T10:00:00.000Z", duration_seconds: 2700 });
+      const row = getSessions().find((s) => s.id === id);
+      expect(row?.set_count).toBe(0);
+      expect(row?.total_set_duration_sec).toBeNull();
+    });
+
+    it("counts every set once and sums the part durations of a run", () => {
+      const bench = strength("Supino", ["chest"]);
+      const lifted = createSession("2026-03-01");
+      log(lifted, bench.id, 1);
+      log(lifted, bench.id, 2);
+      log(lifted, strength("Remada", ["back"]).id, 1);
+
+      const run = createExercise({
+        name: "Corrida livre", muscle_groups: [],
+        equipment: "bodyweight", type: "compound", modality: "corrida", is_custom: 0,
+      });
+      const ran = createSession("2026-03-05", { modality: "corrida" });
+      for (const [n, km, sec] of [[1, 2, 720], [2, 3, 1080]]) {
+        addSet({
+          session_id: ran, exercise_id: run.id, set_number: n, reps: 0, weight_kg: 0,
+          rpe: null, rir: null, notes: null, distance_km: km, duration_sec: sec, pace_sec: 360, failure: 0,
+        });
+      }
+
+      const rows = getSessions();
+      expect(rows.find((s) => s.id === lifted)?.set_count).toBe(3);
+      const runRow = rows.find((s) => s.id === ran);
+      expect(runRow?.set_count).toBe(2);
+      expect(runRow?.total_set_duration_sec).toBe(1800);
+      expect(runRow?.total_distance_km).toBe(5);
+    });
+  });
+
+  describe("getSessionGroupBreakdown", () => {
+    it("counts each set once, under the exercise's primary group", () => {
+      // Seeded exercises carry every group at 1x: the first listed is the primary one.
+      const squat = strength("Agachamento", ["legs", "glutes", "core"]);
+      const bench = strength("Supino", ["chest", "triceps"]);
+      updateExerciseMuscleGroups(bench.id, [
+        { muscle_group: "triceps", counting_factor: 0.5 },
+        { muscle_group: "chest", counting_factor: 1 },
+      ]);
+      const id = createSession("2026-03-02");
+      log(id, squat.id, 1);
+      log(id, bench.id, 1);
+      log(id, bench.id, 2);
+
+      const rows = getSessionGroupBreakdown().filter((r) => r.session_id === id);
+      expect(rows).toEqual([
+        { session_id: id, muscle_group: "legs", set_count: 1, first_order: 0 },
+        { session_id: id, muscle_group: "chest", set_count: 2, first_order: 1 },
+      ]);
+    });
+
+    it("merges exercises of the same group and keeps the earliest order", () => {
+      const bench = strength("Supino", ["chest"]);
+      const squat = strength("Agachamento", ["legs"]);
+      const fly = strength("Crucifixo", ["chest"]);
+      const id = createSession("2026-03-02");
+      log(id, bench.id, 1);
+      log(id, squat.id, 1);
+      log(id, fly.id, 1);
+      log(id, fly.id, 2);
+
+      const rows = getSessionGroupBreakdown().filter((r) => r.session_id === id);
+      expect(rows).toEqual([
+        { session_id: id, muscle_group: "chest", set_count: 3, first_order: 0 },
+        { session_id: id, muscle_group: "legs", set_count: 1, first_order: 1 },
+      ]);
+    });
+
+    it("keeps a group whose exercise has no set yet, with 0 sets", () => {
+      const bench = strength("Supino", ["chest"]);
+      const id = createSession("2026-03-02");
+      addSessionExercise(id, bench.id);
+      expect(getSessionGroupBreakdown()).toEqual([
+        { session_id: id, muscle_group: "chest", set_count: 0, first_order: 0 },
+      ]);
+    });
+
+    it("leaves out distance exercises and answers for every session in one call", () => {
+      const run = createExercise({
+        name: "Corrida livre", muscle_groups: [],
+        equipment: "bodyweight", type: "compound", modality: "corrida", is_custom: 0,
+      });
+      const ran = createSession("2026-03-01", { modality: "corrida" });
+      addSet({
+        session_id: ran, exercise_id: run.id, set_number: 1, reps: 0, weight_kg: 0,
+        rpe: null, rir: null, notes: null, distance_km: 5, duration_sec: 1500, pace_sec: 300, failure: 0,
+      });
+      const bench = strength("Supino", ["chest"]);
+      const a = createSession("2026-03-02");
+      const b = createSession("2026-03-03");
+      log(a, bench.id, 1);
+      log(b, bench.id, 1);
+      log(b, bench.id, 2);
+
+      const rows = getSessionGroupBreakdown();
+      expect(rows.map((r) => [r.session_id, r.set_count])).toEqual([[a, 1], [b, 2]]);
+    });
+
+    it("reads the session snapshot, not the exercise's current groups", () => {
+      const bench = strength("Supino", ["chest"]);
+      const id = createSession("2026-03-02");
+      log(id, bench.id, 1);
+      updateExerciseMuscleGroups(bench.id, [{ muscle_group: "shoulders", counting_factor: 1 }]);
+      expect(getSessionGroupBreakdown().map((r) => r.muscle_group)).toEqual(["chest"]);
     });
   });
 });
