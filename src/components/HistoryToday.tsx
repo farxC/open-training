@@ -167,7 +167,10 @@ export function useHistoryToday({ routine, sessions, history }: TodayProps) {
 
 type TodayState = ReturnType<typeof useHistoryToday>;
 
-/** The "Hoje" block of the desktop side column. */
+/**
+ * The "Hoje" block of the desktop side column. Every action is 44 px tall (the
+ * Button's `sm:` heights are 32/36, and hitSlop does nothing on web).
+ */
 export function HistoryTodayCard({ model, error, act, openSheet, openRoutine }: TodayState) {
   return (
     <Card className="gap-3 px-4 py-4 shadow-none">
@@ -193,7 +196,7 @@ export function HistoryTodayCard({ model, error, act, openSheet, openRoutine }: 
       {model.action && (
         <Button
           variant={model.action.primary ? "default" : "outline"}
-          className="w-full"
+          className="h-11 w-full sm:h-11"
           accessibilityLabel={model.action.a11yLabel}
           onPress={() => act(model.action!)}
         >
@@ -207,14 +210,14 @@ export function HistoryTodayCard({ model, error, act, openSheet, openRoutine }: 
         </Text>
       )}
       {model.morePlanned > 0 && (
-        <Button variant="ghost" size="sm" className="self-start" onPress={openSheet}>
+        <Button variant="ghost" size="sm" className="h-11 self-start sm:h-11" onPress={openSheet}>
           <Text className="text-ink-mute">
             +{model.morePlanned} previsto{model.morePlanned === 1 ? "" : "s"} ›
           </Text>
         </Button>
       )}
       {model.buildRoutineLink && (
-        <Button variant="ghost" size="sm" className="self-start" onPress={openRoutine}>
+        <Button variant="ghost" size="sm" className="h-11 self-start sm:h-11" onPress={openRoutine}>
           <Text className="text-ink-mute">Montar rotina ›</Text>
         </Button>
       )}
