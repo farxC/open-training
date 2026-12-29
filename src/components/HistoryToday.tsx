@@ -30,6 +30,8 @@ import {
   suggestionDetail,
 } from "@/utils/newSession";
 import { sessionDisplayName } from "@/utils/sessionName";
+import { weekSummaryText } from "@/utils/historyWeek";
+import { WeekStrip, useWeekOverview } from "@/components/HistoryWeek";
 
 type Routine = ReturnType<typeof useRoutine>;
 
@@ -221,3 +223,86 @@ export function HistoryTodayCard({ model, error, act, openSheet, openRoutine }: 
 }
 
 export type { TodayModel };
+
+/**
+ * The compact block of the mobile Histórico: one card, the Hoje row (the whole
+ * row is the target, its carmine "Começar ›" is only visual) and, once there is
+ * history, the week strip. It replaces the side column below 760 px.
+ */
+export function HistoryCompact({
+  routine,
+  sessions,
+  history,
+}: TodayProps & { routine: Routine }) {
+  const today = useHistoryToday({ routine, sessions, history });
+  const overview = useWeekOverview(sessions, todayISO());
+  const { model, error, act, openRoutine } = today;
+  // Without a routine or a past workout the only useful link is to build one.
+  const routineLink = model.kind === "no-split" && model.action?.id === "register";
+  const shortLabel = routineLink ? "Montar rotina" : model.action?.shortLabel;
+  const press = routineLink ? openRoutine : model.action ? () => act(model.action!) : null;
+  const label = routineLink ? "Montar rotina" : model.action?.a11yLabel;
+
+  const content = (
+    <>
+      <View className="min-w-0 flex-1 gap-0.5">
+        <Text className="text-[10px] font-semibold uppercase tracking-widest text-ink-mute">{model.overline}</Text>
+        <View className="flex-row items-center gap-1.5">
+          {model.titleDone && <Icon name="check" size={16} className="text-accent-green" />}
+          <Text className="shrink text-[15px] font-semibold" numberOfLines={1}>
+            {model.title}
+          </Text>
+        </View>
+        {(model.kind === "planned" || model.kind === "recording") && model.detail ? (
+          <Text className="text-xs text-ink-mute" numberOfLines={1}>
+            {model.detail}
+          </Text>
+        ) : null}
+      </View>
+      {shortLabel && (
+        <View aria-hidden className="flex-row items-center gap-0.5">
+          <Text className="text-sm font-semibold text-primary">{shortLabel}</Text>
+          <Icon name="chevron-right" size={18} className="text-primary" />
+        </View>
+      )}
+    </>
+  );
+
+  return (
+    <Card className="mb-5 gap-0 overflow-hidden py-0 shadow-none">
+      {press ? (
+        <Button
+          variant="plain"
+          size="none"
+          className="min-h-14 justify-start gap-3 px-4 py-3"
+          accessibilityLabel={label}
+          onPress={press}
+        >
+          {content}
+        </Button>
+      ) : (
+        <View className="min-h-14 flex-row items-center gap-3 px-4 py-3">{content}</View>
+      )}
+      {error && (
+        <Text role="alert" className="px-4 pb-3 text-sm text-accent-red">
+          {error}
+        </Text>
+      )}
+      {sessions.length > 0 && (
+        <View
+          role="img"
+          aria-label={overview.label}
+          accessibilityLabel={overview.label}
+          className="flex-row items-center gap-3 border-t border-border px-4 py-3"
+        >
+          <View style={{ width: 7 * 14 + 6 * 4 }}>
+            <WeekStrip days={overview.days} label="" size={14} gap={4} decorative />
+          </View>
+          <Text className="flex-1 text-xs text-ink-soft" numberOfLines={1}>
+            {weekSummaryText(overview.totals.sessions, overview.streak)}
+          </Text>
+        </View>
+      )}
+    </Card>
+  );
+}

@@ -41,14 +41,21 @@ export function WeekStrip({
   label,
   size = 28,
   gap = 6,
+  decorative = false,
 }: {
   days: WeekDay[];
   label: string;
   size?: number;
   gap?: number;
+  /** The parent already carries the label: the strip itself is hidden from readers. */
+  decorative?: boolean;
 }) {
   return (
-    <View role="img" aria-label={label} accessibilityLabel={label} className="flex-row" style={{ gap }}>
+    <View
+      {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": label, accessibilityLabel: label })}
+      className="flex-row"
+      style={{ gap }}
+    >
       {days.map((day) => (
         <DayCell key={day.date} day={day} size={size} />
       ))}
