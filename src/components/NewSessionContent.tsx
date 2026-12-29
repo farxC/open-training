@@ -15,10 +15,10 @@ import { cn } from "@/lib/utils";
 import type { Exercise, Modality, RoutineSplit } from "@/types";
 import { dateToISO, todayISO } from "@/utils/cycle";
 import { primaryGroupLabel } from "@/utils/exercisePicker";
+import { sessionDisplayName } from "@/utils/sessionName";
 import {
   dateChipA11yLabel,
   dateChipLabel,
-  groupsTitle,
   programWeekLabel,
   repeatSubtitle,
   shortDate,
@@ -277,7 +277,12 @@ export function NewSessionContent({ variant, onClose, onStarted, onOtherDay, pri
             <Text className="text-sm font-semibold">Repetir último treino</Text>
             <Text className="text-xs text-ink-mute" numberOfLines={1}>
               {repeatSubtitle({
-                groups: groupsTitle(lastExercises.map(primaryGroupLabel)),
+                name: sessionDisplayName({
+                  name: last.name,
+                  modality: last.modality,
+                  unitLabel: last.unit_label,
+                  groupLabels: lastExercises.map(primaryGroupLabel),
+                }),
                 dateISO: last.date,
                 exerciseCount: lastExercises.length,
               })}

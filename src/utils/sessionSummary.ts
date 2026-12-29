@@ -106,11 +106,6 @@ export function spokenDuration(totalSec: number): string {
   return [hours, mins].filter(Boolean).join(" e ");
 }
 
-/** "PEITO & TRÍCEPS" for the dialog header, at most two groups. */
-export function headerGroups(labels: string[]): string {
-  return Array.from(new Set(labels)).slice(0, 2).join(" & ").toUpperCase();
-}
-
 export type FinishSaveStep = "warn-empty" | "need-duration" | "save";
 
 /**

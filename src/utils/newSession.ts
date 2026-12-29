@@ -71,9 +71,9 @@ export function suggestionDetail(exerciseCount: number, weekLabel: string | null
   return [exerciseCountLabel(exerciseCount), weekLabel].filter(Boolean).join(" · ");
 }
 
-/** "Costas & Bíceps · 26/12 · 6 exercícios". */
-export function repeatSubtitle(parts: { groups: string; dateISO: string; exerciseCount: number }): string {
-  return [parts.groups, shortDate(parts.dateISO), exerciseCountLabel(parts.exerciseCount)]
+/** "Dia B · Costas · 26/12 · 6 exercícios": the name is the one the history shows. */
+export function repeatSubtitle(parts: { name: string; dateISO: string; exerciseCount: number }): string {
+  return [parts.name, shortDate(parts.dateISO), exerciseCountLabel(parts.exerciseCount)]
     .filter(Boolean)
     .join(" · ");
 }

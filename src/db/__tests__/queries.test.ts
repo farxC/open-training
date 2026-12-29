@@ -1639,6 +1639,17 @@ describe("history overview queries", () => {
       updateExerciseMuscleGroups(bench.id, [{ muscle_group: "shoulders", counting_factor: 1 }]);
       expect(getSessionGroupBreakdown().map((r) => r.muscle_group)).toEqual(["chest"]);
     });
+
+    it("reads a single session when given its id", () => {
+      const bench = strength("Supino", ["chest"]);
+      const row = strength("Remada", ["back"]);
+      const a = createSession("2026-03-02");
+      const b = createSession("2026-03-03");
+      log(a, bench.id, 1);
+      log(b, row.id, 1);
+      expect(getSessionGroupBreakdown(b).map((r) => [r.session_id, r.muscle_group])).toEqual([[b, "back"]]);
+      expect(getSessionGroupBreakdown(9999)).toEqual([]);
+    });
   });
 });
 

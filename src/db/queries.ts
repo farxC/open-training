@@ -1402,8 +1402,9 @@ export interface SessionGroupCount {
  * Exercises with no group
  * (distance) are left out. A group whose exercises have no sets yet still
  * appears with `set_count` 0, so the session name matches the recording screen.
+ * Pass `sessionId` to read a single session (the detail screen).
  */
-export function getSessionGroupBreakdown(): SessionGroupCount[] {
+export function getSessionGroupBreakdown(sessionId?: number): SessionGroupCount[] {
   return db.getAllSync<SessionGroupCount>(
     `WITH primary_group AS (
        SELECT se.session_id, se.exercise_id, se."order" AS ord,
@@ -1425,6 +1426,7 @@ export function getSessionGroupBreakdown(): SessionGroupCount[] {
                         sm.rowid
                LIMIT 1) AS muscle_group
        FROM session_exercises se
+       WHERE ? IS NULL OR se.session_id = ?
      ),
      set_counts AS (
        SELECT session_id, exercise_id, COUNT(*) AS n
@@ -1441,7 +1443,7 @@ export function getSessionGroupBreakdown(): SessionGroupCount[] {
      WHERE pg.muscle_group IS NOT NULL
      GROUP BY pg.session_id, pg.muscle_group
      ORDER BY pg.session_id, first_order`,
-    []
+    [sessionId ?? null, sessionId ?? null]
   );
 }
 
