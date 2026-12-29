@@ -140,7 +140,9 @@ export function HistoryWeekCard({ overview }: { overview: Overview }) {
       {showDistance && (
         <View className="flex-row items-baseline justify-between gap-2">
           <Text className="text-sm text-ink-soft">Distância</Text>
-          <Text className="font-data text-sm text-ink">{totals.distanceKm.toFixed(1).replace(".", ",")} km</Text>
+          <Text className="font-data text-sm text-ink">
+            {totals.distanceKm > 0 ? `${totals.distanceKm.toFixed(1).replace(".", ",")}\u00A0km` : "—"}
+          </Text>
         </View>
       )}
     </Card>
