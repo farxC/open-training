@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useSessions } from "@/hooks/useSessions";
 import { useRoutine } from "@/hooks/useRoutine";
+import { useHistoryData } from "@/hooks/useHistoryData";
 import { useRecorderContext } from "@/context/SessionRecorderContext";
 import { MODALITIES } from "@/data/modalities";
 import { todayISO } from "@/utils/cycle";
@@ -26,6 +27,8 @@ import type { Modality, SessionSummary } from "@/types";
 import { useTheme, useThemedStyles } from "@/theme";
 import type { ThemeColors } from "@/theme";
 import { pluralize } from "@/utils/plural";
+import { cardBars } from "@/utils/sessionCard";
+import { sessionDisplayName } from "@/utils/sessionName";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
 
 const MONTHS = [
@@ -52,12 +55,15 @@ export default function FeedScreen() {
   const routine = useRoutine();
   const { refreshAll } = routine;
   const { state: recorder } = useRecorderContext();
+  const history = useHistoryData();
+  const refreshHistory = history.refresh;
   const [filter, setFilter] = useState<Modality | null>(null);
   useFocusEffect(
     useCallback(() => {
       refresh();
       refreshAll();
-    }, [refresh, refreshAll]),
+      refreshHistory();
+    }, [refresh, refreshAll, refreshHistory]),
   );
 
   const visible = filter
@@ -179,6 +185,7 @@ export default function FeedScreen() {
                 : routine.unitsBySplit[item.split_id]?.find(
                     (entry) => entry.id === item.unit_id,
                   );
+            const bars = cardBars(history.groupsBySession.get(item.id) ?? []);
             return (
               <>
                 {newMonth && (
@@ -200,7 +207,16 @@ export default function FeedScreen() {
                 )}
                 <SessionCard
                   session={item}
-                  title={unit?.label}
+                  title={sessionDisplayName({
+                    name: item.name,
+                    modality: item.modality,
+                    unitLabel: unit?.label,
+                    groupLabels: history.groupLabelsBySession.get(item.id) ?? [],
+                  })}
+                  recordCount={history.recordCountBySession.get(item.id) ?? 0}
+                  bars={bars.bars}
+                  moreGroups={bars.more}
+                  inProgress={recorder.isRecording && recorder.sessionId === item.id}
                   onPress={() => router.push(`/session/${item.id}`)}
                 />
               </>
