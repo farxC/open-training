@@ -1,6 +1,8 @@
 import { createInMemoryDb } from "./testDb";
 import { CREATE_INDEXES, CREATE_TABLES } from "../schema";
 import type { DbHandle } from "../dbHandle";
+import { sessionRecordEvents } from "../../utils/sessionRecords";
+import { summarizeSession } from "../../utils/sessionSummary";
 
 let mockDb: DbHandle;
 
@@ -42,6 +44,7 @@ import {
   getLastStrengthSession,
   getSessions,
   getSessionGroupBreakdown,
+  getStrengthSessionMaxes,
   getSessionDatesByModality,
   updateSession,
   addSessionPhoto,
@@ -1636,5 +1639,87 @@ describe("history overview queries", () => {
       updateExerciseMuscleGroups(bench.id, [{ muscle_group: "shoulders", counting_factor: 1 }]);
       expect(getSessionGroupBreakdown().map((r) => r.muscle_group)).toEqual(["chest"]);
     });
+  });
+});
+
+describe("getStrengthSessionMaxes", () => {
+  function lift(name: string, modality: Modality = "musculacao") {
+    return createExercise({
+      name, muscle_groups: ["chest"],
+      equipment: "barbell", type: "compound", modality, is_custom: 0,
+    });
+  }
+  function log(sessionId: number, exerciseId: number, setNumber: number, weightKg: number) {
+    return addSet({
+      session_id: sessionId, exercise_id: exerciseId, set_number: setNumber, reps: 8,
+      weight_kg: weightKg, rpe: null, rir: null, notes: null,
+      distance_km: null, duration_sec: null, pace_sec: null, failure: 0,
+    });
+  }
+
+  it("returns the heaviest load per session and exercise, oldest first, ignoring zero loads", () => {
+    const bench = lift("Supino");
+    const squat = lift("Agachamento");
+    const later = createSession("2026-03-08");
+    log(later, bench.id, 1, 90);
+    log(later, bench.id, 2, 85);
+    const earlier = createSession("2026-03-01");
+    log(earlier, bench.id, 1, 80);
+    log(earlier, squat.id, 1, 0);
+
+    const rows = getStrengthSessionMaxes();
+    expect(rows.map((r) => [r.session_id, r.exercise_id, r.max_weight_kg, r.exercise_name])).toEqual([
+      [earlier, bench.id, 80, "Supino"],
+      [later, bench.id, 90, "Supino"],
+    ]);
+    expect(rows[0]).toMatchObject({ date: "2026-03-01", modality: "musculacao" });
+  });
+
+  // SPEC §11.3: the history's record badges must be the finish summary's records.
+  it("finds the same records the finish summary shows for every session", () => {
+    const bench = lift("Supino");
+    const squat = lift("Agachamento");
+    const row = lift("Remada");
+    const walk = lift("Caminhada com colete", "caminhada");
+    const plan: [string, Modality, [exerciseIndex: number, kg: number][]][] = [
+      ["2026-03-01", "musculacao", [[0, 80], [1, 100]]], // debuts
+      ["2026-03-01", "musculacao", [[0, 82.5], [2, 60]]], // same day, later id: bench record, row debut
+      ["2026-03-08", "musculacao", [[0, 82.5], [1, 100]]], // ties: no records
+      ["2026-03-08", "caminhada", [[3, 10]]], // another modality's debut
+      ["2026-03-15", "musculacao", [[0, 85], [1, 102.5], [2, 60]]], // two records and a tie
+      ["2026-03-22", "musculacao", [[0, 70], [1, 90]]], // lighter: none
+      ["2026-03-29", "caminhada", [[3, 12.5]]], // record in the other modality
+      ["2026-03-29", "musculacao", [[2, 62.5], [0, 85.5]]],
+    ];
+    const exercises = [bench, squat, row, walk];
+    const ids: number[] = [];
+    for (const [date, modality, loads] of plan) {
+      const id = createSession(date, { modality });
+      ids.push(id);
+      loads.forEach(([ex, kg], i) => {
+        log(id, exercises[ex].id, i + 1, kg);
+        log(id, exercises[ex].id, i + 2, kg - 5); // a lighter set must not matter
+      });
+    }
+
+    const events = sessionRecordEvents(getStrengthSessionMaxes());
+    let totalRecords = 0;
+    for (const id of ids) {
+      const sets = getSetsBySession(id);
+      const modality = plan[ids.indexOf(id)][1];
+      const maxBefore = getStrengthMaxBefore(id, [...new Set(sets.map((s) => s.exercise_id))], modality);
+      const summary = summarizeSession(sets, maxBefore);
+      totalRecords += summary.records.length;
+      expect(events.recordCountBySession.get(id) ?? 0).toBe(summary.records.length);
+    }
+    expect(totalRecords).toBeGreaterThan(0);
+
+    // The latest-records list is the last of those events per exercise.
+    expect(events.latestRecords.map((r) => [r.name, r.weightKg, r.date])).toEqual([
+      ["Supino", 85.5, "2026-03-29"],
+      ["Remada", 62.5, "2026-03-29"],
+      ["Caminhada com colete", 12.5, "2026-03-29"],
+      ["Agachamento", 102.5, "2026-03-15"],
+    ]);
   });
 });

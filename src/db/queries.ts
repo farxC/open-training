@@ -1631,6 +1631,36 @@ export function getStrengthMaxBefore(
   return result;
 }
 
+export interface StrengthSessionMax {
+  session_id: number;
+  date: string;
+  modality: Modality;
+  exercise_id: number;
+  exercise_name: string;
+  max_weight_kg: number;
+}
+
+/**
+ * The heaviest load of each exercise in each session, oldest first (date, then
+ * session id: the order `getStrengthMaxBefore` calls "before"). One read for the
+ * whole history; `sessionRecordEvents` replays it to find the records. Only
+ * loads above zero count, like the finish summary.
+ */
+export function getStrengthSessionMaxes(): StrengthSessionMax[] {
+  return db.getAllSync<StrengthSessionMax>(
+    `SELECT st.session_id AS session_id, s.date AS date, s.modality AS modality,
+            st.exercise_id AS exercise_id, e.name AS exercise_name,
+            MAX(st.weight_kg) AS max_weight_kg
+     FROM sets st
+     JOIN sessions s ON s.id = st.session_id
+     JOIN exercises e ON e.id = st.exercise_id
+     WHERE st.weight_kg > 0
+     GROUP BY st.session_id, st.exercise_id
+     ORDER BY s.date ASC, st.session_id ASC, st.exercise_id ASC`,
+    []
+  );
+}
+
 /** The most recent date each exercise was logged on, for the picker's "há 5 dias". */
 export function getExerciseLastUsedDates(): Map<number, string> {
   const rows = db.getAllSync<{ exercise_id: number; last_date: string }>(

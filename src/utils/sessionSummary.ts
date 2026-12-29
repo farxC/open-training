@@ -1,4 +1,4 @@
-import { formatDecimal } from "@/utils/sessionLogging";
+import { formatDecimal } from "./sessionLogging";
 
 export interface SummarySet {
   exercise_id: number;
