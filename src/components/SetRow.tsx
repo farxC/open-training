@@ -1,272 +1,271 @@
-import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { Button } from "@/components/ui/button";
-import type { WorkoutSet } from "@/types";
+import { useEffect, useRef } from "react";
+import {
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  TextInput,
+  View,
+} from "react-native";
+import { Icon } from "@/components/ui/icon";
+import { Text } from "@/components/ui/text";
+import { useReduceMotion } from "@/hooks/useReduceMotion";
+import { cn } from "@/lib/utils";
+import {
+  parseDecimal,
+  sanitizeDecimal,
+  setSummary,
+} from "@/utils/sessionLogging";
 import { useTheme } from "@/theme";
 
+export type RowStatus = "pending" | "saving" | "done" | "error";
+
+/** One line of the set table: what is on screen, saved or not. */
+export interface RowDraft {
+  key: string;
+  /** Database id once the set is saved (✓); null while pending. */
+  setId: number | null;
+  weight: string;
+  reps: string;
+  rpe: string;
+  rir: string;
+  failure: boolean;
+  /** Values came from the plan or the previous session; drawn muted until edited. */
+  prefilled: boolean;
+  status: RowStatus;
+}
+
+const focusRing = Platform.select({
+  web: "outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+});
+
 interface Props {
-  set: WorkoutSet;
-  onChange: (
-    patch: Partial<
-      Pick<WorkoutSet, "reps" | "weight_kg" | "rpe" | "rir" | "failure">
-    >,
-  ) => void;
-  onDelete: () => void;
+  draft: RowDraft;
+  /** Row position, 1-based. This is also the set number once checked. */
+  number: number;
+  exerciseName: string;
+  previousText: string;
+  showEffort: boolean;
+  onChange: (patch: Partial<RowDraft>) => void;
+  /** Persist edits of a saved row (blur or toggle). */
+  onCommit: (patch?: Partial<RowDraft>) => void;
+  onToggle: () => void;
 }
 
-// Keeps exactly what the user typed (including a trailing "." or partial decimal)
-// instead of the parsed number, which would otherwise clobber the decimal point
-// on every keystroke of a controlled TextInput.
-function sanitizeDecimalInput(raw: string, maxDecimals: number | null): string {
-  let v = raw.replace(",", ".").replace(/[^0-9.]/g, "");
-  const firstDot = v.indexOf(".");
-  if (firstDot !== -1) {
-    v = v.slice(0, firstDot + 1) + v.slice(firstDot + 1).replace(/\./g, "");
-  }
-  if (maxDecimals === 0) {
-    v = v.split(".")[0];
-  } else if (maxDecimals != null && firstDot !== -1) {
-    const [intPart, decPart] = v.split(".");
-    v = `${intPart}.${decPart.slice(0, maxDecimals)}`;
-  }
-  return v;
-}
-
-export function SetRow({ set, onChange, onDelete }: Props) {
+/**
+ * Nº · Anterior · kg · Reps · Feita. The ✓ is the only thing that saves a set:
+ * a pending row lives on screen only, so a forgotten row never ends up in the
+ * workout.
+ */
+export function SetRow({
+  draft,
+  number,
+  exerciseName,
+  previousText,
+  showEffort,
+  onChange,
+  onCommit,
+  onToggle,
+}: Props) {
   const { colors } = useTheme();
-  const [weightText, setWeightText] = useState(
-    set.weight_kg > 0 ? String(set.weight_kg) : "",
-  );
-  const [repsText, setRepsText] = useState(
-    set.reps > 0 ? String(set.reps) : "",
-  );
-  const [rpeText, setRpeText] = useState(
-    set.rpe != null ? String(set.rpe) : "",
-  );
+  const repsRef = useRef<TextInput>(null);
+  const { status } = draft;
+  const done = status === "done";
+  const saving = status === "saving";
+  const failed = status === "error";
+  const repsValue = parseDecimal(draft.reps);
+  const weightValue = parseDecimal(draft.weight);
+  const canCheck = done || repsValue > 0;
 
-  const handleWeightChange = (raw: string) => {
-    const cleaned = sanitizeDecimalInput(raw, null);
-    setWeightText(cleaned);
-    const n = parseFloat(cleaned);
-    onChange({ weight_kg: isNaN(n) ? 0 : n });
-  };
-
-  const handleRepsChange = (raw: string) => {
-    const cleaned = sanitizeDecimalInput(raw, 1);
-    setRepsText(cleaned);
-    const n = parseFloat(cleaned);
-    onChange({ reps: isNaN(n) ? 0 : n });
-  };
-
-  const handleRpeChange = (raw: string) => {
-    if (raw === "") {
-      setRpeText("");
-      onChange({ rpe: null });
-      return;
+  // The ✓ pops from 0.92 to 1 when a set becomes done. With reduced motion only
+  // the color changes. The first render is not a check, so it does not pop.
+  const reduceMotion = useReduceMotion();
+  const checkScale = useRef(new Animated.Value(1)).current;
+  const wasDone = useRef(done);
+  useEffect(() => {
+    if (done && !wasDone.current && !reduceMotion) {
+      checkScale.setValue(0.92);
+      Animated.timing(checkScale, {
+        toValue: 1,
+        duration: 140,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: Platform.OS !== "web",
+      }).start();
     }
-    const cleaned = sanitizeDecimalInput(raw, 1);
-    setRpeText(cleaned);
-    const n = parseFloat(cleaned);
-    if (!isNaN(n)) onChange({ rpe: n });
-  };
+    wasDone.current = done;
+  }, [done, reduceMotion, checkScale]);
 
-  const [showEffort, setShowEffort] = useState(
-    set.rpe != null || set.rir != null || Boolean(set.failure),
+  const inputClass = cn(
+    "font-data h-11 min-w-0 flex-1 rounded-lg border px-2 text-center text-xl",
+    done ? "border-transparent bg-transparent" : "border-input bg-card",
+    done || !draft.prefilled ? "text-ink" : "text-ink-mute",
+    done && "font-semibold",
+    focusRing,
   );
+
+  const rowLabel = `Série ${number} de ${exerciseName}`;
+  const checkLabel = done
+    ? `${rowLabel}, ${setSummary(weightValue, repsValue)}, feita. Tocar para desmarcar`
+    : canCheck
+      ? `${rowLabel}, ${setSummary(weightValue, repsValue)}, marcar como feita`
+      : `${rowLabel}, marcar como feita. Informe as reps`;
+
   return (
-    <View
-      style={{
-        borderBottomWidth: 1,
-        borderBottomColor: colors["surface-border"],
-        paddingVertical: 10,
-      }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Text
-          className="font-sans"
-          style={{
-            width: 34,
-            textAlign: "center",
-            color: colors["ink-soft"],
-            fontSize: 14,
-          }}
-        >
-          {String(set.set_number).padStart(2, "0")}
-        </Text>
-        <TextInput
-          className="font-sans"
-          accessibilityLabel={`Peso da série ${set.set_number}`}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            minHeight: 48,
-            padding: 10,
-            textAlign: "center",
-            backgroundColor: colors["surface"],
-            borderRadius: 8,
-            borderWidth: 1,
-            borderColor: colors["surface-border"],
-            fontSize: 20,
-            color: colors["ink"],
-          }}
-          value={weightText}
-          placeholder="0"
-          placeholderTextColor={colors["ink-faint"]}
-          keyboardType="decimal-pad"
-          onChangeText={handleWeightChange}
-        />
-        <TextInput
-          className="font-sans"
-          accessibilityLabel={`Repetições da série ${set.set_number}`}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            minHeight: 48,
-            padding: 10,
-            textAlign: "center",
-            backgroundColor: colors["surface"],
-            borderRadius: 8,
-            borderWidth: 1,
-            borderColor: colors["surface-border"],
-            fontSize: 20,
-            color: colors["ink"],
-          }}
-          value={repsText}
-          placeholder="0"
-          placeholderTextColor={colors["ink-faint"]}
-          keyboardType="decimal-pad"
-          onChangeText={handleRepsChange}
-        />
-        <Button
-          variant="plain"
-          size="none"
-          accessibilityLabel={`Excluir série ${set.set_number}`}
-          onPress={onDelete}
-          style={{ width: 36, height: 44, borderRadius: 18 }}
-        >
-          <MaterialCommunityIcons
-            name="trash-can-outline"
-            size={18}
-            color={colors["ink-soft"]}
-          />
-        </Button>
-      </View>
-      <Button
-        variant="plain"
-        size="none"
-        accessibilityLabel={`Esforço da série ${set.set_number}`}
-        accessibilityState={{ expanded: showEffort }}
-        onPress={() => setShowEffort((value) => !value)}
-        className="justify-start"
-        style={{ marginLeft: 44, minHeight: 36, gap: 5 }}
+    <View>
+      <View
+        className={cn(
+          "min-h-[52px] flex-row items-center gap-2 rounded-xl px-2",
+          done && "bg-accent-green-soft",
+        )}
       >
         <Text
-          className="font-sans"
-          style={{ color: colors["ink-soft"], fontSize: 12 }}
+          className={cn(
+            "font-data w-6 text-center text-sm",
+            done ? "text-ink" : "text-ink-mute",
+          )}
         >
-          Esforço{set.rpe != null ? ` · RPE ${set.rpe}` : ""}
-          {set.rir != null ? ` · RIR ${set.rir}` : ""}
-          {set.failure ? " · Falha" : ""}
+          {number}
         </Text>
-        <MaterialCommunityIcons
-          name={showEffort ? "chevron-up" : "chevron-down"}
-          size={16}
-          color={colors["ink-soft"]}
-        />
-      </Button>
-      {showEffort && (
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 10,
-            marginLeft: 44,
-            paddingBottom: 4,
-          }}
+        <Text
+          className="font-data w-[68px] text-center text-xs text-ink-mute"
+          numberOfLines={1}
         >
-          <Text
-            className="font-sans"
-            style={{ fontSize: 12, color: colors["ink-soft"] }}
+          {previousText}
+        </Text>
+        <TextInput
+          className={inputClass}
+          aria-label={`Peso da série ${number}, kg`}
+          value={draft.weight}
+          placeholder="kg"
+          placeholderTextColor={colors["ink-mute"]}
+          keyboardType="decimal-pad"
+          editable={!saving}
+          selectTextOnFocus
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onChangeText={(raw) =>
+            onChange({ weight: sanitizeDecimal(raw), prefilled: false })
+          }
+          onBlur={() => done && onCommit()}
+          onSubmitEditing={() => repsRef.current?.focus()}
+        />
+        <TextInput
+          ref={repsRef}
+          className={inputClass}
+          aria-label={`Repetições da série ${number}`}
+          value={draft.reps}
+          placeholder="reps"
+          placeholderTextColor={colors["ink-mute"]}
+          keyboardType="number-pad"
+          editable={!saving}
+          selectTextOnFocus
+          returnKeyType="done"
+          onChangeText={(raw) =>
+            onChange({ reps: sanitizeDecimal(raw, 0), prefilled: false })
+          }
+          onBlur={() => done && onCommit()}
+          onSubmitEditing={() => {
+            if (!done && canCheck) onToggle();
+          }}
+        />
+        <Animated.View style={{ transform: [{ scale: checkScale }] }}>
+          <Pressable
+            role="checkbox"
+            aria-checked={done}
+            aria-disabled={!canCheck}
+            aria-label={checkLabel}
+            disabled={!canCheck || saving}
+            onPress={onToggle}
+            className={cn(
+              "h-11 w-11 items-center justify-center rounded-full border-2",
+              done && "border-accent-green bg-accent-green",
+              !done && !failed && "border-ink-mute bg-transparent",
+              failed && "border-accent-red bg-transparent",
+              !canCheck && "opacity-50",
+            )}
           >
-            RPE
-          </Text>
+            {saving ? (
+              <ActivityIndicator size={16} color={colors["ink-mute"]} />
+            ) : done ? (
+              <Icon name="check" size={22} className="text-surface-card" />
+            ) : failed ? (
+              <Icon
+                name="exclamation-thick"
+                size={20}
+                className="text-accent-red"
+              />
+            ) : null}
+          </Pressable>
+        </Animated.View>
+      </View>
+
+      {!done && repsValue === 0 && draft.weight !== "" && (
+        <Text className="ml-10 text-xs text-ink-mute">Informe as reps</Text>
+      )}
+      {failed && (
+        <Text className="ml-10 mt-1 text-xs text-accent-red">
+          Não deu para salvar a série {number}. Toque no ✓ para tentar de novo.
+        </Text>
+      )}
+
+      {showEffort && (
+        <View className="flex-row flex-wrap items-center gap-2 pb-2 pl-10 pr-2 pt-1">
+          <Text className="text-xs text-ink-mute">RPE</Text>
           <TextInput
-            className="font-sans"
-            accessibilityLabel={`RPE da série ${set.set_number}`}
-            style={{
-              color: colors["ink"],
-              fontSize: 14,
-              width: 44,
-              minHeight: 44,
-              textAlign: "center",
-              backgroundColor: colors["surface"],
-              borderRadius: 8,
-            }}
-            value={rpeText}
+            className={cn(
+              "font-data h-11 w-14 rounded-lg border border-input bg-card px-1 text-center text-sm text-ink",
+              focusRing,
+            )}
+            aria-label={`RPE da série ${number}`}
+            value={draft.rpe}
             placeholder="—"
-            placeholderTextColor={colors["ink-faint"]}
+            placeholderTextColor={colors["ink-mute"]}
             keyboardType="decimal-pad"
-            onChangeText={handleRpeChange}
+            editable={!saving}
+            onChangeText={(raw) => onChange({ rpe: sanitizeDecimal(raw, 1) })}
+            onBlur={() => done && onCommit()}
           />
-          <Text
-            className="font-sans"
-            style={{ fontSize: 12, color: colors["ink-soft"] }}
-          >
-            RIR
-          </Text>
+          <Text className="text-xs text-ink-mute">RIR</Text>
           <TextInput
-            className="font-sans"
-            accessibilityLabel={`RIR da série ${set.set_number}`}
-            style={{
-              color: colors["ink"],
-              fontSize: 14,
-              width: 44,
-              minHeight: 44,
-              textAlign: "center",
-              backgroundColor: colors["surface"],
-              borderRadius: 8,
-            }}
-            value={set.rir != null ? String(set.rir) : ""}
+            className={cn(
+              "font-data h-11 w-14 rounded-lg border border-input bg-card px-1 text-center text-sm text-ink",
+              focusRing,
+            )}
+            aria-label={`RIR da série ${number}`}
+            value={draft.rir}
             placeholder="—"
-            placeholderTextColor={colors["ink-faint"]}
+            placeholderTextColor={colors["ink-mute"]}
             keyboardType="number-pad"
-            onChangeText={(value) => {
-              if (value === "") {
-                onChange({ rir: null });
-                return;
-              }
-              const number = parseInt(value, 10);
-              if (!isNaN(number)) onChange({ rir: Math.max(0, number) });
-            }}
+            editable={!saving}
+            onChangeText={(raw) => onChange({ rir: sanitizeDecimal(raw, 0) })}
+            onBlur={() => done && onCommit()}
           />
-          <Button
-            variant="plain"
-            size="none"
-            accessibilityLabel={`Falha na série ${set.set_number}`}
-            accessibilityState={{ checked: Boolean(set.failure) }}
-            onPress={() => onChange({ failure: set.failure ? 0 : 1 })}
-            style={{
-              minHeight: 44,
-              paddingHorizontal: 10,
-              borderRadius: 8,
-              backgroundColor: set.failure
-                ? colors["accent-red-soft"]
-                : colors["surface"],
+          <Pressable
+            role="checkbox"
+            aria-checked={draft.failure}
+            aria-label={`Falha na série ${number}`}
+            onPress={() => {
+              const failure = !draft.failure;
+              onChange({ failure });
+              if (done) onCommit({ failure });
             }}
+            className={cn(
+              "h-11 items-center justify-center rounded-lg border px-3",
+              draft.failure
+                ? "border-accent-red bg-accent-red-soft"
+                : "border-input bg-card",
+            )}
           >
             <Text
-              className="font-sans"
-              style={{
-                color: set.failure ? colors["accent-red"] : colors["ink-soft"],
-                fontSize: 12,
-                fontWeight: "600",
-              }}
+              className={cn(
+                "text-xs font-semibold",
+                draft.failure ? "text-accent-red-ink" : "text-ink-mute",
+              )}
             >
               Falha
             </Text>
-          </Button>
+          </Pressable>
         </View>
       )}
     </View>

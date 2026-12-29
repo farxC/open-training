@@ -97,7 +97,7 @@ function DistanceFields({ set, modality, legNumber, onChange }: FieldsProps) {
 
       <View className="flex-row items-center" style={{ gap: 12, marginBottom: 10 }}>
         <Text className="font-sans text-ink-soft text-sm" style={{ width: 84 }}>
-          {display.effortMode === "speed" ? "Velocidade" : "Pace"}
+          {display.effortMode === "speed" ? "Velocidade" : "Ritmo"}
         </Text>
         <View className="flex-row items-center bg-surface-elevated rounded-lg px-3 py-2" style={{ width: 128 }}>
           <TextInput

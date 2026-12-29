@@ -77,13 +77,19 @@ function DialogContent({
   className,
   portalHost,
   children,
+  hideClose,
+  overlayClassName,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   portalHost?: string;
+  /** Drops the built-in corner "x" for dialogs that draw their own header. */
+  hideClose?: boolean;
+  /** Layout of the full-window overlay around the panel (a bottom sheet aligns to the end). */
+  overlayClassName?: string;
 }) {
   return (
     <DialogPortal hostName={portalHost}>
-      <DialogOverlay>
+      <DialogOverlay className={overlayClassName}>
         <DialogPrimitive.Content
           className={cn(
             'bg-background border-border z-50 mx-auto flex w-full max-w-[calc(100%-2rem)] flex-col gap-4 rounded-lg border p-6 shadow-lg sm:max-w-lg',
@@ -94,17 +100,19 @@ function DialogContent({
           )}
           {...props}>
           <>{children}</>
-          <DialogPrimitive.Close
-            className={cn(
-              'absolute right-4 top-4 rounded opacity-70 active:opacity-100',
-              Platform.select({
-                web: 'ring-offset-background focus:ring-ring data-[state=open]:bg-accent transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-offset-2',
-              })
-            )}
-            accessibilityLabel="Fechar"
-            hitSlop={12}>
-            <Icon name="close" size={16} className="text-accent-foreground web:pointer-events-none" />
-          </DialogPrimitive.Close>
+          {hideClose ? null : (
+            <DialogPrimitive.Close
+              className={cn(
+                'absolute right-4 top-4 rounded opacity-70 active:opacity-100',
+                Platform.select({
+                  web: 'ring-offset-background focus:ring-ring data-[state=open]:bg-accent transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-offset-2',
+                })
+              )}
+              accessibilityLabel="Fechar"
+              hitSlop={12}>
+              <Icon name="close" size={16} className="text-accent-foreground web:pointer-events-none" />
+            </DialogPrimitive.Close>
+          )}
         </DialogPrimitive.Content>
       </DialogOverlay>
     </DialogPortal>

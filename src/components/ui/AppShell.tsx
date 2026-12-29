@@ -3,6 +3,9 @@ import { View, useWindowDimensions } from "react-native";
 import { router, usePathname } from "expo-router";
 import { PortalHost } from "@rn-primitives/portal";
 import { DesktopNavigation } from "./DesktopNavigation";
+import { NewSessionSheet } from "@/components/NewSessionSheet";
+import { NewSessionSheetProvider } from "@/context/NewSessionSheetContext";
+import { useRegisterWorkout } from "@/hooks/useRegisterWorkout";
 import { SIDEBAR_EXPANDED_WIDTH, SIDEBAR_RAIL_WIDTH, SidebarWidthContext } from "./dialogLayout";
 import { useTheme } from "@/theme";
 import { navSectionForPath, resolveActiveNav, type NavSection } from "@/utils/navigation";
@@ -18,6 +21,15 @@ const navigation = [
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <NewSessionSheetProvider>
+      <Shell>{children}</Shell>
+    </NewSessionSheetProvider>
+  );
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  const register = useRegisterWorkout();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const pathname = usePathname();
@@ -44,7 +56,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           items={navigation}
           current={active === "Ajustes" ? null : active}
           settingsActive={active === "Ajustes"}
-          onCreate={() => router.push("/session/new")}
+          onCreate={register.press}
+          createLabel={register.label}
+          elapsedLabel={register.elapsedLabel}
           onSettings={() => router.push("/settings")}
           expanded={expanded}
           onExpandedChange={setExpanded}
@@ -77,6 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     {/* Where RNR dialogs and tooltips render on native. Inside the provider so a
         dialog still sees the sidebar width. On web the primitives use Radix portals. */}
     <PortalHost />
+    <NewSessionSheet />
     </SidebarWidthContext.Provider>
   );
 }

@@ -31,6 +31,10 @@ type Props = {
   settingsActive?: boolean;
   onSelect: (page: string) => void;
   onCreate: () => void;
+  /** Accessible name of the create button; resumes the workout when one runs. */
+  createLabel?: string;
+  /** Running time ("23:41") while a workout is in progress, else null. */
+  elapsedLabel?: string | null;
   onSettings?: () => void;
   /** Controlled by AppShell, which shares the width with the dialogs. */
   expanded: boolean;
@@ -68,6 +72,8 @@ export function DesktopNavigation({
   settingsActive = false,
   onSelect,
   onCreate,
+  createLabel = "Registrar treino",
+  elapsedLabel = null,
   onSettings,
   expanded,
   onExpandedChange,
@@ -157,11 +163,11 @@ export function DesktopNavigation({
 
         <View style={{ height: 30 }} />
 
-        <RailTooltip label="Registrar treino" expanded={expanded}>
+        <RailTooltip label={elapsedLabel ? "Voltar ao treino" : "Registrar treino"} expanded={expanded}>
           <Button
             variant="plain"
             size="none"
-            accessibilityLabel="Registrar treino"
+            accessibilityLabel={createLabel}
             onPress={() => {
               onCreate();
             }}
@@ -172,11 +178,26 @@ export function DesktopNavigation({
             ]}
           >
             <View style={styles.iconSlot}>
-              <MaterialCommunityIcons
-                name="plus"
-                size={23}
-                color={colors["brand-ink"]}
-              />
+              {elapsedLabel ? (
+                <>
+                  <Text
+                    aria-hidden
+                    className="font-data text-xs"
+                    style={{ color: colors["brand-ink"] }}
+                  >
+                    {elapsedLabel}
+                  </Text>
+                  <View
+                    style={[styles.runningDot, { backgroundColor: colors["accent-green"], borderColor: colors["brand-500"] }]}
+                  />
+                </>
+              ) : (
+                <MaterialCommunityIcons
+                  name="plus"
+                  size={23}
+                  color={colors["brand-ink"]}
+                />
+              )}
             </View>
             <Animated.Text
               className="font-sans"
@@ -188,7 +209,7 @@ export function DesktopNavigation({
                 labelMotion,
               ]}
             >
-              Registrar treino
+              {elapsedLabel ? "Voltar ao treino" : "Registrar treino"}
             </Animated.Text>
           </Button>
         </RailTooltip>
@@ -383,6 +404,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     borderRadius: 24,
     overflow: "hidden",
+  },
+  runningDot: {
+    position: "absolute",
+    top: 5,
+    right: 9,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 2,
   },
   iconSlot: {
     width: 58,

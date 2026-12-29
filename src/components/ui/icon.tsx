@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import { TextClassContext } from "@/components/ui/text";
 import { useContext } from "react";
 
+export type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
 type IconProps = ComponentProps<typeof MaterialCommunityIcons> & { className?: string };
 
 function IconImpl(props: ComponentProps<typeof MaterialCommunityIcons>) {

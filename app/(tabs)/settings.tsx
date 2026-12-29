@@ -67,10 +67,9 @@ export default function SettingsScreen() {
 
   return (
     <View className="flex-1 bg-surface">
-      {/* Desktop reaches Ajustes from the sidebar, so it is a section like the
-          others and gets the shared title row; on mobile it is a pushed screen
-          that needs the back arrow. */}
-      {desktop ? null : <ScreenHeader title="Ajustes" />}
+      {/* Ajustes is a tab on mobile and a sidebar section on desktop, so it has
+          no back arrow. Desktop gets the shared title row below instead. */}
+      {desktop ? null : <ScreenHeader title="Ajustes" showBack={false} />}
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
       <ScreenContainer title={desktop ? "Ajustes" : undefined} style={desktop ? undefined : { paddingTop: 4 }}>
         <SectionLabel>APARÊNCIA</SectionLabel>

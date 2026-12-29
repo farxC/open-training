@@ -15,7 +15,6 @@ import { SessionCard } from "@/components/SessionCard";
 import {
   ActionButton,
   FilterChip,
-  IconButton,
 } from "@/components/ui/ActionButton";
 import { Button } from "@/components/ui/button";
 import { useSessions } from "@/hooks/useSessions";
@@ -83,16 +82,6 @@ export default function FeedScreen() {
       <ScreenContainer
         title="Histórico"
         fill
-        actions={
-          // The sidebar carries Ajustes on desktop; on mobile no tab does.
-          desktop ? undefined : (
-            <IconButton
-              label="Ajustes"
-              icon="cog-outline"
-              onPress={() => router.push("/settings")}
-            />
-          )
-        }
       >
         <FlatList<SessionSummary>
           data={visible}

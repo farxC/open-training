@@ -348,6 +348,7 @@ export default function SessionDetailScreen() {
                         dragHandleIcon={dragHandleIcon}
                         DragHandle={DragHandle}
                         index={index}
+                        padToPlan={false}
                       />
                     )}
                   />
