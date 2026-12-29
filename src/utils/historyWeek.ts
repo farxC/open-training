@@ -128,7 +128,7 @@ export interface VolumeComparison {
 }
 
 /**
- * "72% da média das 4 semanas anteriores (20,3 t)" or, from 100%,
+ * "72% da média de 4 semanas (20,3 t)" or, from 100%,
  * "Acima da média: +12% (20,3 t)". Null when the average is 0 (only runs before).
  */
 export function compareVolume(weekKg: number, prior: PriorWeeks): VolumeComparison | null {
@@ -136,7 +136,7 @@ export function compareVolume(weekKg: number, prior: PriorWeeks): VolumeComparis
   const ratio = weekKg / prior.averageVolumeKg;
   const percent = Math.round(ratio * 100);
   const average = formatTonnes(prior.averageVolumeKg);
-  const span = prior.weeks === 1 ? "da semana anterior" : `das ${prior.weeks} semanas anteriores`;
+  const span = prior.weeks === 1 ? "da semana anterior" : `de ${prior.weeks} semanas`;
   const legend =
     percent >= 100
       ? `${percent === 100 ? "Na média" : `Acima da média: +${percent - 100}%`} (${average})`

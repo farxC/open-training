@@ -127,7 +127,7 @@ describe("compareVolume", () => {
     const c = compareVolume(14600, prior(20300))!;
     expect(c.percent).toBe(72);
     expect(c.fill).toBeCloseTo(0.719, 2);
-    expect(c.legend).toBe("72% da média das 4 semanas anteriores (20,3\u00A0t)");
+    expect(c.legend).toBe("72% da média de 4 semanas (20,3\u00A0t)");
   });
 
   it("says above average from 100% and caps the meter", () => {
