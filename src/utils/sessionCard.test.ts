@@ -3,7 +3,9 @@ import {
   cardBars,
   cardMeta,
   cardNumbers,
+  durationMinutesLabel,
   moreGroupsLabel,
+  spokenCardDuration,
   sessionDurationSec,
   sessionPaceSec,
 } from "./sessionCard";
@@ -148,7 +150,7 @@ describe("cardA11yLabel", () => {
     ]).bars;
     const label = cardA11yLabel({ title: "Dia A · Peito", session: s, numbers, recordCount: 2, bars, inProgress: false });
     expect(label).toBe(
-      "Dia A · Peito, segunda 28 de dezembro, 2 recordes, 52 minutos, volume 8.420 kg, séries 18. Peito 10 séries, Tríceps 6.",
+      "Dia A · Peito, segunda 28 de dezembro, 2 recordes, 52 minutos, 5 exercícios, volume 8.420 kg, séries 18. Peito 10 séries, Tríceps 6.",
     );
   });
 
@@ -163,5 +165,42 @@ describe("cardA11yLabel", () => {
       inProgress: true,
     });
     expect(label).toBe("Musculação, segunda 28 de dezembro, em andamento, sem séries");
+  });
+
+  it("announces the exercise count, singular too", () => {
+    const label = (names: string[]) =>
+      cardA11yLabel({
+        title: "Treino",
+        session: strength({ exercise_names: names }),
+        numbers: [],
+        recordCount: 0,
+        bars: [],
+        inProgress: false,
+      });
+    expect(label(["Supino", "Tríceps"])).toContain("52 minutos, 2 exercícios");
+    expect(label(["Supino"])).toContain("52 minutos, 1 exercício");
+  });
+
+  it("speaks the same rounded duration as the visible text (36:42 → 37)", () => {
+    const s = run({ total_set_duration_sec: 2202 });
+    expect(durationMinutesLabel(2202)).toBe("37 min");
+    expect(spokenCardDuration(2202)).toBe("37 minutos");
+    const label = cardA11yLabel({ title: "Corrida", session: s, numbers: cardNumbers(s), recordCount: 0, bars: [], inProgress: false });
+    expect(label).toContain("37 minutos");
+    expect(label).not.toContain("36 minutos");
+    expect(label).not.toContain("exerc");
+    expect(cardMeta("Corrida", s)).toContain("37 min");
+  });
+});
+
+describe("spokenCardDuration", () => {
+  it("rounds like the visible label and never says zero", () => {
+    expect(spokenCardDuration(20)).toBe("1 minuto");
+    expect(spokenCardDuration(60)).toBe("1 minuto");
+    expect(spokenCardDuration(3900)).toBe("1 hora e 5 minutos");
+    expect(spokenCardDuration(7200)).toBe("2 horas");
+    // 59 min 40 s shows "60 min" and is spoken as one hour.
+    expect(durationMinutesLabel(3580)).toBe("60 min");
+    expect(spokenCardDuration(3580)).toBe("1 hora");
   });
 });

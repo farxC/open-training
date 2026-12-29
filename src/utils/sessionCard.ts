@@ -1,7 +1,7 @@
 import { muscleGroupLabel } from "@/data/muscleGroups";
 import { distanceDisplay, formatEffortInput, isDistanceModality, modalityLabel, toDisplayDistance } from "@/data/modalities";
 import type { SessionSummary } from "@/types";
-import { formatThousands, recordsTitle, spokenDuration } from "@/utils/sessionSummary";
+import { formatThousands, recordsTitle } from "@/utils/sessionSummary";
 
 export interface GroupCountInput {
   muscle_group: string;
@@ -51,9 +51,29 @@ export function sessionDurationSec(session: DurationFields): number | null {
   return null;
 }
 
-/** 3120 → "52 min". */
+/** Whole minutes of a card, rounded, never 0: the one number the text and the spoken label share. */
+function cardMinutes(totalSec: number): number {
+  return Math.max(1, Math.round(totalSec / 60));
+}
+
+/** 3120 → "52 min" (2202 → "37 min"). */
 export function durationMinutesLabel(totalSec: number): string {
-  return `${Math.max(1, Math.round(totalSec / 60))} min`;
+  return `${cardMinutes(totalSec)} min`;
+}
+
+/** The same minutes, spoken: 2202 → "37 minutos", 3900 → "1 hora e 5 minutos". */
+export function spokenCardDuration(totalSec: number): string {
+  const total = cardMinutes(totalSec);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  const hours = h > 0 ? `${h} ${h === 1 ? "hora" : "horas"}` : "";
+  const mins = m > 0 ? `${m} ${m === 1 ? "minuto" : "minutos"}` : "";
+  return [hours, mins].filter(Boolean).join(" e ");
+}
+
+/** 1 → "1 exercício", 5 → "5 exercícios". */
+export function exerciseCountLabel(count: number): string {
+  return `${count} ${count === 1 ? "exercício" : "exercícios"}`;
 }
 
 /**
@@ -128,7 +148,7 @@ export function cardMeta(
   if (!isDistanceModality(session.modality)) {
     const count = session.exercise_names.length;
     if (session.set_count <= 0) parts.push("sem séries");
-    else if (count > 0) parts.push(`${count} ${count === 1 ? "exercício" : "exercícios"}`);
+    else if (count > 0) parts.push(exerciseCountLabel(count));
   }
   return parts.filter((part): part is string => part != null).join(" · ");
 }
@@ -158,7 +178,8 @@ export function spokenCardDate(dateISO: string): string {
 /** One sentence for the screen reader: the bars are not read one by one. */
 export function cardA11yLabel(input: {
   title: string;
-  session: Pick<SessionSummary, "date" | "modality" | "set_count" | "total_volume"> & DurationFields;
+  session: Pick<SessionSummary, "date" | "modality" | "set_count" | "total_volume" | "exercise_names"> &
+    DurationFields;
   numbers: CardNumber[];
   recordCount: number;
   bars: CardBar[];
@@ -169,8 +190,12 @@ export function cardA11yLabel(input: {
   if (inProgress) parts.push("em andamento");
   if (recordCount > 0) parts.push(recordsTitle(recordCount));
   const duration = sessionDurationSec(session);
-  if (duration != null) parts.push(spokenDuration(duration));
-  if (!isDistanceModality(session.modality) && session.set_count <= 0) parts.push("sem séries");
+  if (duration != null) parts.push(spokenCardDuration(duration));
+  if (!isDistanceModality(session.modality)) {
+    const count = session.exercise_names.length;
+    if (session.set_count <= 0) parts.push("sem séries");
+    else if (count > 0) parts.push(exerciseCountLabel(count));
+  }
   for (const n of numbers) {
     const unit = n.unit ? ` ${n.unit}` : "";
     parts.push(`${n.label.toLowerCase()} ${n.value}${unit}`);
