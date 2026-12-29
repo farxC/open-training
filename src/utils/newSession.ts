@@ -78,6 +78,9 @@ export function repeatSubtitle(parts: { name: string; dateISO: string; exerciseC
     .join(" · ");
 }
 
+/** Shown when creating the live session fails (the sheet and the Histórico's Hoje). */
+export const START_ERROR = "Não foi possível começar o treino. Tente de novo.";
+
 /** Whole minutes for the in-progress hint on the tab bar: 1421 s → 23. */
 export function elapsedMinutes(totalSec: number): number {
   return Math.floor(Math.max(0, totalSec) / 60);

@@ -25,9 +25,8 @@ import {
   suggestedEntries,
   suggestionDetail,
   isSuggestionDone,
+  START_ERROR,
 } from "@/utils/newSession";
-
-const START_ERROR = "Não foi possível começar o treino. Tente de novo.";
 
 export interface NewSessionContentProps {
   /** `sheet` lives in the "Registrar treino" dialog, `page` is /session/new. */

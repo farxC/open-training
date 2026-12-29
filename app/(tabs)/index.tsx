@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useState } from "react";
+import type { LayoutChangeEvent } from "react-native";
 import {
   FlatList,
   ScrollView,
@@ -11,6 +12,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { HistorySideColumn, sideColumnSize } from "@/components/HistorySideColumn";
 import { SessionCard } from "@/components/SessionCard";
 import {
   ActionButton,
@@ -58,6 +60,12 @@ export default function FeedScreen() {
   const history = useHistoryData();
   const refreshHistory = history.refresh;
   const [filter, setFilter] = useState<Modality | null>(null);
+  // The column needs 760 px of usable width (the expanded rail eats 134 px at 960),
+  // so it follows the container, not the window. The first guess avoids a jump.
+  const [usable, setUsable] = useState(() => Math.min(1140, width >= 960 ? width - 94 : width) - 40);
+  const onLayout = (event: LayoutChangeEvent) => setUsable(Math.round(event.nativeEvent.layout.width));
+  const wide = usable >= 760;
+  const column = sideColumnSize(width);
   useFocusEffect(
     useCallback(() => {
       refresh();
@@ -89,14 +97,19 @@ export default function FeedScreen() {
         title="Histórico"
         fill
       >
+        <View
+          onLayout={onLayout}
+          style={{ flex: 1, flexDirection: "row", gap: column.gap, minHeight: 0 }}
+        >
         <FlatList<SessionSummary>
+          style={{ flex: 1, minWidth: 0 }}
           data={visible}
           keyExtractor={(item) => String(item.id)}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 32 }}
           ListHeaderComponent={
             <>
-              {(recording || today) && (
+              {!wide && (recording || today) && (
                 <Button
                   variant="plain"
                   size="none"
@@ -253,6 +266,8 @@ export default function FeedScreen() {
             </View>
           }
         />
+        {wide && <HistorySideColumn routine={routine} sessions={sessions} history={history} />}
+        </View>
       </ScreenContainer>
     </SafeAreaView>
   );
