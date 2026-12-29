@@ -113,10 +113,10 @@ export function priorWeeksAverage(sessions: WeekSession[], today: string, max = 
   };
 }
 
-/** 21340 → "21,3 t"; 842 → "842 kg". */
+/** 21340 → "21,3 t"; 842 → "842 kg". The space is a no-break space, so the unit never wraps alone. */
 export function formatTonnes(kg: number): string {
-  if (kg >= 1000) return `${(kg / 1000).toFixed(1).replace(".", ",")} t`;
-  return `${Math.round(kg)} kg`;
+  if (kg >= 1000) return `${(kg / 1000).toFixed(1).replace(".", ",")}\u00A0t`;
+  return `${Math.round(kg)}\u00A0kg`;
 }
 
 export interface VolumeComparison {

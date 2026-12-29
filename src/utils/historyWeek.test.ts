@@ -108,10 +108,10 @@ describe("priorWeeksAverage", () => {
 
 describe("formatTonnes", () => {
   it("uses tonnes from 1000 kg", () => {
-    expect(formatTonnes(21340)).toBe("21,3 t");
-    expect(formatTonnes(1000)).toBe("1,0 t");
-    expect(formatTonnes(842)).toBe("842 kg");
-    expect(formatTonnes(0)).toBe("0 kg");
+    expect(formatTonnes(21340)).toBe("21,3\u00A0t");
+    expect(formatTonnes(1000)).toBe("1,0\u00A0t");
+    expect(formatTonnes(842)).toBe("842\u00A0kg");
+    expect(formatTonnes(0)).toBe("0\u00A0kg");
   });
 });
 
@@ -127,17 +127,17 @@ describe("compareVolume", () => {
     const c = compareVolume(14600, prior(20300))!;
     expect(c.percent).toBe(72);
     expect(c.fill).toBeCloseTo(0.719, 2);
-    expect(c.legend).toBe("72% da média das 4 semanas anteriores (20,3 t)");
+    expect(c.legend).toBe("72% da média das 4 semanas anteriores (20,3\u00A0t)");
   });
 
   it("says above average from 100% and caps the meter", () => {
     const c = compareVolume(22700, prior(20300))!;
     expect(c.fill).toBe(1);
-    expect(c.legend).toBe("Acima da média: +12% (20,3 t)");
+    expect(c.legend).toBe("Acima da média: +12% (20,3\u00A0t)");
   });
 
   it("has singular wording and no comparison against a zero average", () => {
-    expect(compareVolume(500, prior(1000, 1))!.legend).toBe("50% da média da semana anterior (1,0 t)");
+    expect(compareVolume(500, prior(1000, 1))!.legend).toBe("50% da média da semana anterior (1,0\u00A0t)");
     expect(compareVolume(500, prior(0))).toBeNull();
   });
 });
