@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Image, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -44,6 +44,9 @@ import {
   toDisplayDistance,
 } from "@/data/modalities";
 import { dateToISO } from "@/utils/cycle";
+import { sessionDisplayName } from "@/utils/sessionName";
+import { getSessionGroupBreakdown } from "@/db/queries";
+import { muscleGroupLabel } from "@/data/muscleGroups";
 import { toMuscleSeriesRows } from "@/utils/analyticsAgg";
 import type { Exercise, Modality, WorkoutSet } from "@/types";
 import { useTheme } from "@/theme";
@@ -112,6 +115,11 @@ export default function SessionDetailScreen() {
   const [notesText, setNotesText] = useState("");
   const [durationText, setDurationText] = useState("");
   const [swapTarget, setSwapTarget] = useState<{ sessionExerciseId: number; exerciseId: number } | null>(null);
+
+  const groupLabels = useMemo(
+    () => (session ? getSessionGroupBreakdown(session.id).map((g) => muscleGroupLabel(g.muscle_group)) : []),
+    [session],
+  );
 
   if (!session) {
     return (
@@ -211,7 +219,12 @@ export default function SessionDetailScreen() {
   return (
     <SafeAreaView className="flex-1 bg-surface">
       <ScreenHeader
-        title={session.name || formatDate(session.date)}
+        title={sessionDisplayName({
+          name: session.name,
+          modality: session.modality,
+          unitLabel: session.unit_label,
+          groupLabels,
+        })}
         fallbackHref="/"
         right={
           <View className="flex-row items-center" style={{ gap: 14 }}>

@@ -71,12 +71,15 @@ export function suggestionDetail(exerciseCount: number, weekLabel: string | null
   return [exerciseCountLabel(exerciseCount), weekLabel].filter(Boolean).join(" · ");
 }
 
-/** "Costas & Bíceps · 26/12 · 6 exercícios". */
-export function repeatSubtitle(parts: { groups: string; dateISO: string; exerciseCount: number }): string {
-  return [parts.groups, shortDate(parts.dateISO), exerciseCountLabel(parts.exerciseCount)]
+/** "Dia B · Costas · 26/12 · 6 exercícios": the name is the one the history shows. */
+export function repeatSubtitle(parts: { name: string; dateISO: string; exerciseCount: number }): string {
+  return [parts.name, shortDate(parts.dateISO), exerciseCountLabel(parts.exerciseCount)]
     .filter(Boolean)
     .join(" · ");
 }
+
+/** Shown when creating the live session fails (the sheet and the Histórico's Hoje). */
+export const START_ERROR = "Não foi possível começar o treino. Tente de novo.";
 
 /** Whole minutes for the in-progress hint on the tab bar: 1421 s → 23. */
 export function elapsedMinutes(totalSec: number): number {

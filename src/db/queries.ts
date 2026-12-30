@@ -78,6 +78,8 @@ export function getSessions(): SessionSummary[] {
     cover_photo_uri: string | null;
     total_volume: number | null;
     total_distance_km: number | null;
+    set_count: number;
+    total_set_duration_sec: number | null;
     exercise_names_raw: string | null;
   }>(
     `SELECT
@@ -89,6 +91,8 @@ export function getSessions(): SessionSummary[] {
       ) AS cover_photo_uri,
       SUM(st.reps * st.weight_kg) AS total_volume,
       SUM(st.distance_km) AS total_distance_km,
+      COUNT(st.id) AS set_count,
+      SUM(st.duration_sec) AS total_set_duration_sec,
       GROUP_CONCAT(DISTINCT e.name) AS exercise_names_raw
     FROM sessions s
     LEFT JOIN sets st ON st.session_id = s.id
@@ -1377,6 +1381,72 @@ export function getMuscleExerciseSeriesInRange(
     [modality, startISO, endISO]
   );
 }
+export interface SessionGroupCount {
+  session_id: number;
+  muscle_group: MuscleGroup;
+  /** Sets logged for the exercises filed under this group; 0 when only added. */
+  set_count: number;
+  /** Position of the first exercise of this group in the session (`session_exercises.order`). */
+  first_order: number;
+}
+
+/**
+ * One row per (session, primary muscle group) for every exercise a session
+ * lists, in one pass for the whole history (no per-session query). Each set
+ * counts once, under its exercise's primary group in that session's snapshot:
+ * the highest `counting_factor`, the first one on a tie (same rule as
+ * `getStrengthRecords` and `primaryMuscleGroup`). The snapshot rows are copied
+ * in index (alphabetical) order, so a tie is broken by the order the exercise
+ * lists its groups in (`exercise_muscle_groups.rowid`), not by the snapshot's
+ * rowid: a squat listed legs/glutes/core is a Pernas exercise, not Core.
+ * Exercises with no group
+ * (distance) are left out. A group whose exercises have no sets yet still
+ * appears with `set_count` 0, so the session name matches the recording screen.
+ * Pass `sessionId` to read a single session (the detail screen).
+ */
+export function getSessionGroupBreakdown(sessionId?: number): SessionGroupCount[] {
+  return db.getAllSync<SessionGroupCount>(
+    `WITH primary_group AS (
+       SELECT se.session_id, se.exercise_id, se."order" AS ord,
+              (SELECT sm.muscle_group
+               FROM session_exercise_muscle_groups sm
+               WHERE sm.session_exercise_id = se.id
+                 AND sm.counting_factor = (
+                   SELECT MAX(sm2.counting_factor)
+                   FROM session_exercise_muscle_groups sm2
+                   WHERE sm2.session_exercise_id = se.id
+                 )
+               ORDER BY COALESCE(
+                          (SELECT emg.rowid FROM exercise_muscle_groups emg
+                           WHERE emg.muscle_group = sm.muscle_group
+                             AND emg.exercise_id = (
+                               SELECT se2.exercise_id FROM session_exercises se2
+                               WHERE se2.id = sm.session_exercise_id)),
+                          1000000000),
+                        sm.rowid
+               LIMIT 1) AS muscle_group
+       FROM session_exercises se
+       WHERE ? IS NULL OR se.session_id = ?
+     ),
+     set_counts AS (
+       SELECT session_id, exercise_id, COUNT(*) AS n
+       FROM sets
+       GROUP BY session_id, exercise_id
+     )
+     SELECT pg.session_id AS session_id,
+            pg.muscle_group AS muscle_group,
+            COALESCE(SUM(sc.n), 0) AS set_count,
+            MIN(pg.ord) AS first_order
+     FROM primary_group pg
+     LEFT JOIN set_counts sc
+       ON sc.session_id = pg.session_id AND sc.exercise_id = pg.exercise_id
+     WHERE pg.muscle_group IS NOT NULL
+     GROUP BY pg.session_id, pg.muscle_group
+     ORDER BY pg.session_id, first_order`,
+    [sessionId ?? null, sessionId ?? null]
+  );
+}
+
 
 /** Same weighting as getMuscleSeriesInRange, scoped to a single session
  *  instead of a date range/modality — used by the live recording screen and
@@ -1561,6 +1631,36 @@ export function getStrengthMaxBefore(
   );
   for (const row of rows) result.set(row.exercise_id, row.max_weight_kg);
   return result;
+}
+
+export interface StrengthSessionMax {
+  session_id: number;
+  date: string;
+  modality: Modality;
+  exercise_id: number;
+  exercise_name: string;
+  max_weight_kg: number;
+}
+
+/**
+ * The heaviest load of each exercise in each session, oldest first (date, then
+ * session id: the order `getStrengthMaxBefore` calls "before"). One read for the
+ * whole history; `sessionRecordEvents` replays it to find the records. Only
+ * loads above zero count, like the finish summary.
+ */
+export function getStrengthSessionMaxes(): StrengthSessionMax[] {
+  return db.getAllSync<StrengthSessionMax>(
+    `SELECT st.session_id AS session_id, s.date AS date, s.modality AS modality,
+            st.exercise_id AS exercise_id, e.name AS exercise_name,
+            MAX(st.weight_kg) AS max_weight_kg
+     FROM sets st
+     JOIN sessions s ON s.id = st.session_id
+     JOIN exercises e ON e.id = st.exercise_id
+     WHERE st.weight_kg > 0
+     GROUP BY st.session_id, st.exercise_id
+     ORDER BY s.date ASC, st.session_id ASC, st.exercise_id ASC`,
+    []
+  );
 }
 
 /** The most recent date each exercise was logged on, for the picker's "há 5 dias". */

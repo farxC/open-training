@@ -66,6 +66,10 @@ export interface SessionWithSets extends Session {
 export interface SessionSummary extends Session {
   total_volume: number | null;
   total_distance_km: number | null;
+  /** Sets logged in the session (0 for a strength workout saved without sets). */
+  set_count: number;
+  /** Sum of the per-set durations, for distance sessions logged in parts. */
+  total_set_duration_sec: number | null;
   exercise_names: string[];
   cover_photo_uri: string | null;
 }

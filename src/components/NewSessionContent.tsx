@@ -10,24 +10,23 @@ import { Text } from "@/components/ui/text";
 import { modalitiesOfCategory } from "@/data/modalities";
 import { getExerciseById, getLastStrengthSession, getSessions } from "@/db/queries";
 import { useRoutine, type DayScheduleEntry } from "@/hooks/useRoutine";
-import { useStartSession } from "@/hooks/useStartSession";
+import { useSessionStarters } from "@/hooks/useStartSession";
 import { cn } from "@/lib/utils";
 import type { Exercise, Modality, RoutineSplit } from "@/types";
 import { dateToISO, todayISO } from "@/utils/cycle";
 import { primaryGroupLabel } from "@/utils/exercisePicker";
+import { sessionDisplayName } from "@/utils/sessionName";
 import {
   dateChipA11yLabel,
   dateChipLabel,
-  groupsTitle,
   programWeekLabel,
   repeatSubtitle,
   shortDate,
   suggestedEntries,
   suggestionDetail,
   isSuggestionDone,
+  START_ERROR,
 } from "@/utils/newSession";
-
-const START_ERROR = "Não foi possível começar o treino. Tente de novo.";
 
 export interface NewSessionContentProps {
   /** `sheet` lives in the "Registrar treino" dialog, `page` is /session/new. */
@@ -56,7 +55,7 @@ function SectionLabel({ children }: { children: string }) {
  */
 export function NewSessionContent({ variant, onClose, onStarted, onOtherDay, primaryRef }: NewSessionContentProps) {
   const r = useRoutine();
-  const start = useStartSession();
+  const starters = useSessionStarters(r);
   const today = todayISO();
   const [date, setDate] = useState(today);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -92,39 +91,13 @@ export function NewSessionContent({ variant, onClose, onStarted, onOtherDay, pri
     onStarted();
   };
 
-  const startEntry = (target: DayScheduleEntry) =>
-    run(() => {
-      if (!target.unit) return;
-      const { exercises, programWeekId } = r.resolvedTargetsForUnit(target.unit, target.split, date);
-      start({
-        date,
-        modality: target.split.modality,
-        splitId: target.split.id,
-        unitId: target.unit.id,
-        programWeekId,
-        targets: exercises,
-      });
-    });
+  const startEntry = (target: DayScheduleEntry) => run(() => starters.startEntry(target, date));
 
-  const startFree = (modality: Modality) =>
-    run(() => start({ date, modality, splitId: null, unitId: null, programWeekId: null }));
+  const startFree = (modality: Modality) => run(() => starters.startFree(modality, date));
 
   const startRepeat = () => {
     if (!last) return;
-    run(() => {
-      const split = last.split_id != null ? r.splits.find((s) => s.id === last.split_id) : undefined;
-      const unit = split ? (r.unitsBySplit[split.id] ?? []).find((u) => u.id === last.unit_id) : undefined;
-      const resolved = split && unit ? r.resolvedTargetsForUnit(unit, split, date) : null;
-      const targetsByExercise = new Map((resolved?.exercises ?? []).map((t) => [t.exercise_id, t]));
-      start({
-        date,
-        modality: last.modality,
-        splitId: split?.id ?? null,
-        unitId: unit?.id ?? null,
-        programWeekId: resolved?.programWeekId ?? null,
-        items: lastExercises.map((exercise) => ({ exercise, targets: targetsByExercise.get(exercise.id) })),
-      });
-    });
+    run(() => starters.startRepeat(last, lastExercises, date));
   };
 
   const freeModalities = [...modalitiesOfCategory("strength"), ...modalitiesOfCategory("endurance")];
@@ -303,7 +276,12 @@ export function NewSessionContent({ variant, onClose, onStarted, onOtherDay, pri
             <Text className="text-sm font-semibold">Repetir último treino</Text>
             <Text className="text-xs text-ink-mute" numberOfLines={1}>
               {repeatSubtitle({
-                groups: groupsTitle(lastExercises.map(primaryGroupLabel)),
+                name: sessionDisplayName({
+                  name: last.name,
+                  modality: last.modality,
+                  unitLabel: last.unit_label,
+                  groupLabels: lastExercises.map(primaryGroupLabel),
+                }),
                 dateISO: last.date,
                 exerciseCount: lastExercises.length,
               })}
