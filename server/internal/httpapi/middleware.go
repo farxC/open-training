@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -125,14 +126,58 @@ func (s *Server) withCORS(next http.Handler) http.Handler {
 	})
 }
 
-// clientIP is the peer address. Behind a reverse proxy this is the proxy's
-// address; trusting X-Forwarded-For is deliberately left to the deploy phase.
-func clientIP(r *http.Request) string {
+// clientIP is the key used by the per-IP limits (pairing attempts and the
+// unauthenticated rate limit).
+//
+// It is the peer address, unless the peer is one of the trusted proxies
+// (OT_TRUSTED_PROXIES): then X-Forwarded-For is read from the right and the
+// first address that is not itself a trusted proxy is the client. Outside
+// that list the header is ignored, so it cannot be forged to dodge a limit.
+// IPv6 addresses are grouped by /64, because one subscriber usually owns a
+// whole /64 and could otherwise rotate addresses freely.
+func (s *Server) clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
 	}
-	return host
+	peer, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	peer = peer.Unmap()
+	ip := peer
+	if s.isTrusted(peer) {
+		var hops []string
+		for _, h := range r.Header.Values("X-Forwarded-For") {
+			hops = append(hops, strings.Split(h, ",")...)
+		}
+		for i := len(hops) - 1; i >= 0; i-- {
+			a, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
+			if err != nil {
+				break // garbled entry: stop trusting the rest of the chain
+			}
+			a = a.Unmap()
+			ip = a
+			if !s.isTrusted(a) {
+				break
+			}
+		}
+	}
+	if ip.Is6() {
+		if p, err := ip.Prefix(64); err == nil {
+			return p.Addr().String() + "/64"
+		}
+	}
+	return ip.String()
+}
+
+func (s *Server) isTrusted(a netip.Addr) bool {
+	for _, p := range s.proxies {
+		if p.Contains(a) {
+			return true
+		}
+	}
+	return false
 }
 
 func bearerToken(r *http.Request) string {

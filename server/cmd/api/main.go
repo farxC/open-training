@@ -34,6 +34,7 @@ func main() {
 }
 
 func run() error {
+	store.PrivateUmask()
 	cfg, err := config.Load(os.Getenv)
 	if err != nil {
 		return err
@@ -64,7 +65,7 @@ func run() error {
 
 	api := httpapi.New(httpapi.Options{
 		Store: st, Auth: svc, Logger: log,
-		CORSOrigins: cfg.CORSOrigins, MaxBodyBytes: cfg.MaxBodyBytes,
+		CORSOrigins: cfg.CORSOrigins, TrustedProxies: cfg.TrustedProxies, MaxBodyBytes: cfg.MaxBodyBytes,
 		Version: version, RulesVersion: rulesVersion,
 	})
 	srv := &http.Server{

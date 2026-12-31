@@ -31,6 +31,7 @@ todas as opções aceitam --db <arquivo> (padrão: OT_DB_PATH ou ./data/opentrai
 `
 
 func main() {
+	store.PrivateUmask()
 	os.Exit(run(os.Args[1:], os.Getenv, time.Now, os.Stdout, os.Stderr))
 }
 
@@ -109,7 +110,12 @@ func cmdPair(ctx context.Context, args []string, getenv func(string) string, now
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "Código de pareamento: %s\nUso único, válido até %s (15 min).\n", code, expires.Local().Format("15:04:05"))
+	dbPath, absErr := filepath.Abs(*db)
+	if absErr != nil {
+		dbPath = *db
+	}
+	fmt.Fprintf(out, "Código de pareamento: %s\nUso único, válido até %s (15 min).\nBanco: %s (confira se é o mesmo da API)\n",
+		code, expires.Local().Format("15:04:05"), dbPath)
 	return nil
 }
 

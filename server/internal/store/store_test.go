@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -89,14 +91,98 @@ func TestMigrationsAreIdempotent(t *testing.T) {
 	}
 }
 
-func TestDatabaseFileIsPrivate(t *testing.T) {
-	_, path := openTemp(t)
-	fi, err := os.Stat(path)
+func TestDatabaseFilesArePrivate(t *testing.T) {
+	// as pastas do banco já existentes e abertas (0755) não podem vazar o WAL
+	old := syscall.Umask(0o022)
+	defer syscall.Umask(old)
+	PrivateUmask()
+	s, path := openTemp(t)
+	if _, err := s.db.Exec(`INSERT INTO users (id, created_at) VALUES ('u1', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{path, path + "-wal", path + "-shm"} {
+		fi, err := os.Stat(f)
+		if err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		if fi.Mode().Perm() != 0o600 {
+			t.Errorf("%s: permissões %v, esperado 0600", filepath.Base(f), fi.Mode().Perm())
+		}
+	}
+}
+
+// Every table with a user_id column must be wiped by DeleteUser: a table added
+// by a future migration and forgotten in userScopedTables fails here.
+func TestUserScopedTablesCoverEveryUserIDTable(t *testing.T) {
+	s, _ := openTemp(t)
+	rows, err := s.db.Query(`SELECT m.name FROM sqlite_master m, pragma_table_info(m.name) c
+		WHERE m.type = 'table' AND c.name = 'user_id' ORDER BY m.name`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fi.Mode().Perm() != 0o600 {
-		t.Fatalf("permissões do banco = %v, esperado 0600", fi.Mode().Perm())
+	defer rows.Close()
+	listed := map[string]bool{}
+	for _, n := range userScopedTables {
+		listed[n] = true
+	}
+	found := 0
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		found++
+		if !listed[name] {
+			t.Errorf("a tabela %q tem user_id mas não está em userScopedTables: DELETE /v1/me não apagaria os dados dela", name)
+		}
+		delete(listed, name)
+	}
+	for name := range listed {
+		t.Errorf("userScopedTables lista %q, que não tem coluna user_id", name)
+	}
+	if found == 0 {
+		t.Fatal("nenhuma tabela com user_id encontrada: consulta quebrada?")
+	}
+}
+
+func TestConcurrentOpenOnFreshDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.db")
+	var wg sync.WaitGroup
+	errs := make(chan error, 6)
+	for i := 0; i < 6; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s, err := Open(context.Background(), path)
+			if err == nil {
+				err = s.Close()
+			}
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Errorf("Open concorrente falhou: %v", err)
+		}
+	}
+	s, err := Open(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("schema_migrations = %d (%v), esperado 1", n, err)
+	}
+}
+
+func TestSecureDeleteIsOn(t *testing.T) {
+	s, _ := openTemp(t)
+	var v int
+	if err := s.db.QueryRow(`PRAGMA secure_delete`).Scan(&v); err != nil || v != 1 {
+		t.Fatalf("secure_delete = %d (%v)", v, err)
 	}
 }
 

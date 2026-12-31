@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/farxC/open-training/server/internal/auth"
@@ -18,6 +19,7 @@ type Options struct {
 	Auth            *auth.Service
 	Logger          *slog.Logger
 	CORSOrigins     []string
+	TrustedProxies  []netip.Prefix // see clientIP
 	MaxBodyBytes    int64
 	RateLimitPerMin int // per device (or per IP when unauthenticated); default 120
 	Version         string
@@ -31,6 +33,7 @@ type Server struct {
 	auth         *auth.Service
 	log          *slog.Logger
 	corsOrigins  []string
+	proxies      []netip.Prefix
 	maxBody      int64
 	version      string
 	rulesVersion int
@@ -55,7 +58,7 @@ func New(o Options) *Server {
 	}
 	return &Server{
 		store: o.Store, auth: o.Auth, log: o.Logger,
-		corsOrigins: o.CORSOrigins, maxBody: o.MaxBodyBytes,
+		corsOrigins: o.CORSOrigins, proxies: o.TrustedProxies, maxBody: o.MaxBodyBytes,
 		version: o.Version, rulesVersion: o.RulesVersion, now: o.Now,
 		devLimit: newKeyedLimiter(o.RateLimitPerMin),
 		ipLimit:  newKeyedLimiter(o.RateLimitPerMin),
@@ -89,7 +92,7 @@ func (s *Server) public(limit int64, h handlerFunc) http.HandlerFunc {
 		if !s.limitBody(w, r, limit) {
 			return
 		}
-		if ok, wait := s.ipLimit.allow(clientIP(r), s.now()); !ok {
+		if ok, wait := s.ipLimit.allow(s.clientIP(r), s.now()); !ok {
 			tooManyRequests(w, wait)
 			return
 		}
@@ -105,7 +108,7 @@ func (s *Server) private(limit int64, h handlerFunc) http.HandlerFunc {
 		}
 		p, err := s.auth.Authenticate(r.Context(), bearerToken(r))
 		if err != nil {
-			if ok, wait := s.ipLimit.allow(clientIP(r), s.now()); !ok {
+			if ok, wait := s.ipLimit.allow(s.clientIP(r), s.now()); !ok {
 				tooManyRequests(w, wait)
 				return
 			}

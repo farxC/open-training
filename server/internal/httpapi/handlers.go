@@ -33,7 +33,7 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request, _ auth.Princ
 	if !readJSON(w, r, &in) {
 		return
 	}
-	res, err := s.auth.Pair(r.Context(), clientIP(r), in.Code, in.DeviceName, in.Platform)
+	res, err := s.auth.Pair(r.Context(), s.clientIP(r), in.Code, in.DeviceName, in.Platform)
 	var blocked *auth.BlockedError
 	switch {
 	case errors.As(err, &blocked):
@@ -127,6 +127,13 @@ type settingsDTO struct {
 	TrainingStartDate *string `json:"trainingStartDate"`
 }
 
+// settingsInput is the PUT body: the GET body can be sent back as it came, so
+// the read-only updatedAt is accepted and ignored.
+type settingsInput struct {
+	settingsDTO
+	UpdatedAt *string `json:"updatedAt"`
+}
+
 type settingsResponse struct {
 	settingsDTO
 	UpdatedAt *string `json:"updatedAt"`
@@ -155,12 +162,12 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request, p aut
 }
 
 func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request, p auth.Principal) {
-	var in settingsDTO
+	var in settingsInput
 	if !readJSON(w, r, &in) {
 		return
 	}
 	now := s.now()
-	v, msg := validateSettings(in, now)
+	v, msg := validateSettings(in.settingsDTO, now)
 	if msg != "" {
 		validationFailed(w, msg)
 		return

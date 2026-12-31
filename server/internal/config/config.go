@@ -7,6 +7,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io/fs"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -21,6 +23,7 @@ type Config struct {
 	MasterKey         []byte // 32 bytes; used from F3 on (OpenRouter key encryption)
 	MasterKeyPrevious []byte // optional, key rotation
 	CORSOrigins       []string
+	TrustedProxies    []netip.Prefix // peers whose X-Forwarded-For is believed (OT_TRUSTED_PROXIES)
 	PublicURL         string
 	OpenRouterBaseURL string
 	LLMFake           bool
@@ -118,6 +121,19 @@ func Load(getenv func(string) string) (Config, error) {
 		c.CORSOrigins = append(c.CORSOrigins, o)
 	}
 
+	for _, raw := range strings.Split(get("OT_TRUSTED_PROXIES"), ",") {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			continue
+		}
+		pfx, err := parseProxy(raw)
+		if err != nil {
+			bad("OT_TRUSTED_PROXIES: %v", err)
+			continue
+		}
+		c.TrustedProxies = append(c.TrustedProxies, pfx)
+	}
+
 	if prev := get("OT_MASTER_KEY_PREVIOUS"); prev != "" {
 		if c.MasterKeyPrevious, err = decodeKey(prev); err != nil {
 			bad("OT_MASTER_KEY_PREVIOUS: %v", err)
@@ -130,6 +146,10 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	} else if !c.Dev {
 		bad("OT_MASTER_KEY: obrigatória (32 bytes em base64). Gere uma com: openssl rand -base64 32")
+	}
+
+	if c.Dev && strings.HasPrefix(strings.ToLower(c.PublicURL), "https://") {
+		bad("OT_DEV=1 não pode ser usado com OT_PUBLIC_URL https: o modo dev guarda a chave mestra ao lado do banco e imprime códigos de pareamento no log")
 	}
 
 	if len(probs) > 0 {
@@ -209,13 +229,37 @@ func decodeKey(v string) ([]byte, error) {
 	return nil, errors.New("não é base64 válido (gere com: openssl rand -base64 32)")
 }
 
+// parseProxy accepts a CIDR ("10.0.0.0/8") or a single address ("127.0.0.1").
+func parseProxy(v string) (netip.Prefix, error) {
+	if strings.Contains(v, "/") {
+		p, err := netip.ParsePrefix(v)
+		if err != nil {
+			return netip.Prefix{}, fmt.Errorf("%q não é um CIDR válido", v)
+		}
+		return p.Masked(), nil
+	}
+	a, err := netip.ParseAddr(v)
+	if err != nil {
+		return netip.Prefix{}, fmt.Errorf("%q não é um IP nem um CIDR válido", v)
+	}
+	a = a.Unmap()
+	return netip.PrefixFrom(a, a.BitLen()), nil
+}
+
+// devMasterKey reads the dev key, creating it only when the file does not
+// exist: any other read error stops the boot instead of overwriting a key
+// that may still be needed to decrypt stored data.
 func devMasterKey(path string) ([]byte, error) {
-	if b, err := os.ReadFile(path); err == nil {
+	b, err := os.ReadFile(path)
+	if err == nil {
 		key, derr := decodeKey(strings.TrimSpace(string(b)))
 		if derr != nil {
 			return nil, fmt.Errorf("arquivo %s inválido: %v", path, derr)
 		}
 		return key, nil
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("não foi possível ler %s: %v", path, err)
 	}
 	key := make([]byte, masterKeyLen)
 	if _, err := rand.Read(key); err != nil {
@@ -224,8 +268,16 @@ func devMasterKey(path string) ([]byte, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, fmt.Errorf("não foi possível criar %s: %v", filepath.Dir(path), err)
 	}
-	if err := os.WriteFile(path, []byte(base64.StdEncoding.EncodeToString(key)+"\n"), 0o600); err != nil {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
 		return nil, fmt.Errorf("não foi possível gravar %s: %v", path, err)
+	}
+	_, werr := f.WriteString(base64.StdEncoding.EncodeToString(key) + "\n")
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr != nil {
+		return nil, fmt.Errorf("não foi possível gravar %s: %v", path, werr)
 	}
 	return key, nil
 }

@@ -97,6 +97,47 @@ func TestExplicitEnvWinsInDev(t *testing.T) {
 	}
 }
 
+func TestTrustedProxies(t *testing.T) {
+	c, err := Load(env(map[string]string{"OT_MASTER_KEY": key32(), "OT_TRUSTED_PROXIES": "10.0.0.0/8, 127.0.0.1 ,::1,172.18.0.5/16"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range c.TrustedProxies {
+		got = append(got, p.String())
+	}
+	if strings.Join(got, " ") != "10.0.0.0/8 127.0.0.1/32 ::1/128 172.18.0.0/16" {
+		t.Fatalf("proxies: %v", got)
+	}
+	_, err = Load(env(map[string]string{"OT_MASTER_KEY": key32(), "OT_TRUSTED_PROXIES": "10.0.0.0/99,banana"}))
+	assertProblem(t, err, "OT_TRUSTED_PROXIES")
+	assertProblem(t, err, `"banana"`)
+	c, _ = Load(env(map[string]string{"OT_MASTER_KEY": key32()}))
+	if len(c.TrustedProxies) != 0 {
+		t.Fatal("sem OT_TRUSTED_PROXIES nenhum proxy deve ser confiável")
+	}
+}
+
+func TestDevRefusedWithHTTPSPublicURL(t *testing.T) {
+	_, err := Load(env(map[string]string{"OT_DEV": "1", "OT_DB_PATH": filepath.Join(t.TempDir(), "x.db"), "OT_PUBLIC_URL": "https://coach.example.com"}))
+	assertProblem(t, err, "OT_DEV=1 não pode ser usado com OT_PUBLIC_URL https")
+}
+
+func TestDevKeyIsNotOverwrittenOnReadError(t *testing.T) {
+	dir := t.TempDir()
+	m := map[string]string{"OT_DEV": "1", "OT_DB_PATH": filepath.Join(dir, "x.db")}
+	path := filepath.Join(dir, "dev-master.key")
+	// um diretório no lugar do arquivo: ler falha com erro que não é "não existe"
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Load(env(m))
+	assertProblem(t, err, "não foi possível ler")
+	if fi, err := os.Stat(path); err != nil || !fi.IsDir() {
+		t.Fatalf("o caminho da chave foi alterado: %v %v", fi, err)
+	}
+}
+
 func assertProblem(t *testing.T, err error, substr string) {
 	t.Helper()
 	var ce *Error

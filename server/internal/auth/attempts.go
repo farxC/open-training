@@ -20,20 +20,12 @@ func NewAttemptLimiter(max int, window time.Duration) *AttemptLimiter {
 	return &AttemptLimiter{max: max, window: window, fails: map[string][]time.Time{}}
 }
 
-// Blocked reports whether the IP already used up its wrong attempts and, if
-// so, how long until the oldest one leaves the window.
-func (l *AttemptLimiter) Blocked(ip string, now time.Time) (bool, time.Duration) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	f := l.prune(ip, now)
-	if len(f) < l.max {
-		return false, 0
-	}
-	return true, f[0].Add(l.window).Sub(now)
-}
-
-// Fail records one wrong attempt.
-func (l *AttemptLimiter) Fail(ip string, now time.Time) {
+// Reserve counts one attempt for the IP before the code is checked, under a
+// single lock, so concurrent requests cannot all slip past the limit. When
+// the IP already used up its attempts it returns ok=false and how long until
+// the oldest one leaves the window. Call Release with the returned stamp when
+// the attempt turns out not to be a wrong code (success or bad device data).
+func (l *AttemptLimiter) Reserve(ip string, now time.Time) (stamp time.Time, ok bool, wait time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if len(l.fails) > 4096 { // bound memory under a flood of distinct IPs
@@ -41,7 +33,30 @@ func (l *AttemptLimiter) Fail(ip string, now time.Time) {
 			l.prune(k, now)
 		}
 	}
-	l.fails[ip] = append(l.prune(ip, now), now)
+	f := l.prune(ip, now)
+	if len(f) >= l.max {
+		return time.Time{}, false, f[0].Add(l.window).Sub(now)
+	}
+	l.fails[ip] = append(f, now)
+	return now, true, 0
+}
+
+// Release gives back an attempt reserved with the given stamp.
+func (l *AttemptLimiter) Release(ip string, stamp time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	f := l.fails[ip]
+	for i := len(f) - 1; i >= 0; i-- {
+		if f[i].Equal(stamp) {
+			f = append(f[:i:i], f[i+1:]...)
+			break
+		}
+	}
+	if len(f) == 0 {
+		delete(l.fails, ip)
+		return
+	}
+	l.fails[ip] = f
 }
 
 func (l *AttemptLimiter) prune(ip string, now time.Time) []time.Time {

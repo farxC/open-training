@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 )
 
 // readJSON decodes the request body into dst, rejecting unknown fields,
@@ -32,6 +33,8 @@ func readJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	msg := "JSON inválido."
 	if errors.Is(err, io.EOF) {
 		msg = "Corpo da requisição vazio."
+	} else if field, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
+		msg = "Campo desconhecido: " + strings.Trim(field, `"`) + "."
 	}
 	writeError(w, http.StatusBadRequest, codeBadRequest, msg, 0)
 	return false

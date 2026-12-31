@@ -28,7 +28,7 @@ ADB := $(if $(ANDROID_HOME),$(ANDROID_HOME)/platform-tools/adb,adb)
 help:
 	@echo "Server (Coach API, Go) targets:"
 	@echo "  make server-dev       Run the API locally (OT_DEV=1, prints a pairing code on first boot)"
-	@echo "  make server-test      go test + go vet for server/"
+	@echo "  make server-test      gofmt check + go vet + go test -race (same as CI)"
 	@echo "  make server-pair      Print a pairing code that creates a new user"
 	@echo ""
 	@echo "Android build targets:"
@@ -99,7 +99,7 @@ server-dev:
 
 .PHONY: server-test
 server-test:
-	cd server && go test ./... && go vet ./...
+	cd server && test -z "$$(gofmt -l .)" && go vet ./... && go test -race ./...
 
 .PHONY: server-pair
 server-pair:

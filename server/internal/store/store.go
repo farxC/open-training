@@ -50,25 +50,54 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		}
 	}
 	q := url.Values{}
-	for _, p := range []string{"journal_mode(WAL)", "foreign_keys(1)", "busy_timeout(5000)", "synchronous(NORMAL)"} {
+	// busy_timeout goes first: switching to WAL on a fresh file needs a lock,
+	// and a second process opening at the same time must wait, not fail.
+	for _, p := range []string{"busy_timeout(5000)", "journal_mode(WAL)", "foreign_keys(1)", "secure_delete(1)", "synchronous(NORMAL)"} {
 		q.Add("_pragma", p)
 	}
 	q.Set("_txlock", "immediate")
-	db, err := sql.Open("sqlite", path+"?"+q.Encode())
-	if err != nil {
-		return nil, err
-	}
-	s := &Store{db: db}
-	if err := s.Ping(ctx); err != nil {
+	dsn := path + "?" + q.Encode()
+
+	// Two processes opening a brand-new file together (api and otctl) can
+	// still get SQLITE_BUSY while the first one switches to WAL, which SQLite
+	// reports at once instead of waiting; retry for a few seconds.
+	var s *Store
+	for attempt := 0; ; attempt++ {
+		db, err := sql.Open("sqlite", dsn)
+		if err != nil {
+			return nil, err
+		}
+		s = &Store{db: db}
+		err = s.Ping(ctx)
+		if err == nil {
+			err = s.migrate(ctx)
+		}
+		if err == nil {
+			break
+		}
 		db.Close()
-		return nil, fmt.Errorf("abrir banco %s: %w", path, err)
+		if attempt >= 40 || !isBusy(err) || ctx.Err() != nil {
+			return nil, fmt.Errorf("abrir banco %s: %w", path, err)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
-	if err := s.migrate(ctx); err != nil {
-		db.Close()
-		return nil, err
+	// The -wal and -shm files are created by SQLite with the process umask
+	// (see PrivateUmask); tighten them too in case the umask was not set.
+	for _, f := range []string{path, path + "-wal", path + "-shm"} {
+		if _, err := os.Stat(f); err == nil {
+			_ = os.Chmod(f, 0o600)
+		}
 	}
-	_ = os.Chmod(path, 0o600)
 	return s, nil
+}
+
+func isBusy(err error) bool {
+	msg := err.Error()
+	return strings.Contains(msg, "SQLITE_BUSY") || strings.Contains(msg, "database is locked")
 }
 
 // Close closes the database.
@@ -96,18 +125,21 @@ func (s *Store) migrate(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("migração %q: nome deve começar com o número da versão", name)
 		}
-		var done int
-		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations WHERE version = ?`, version).Scan(&done); err != nil {
-			return err
-		}
-		if done > 0 {
-			continue
-		}
 		body, err := migrationFS.ReadFile("migrations/" + name)
 		if err != nil {
 			return err
 		}
+		// The "already applied?" check lives inside the immediate
+		// transaction, so two processes opening a fresh database together
+		// (api and otctl) apply each migration exactly once.
 		if err := s.inTx(ctx, func(tx *sql.Tx) error {
+			var done int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations WHERE version = ?`, version).Scan(&done); err != nil {
+				return err
+			}
+			if done > 0 {
+				return nil
+			}
 			if _, err := tx.ExecContext(ctx, string(body)); err != nil {
 				return err
 			}

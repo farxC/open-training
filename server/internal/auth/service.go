@@ -73,23 +73,32 @@ type PairResult struct{ Token, DeviceID, UserID string }
 // codes are indistinguishable and count towards the IP's attempt limit.
 func (s *Service) Pair(ctx context.Context, ip, code, deviceName, platform string) (PairResult, error) {
 	now := s.now()
-	if blocked, wait := s.attempts.Blocked(ip, now); blocked {
+	// The attempt is counted before touching the database (see Reserve) and
+	// given back unless the code turns out to be wrong.
+	stamp, ok, wait := s.attempts.Reserve(ip, now)
+	if !ok {
 		return PairResult{}, &BlockedError{RetryAfter: wait}
 	}
+	wrongCode := false
+	defer func() {
+		if !wrongCode {
+			s.attempts.Release(ip, stamp)
+		}
+	}()
 	name := strings.TrimSpace(deviceName)
 	if n := utf8.RuneCountInString(name); n < 1 || n > 60 || (platform != "ios" && platform != "android" && platform != "web") {
 		return PairResult{}, ErrBadDevice
 	}
 	norm, ok := NormalizeCode(code)
 	if !ok {
-		s.attempts.Fail(ip, now)
+		wrongCode = true
 		return PairResult{}, ErrInvalidCode
 	}
 	token := NewToken()
 	paired, err := s.store.RedeemPairingCode(ctx, HashCode(norm), now,
 		store.NewDevice{Name: name, Platform: platform, TokenHash: HashToken(token)})
 	if errors.Is(err, store.ErrPairingInvalid) {
-		s.attempts.Fail(ip, now)
+		wrongCode = true
 		return PairResult{}, ErrInvalidCode
 	}
 	if err != nil {

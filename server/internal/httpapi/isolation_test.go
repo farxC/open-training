@@ -78,7 +78,7 @@ func TestIsolationBetweenUsers(t *testing.T) {
 	}
 }
 
-var domainTables = []string{"exercises", "sessions", "session_exercises", "sets", "checkins", "splits", "jobs", "analyses", "proposals"}
+var domainTables = []string{"exercises", "sessions", "session_exercises", "sets", "checkins", "splits", "jobs", "analyses", "proposals", "openrouter_keys", "pairing_codes"}
 
 func dbOf(e *testEnv) *sql.DB { return e.rawDB() }
 
@@ -104,6 +104,8 @@ func seedDomain(t *testing.T, e *testEnv, uid string) {
 		`INSERT INTO splits VALUES ('%[1]s','sp1','{}',0,'2026-12-31T00:00:00.000Z')`,
 		`INSERT INTO jobs (id,user_id,kind,ref_id,status,run_after,created_at,updated_at) VALUES ('j-%[1]s','%[1]s','analyze_session','s1','queued','2026-12-31T00:00:00.000Z','2026-12-31T00:00:00.000Z','2026-12-31T00:00:00.000Z')`,
 		`INSERT INTO analyses (id,user_id,kind,status,rules_version,created_at) VALUES ('a-%[1]s','%[1]s','session','done',1,'2026-12-31T00:00:00.000Z')`,
+		`INSERT INTO openrouter_keys (user_id,ciphertext,nonce,key_version,last4,created_at) VALUES ('%[1]s',x'01',x'02',1,'abcd','2026-12-31T00:00:00.000Z')`,
+		`INSERT INTO pairing_codes (code_hash,user_id,created_at,expires_at) VALUES (CAST('pc-%[1]s' AS BLOB),'%[1]s','2026-12-31T00:00:00.000Z','2026-12-31T00:15:00.000Z')`,
 		`INSERT INTO proposals VALUES ('p-%[1]s','%[1]s','a-%[1]s','swap','{}','pending','h','2026-12-31T00:00:00.000Z',NULL)`,
 	}
 	for _, s := range stmts {

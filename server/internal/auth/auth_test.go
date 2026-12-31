@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -129,20 +131,95 @@ func TestAttemptLimiterWindow(t *testing.T) {
 	l := NewAttemptLimiter(5, 15*time.Minute)
 	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	for i := 0; i < 5; i++ {
-		if b, _ := l.Blocked("ip", t0); b {
+		if _, ok, _ := l.Reserve("ip", t0.Add(time.Duration(i)*time.Minute)); !ok {
 			t.Fatalf("bloqueado cedo demais (i=%d)", i)
 		}
-		l.Fail("ip", t0.Add(time.Duration(i)*time.Minute))
 	}
-	b, wait := l.Blocked("ip", t0.Add(5*time.Minute))
-	if !b || wait != 10*time.Minute {
-		t.Fatalf("blocked=%v wait=%v", b, wait)
+	_, ok, wait := l.Reserve("ip", t0.Add(5*time.Minute))
+	if ok || wait != 10*time.Minute {
+		t.Fatalf("ok=%v wait=%v", ok, wait)
 	}
-	if b, _ := l.Blocked("outro", t0); b {
+	if _, ok, _ := l.Reserve("outro", t0); !ok {
 		t.Fatal("outro IP bloqueado")
 	}
-	if b, _ := l.Blocked("ip", t0.Add(15*time.Minute)); b {
+	if _, ok, _ := l.Reserve("ip", t0.Add(15*time.Minute)); !ok {
 		t.Fatal("deveria liberar quando a 1ª falha sai da janela")
+	}
+}
+
+func TestAttemptLimiterReleaseGivesTheAttemptBack(t *testing.T) {
+	l := NewAttemptLimiter(2, time.Minute)
+	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	s1, _, _ := l.Reserve("ip", t0)
+	l.Reserve("ip", t0) // mesma hora: Release tira só uma
+	if _, ok, _ := l.Reserve("ip", t0); ok {
+		t.Fatal("deveria estar no limite")
+	}
+	l.Release("ip", s1)
+	if _, ok, _ := l.Reserve("ip", t0); !ok {
+		t.Fatal("Release deveria devolver a tentativa")
+	}
+	if _, ok, _ := l.Reserve("ip", t0); ok {
+		t.Fatal("Release devolveu mais de uma tentativa")
+	}
+}
+
+func TestAttemptLimiterConcurrentReserveHonoursTheLimit(t *testing.T) {
+	l := NewAttemptLimiter(5, time.Minute)
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	var wg sync.WaitGroup
+	var granted atomic.Int32
+	for i := 0; i < 200; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, ok, _ := l.Reserve("ip", now); ok {
+				granted.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if granted.Load() != 5 {
+		t.Fatalf("%d tentativas liberadas, esperado 5", granted.Load())
+	}
+}
+
+func TestPairConcurrentWrongCodesAreLimited(t *testing.T) {
+	svc, _, _, _ := newService(t)
+	var wg sync.WaitGroup
+	var invalid, blocked atomic.Int32
+	for i := 0; i < 40; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := svc.Pair(context.Background(), "203.0.113.9", "AAAA-AAAA", "x", "ios")
+			switch {
+			case errors.Is(err, ErrInvalidCode):
+				invalid.Add(1)
+			case errors.Is(err, ErrTooManyAttempts):
+				blocked.Add(1)
+			default:
+				t.Errorf("err inesperado: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+	if invalid.Load() != 5 || blocked.Load() != 35 {
+		t.Fatalf("invalid=%d blocked=%d, esperado 5 e 35", invalid.Load(), blocked.Load())
+	}
+}
+
+func TestSuccessfulPairingDoesNotUseUpAnAttempt(t *testing.T) {
+	svc, _, _, _ := newService(t)
+	ctx := context.Background()
+	for i := 0; i < 20; i++ {
+		code, _, err := svc.CreateCode(ctx, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.Pair(ctx, "203.0.113.10", code, "x", "ios"); err != nil {
+			t.Fatalf("pareamento %d: %v", i, err)
+		}
 	}
 }
 
