@@ -16,13 +16,10 @@ import (
 
 	"github.com/farxC/open-training/server/internal/auth"
 	"github.com/farxC/open-training/server/internal/config"
+	"github.com/farxC/open-training/server/internal/detect"
 	"github.com/farxC/open-training/server/internal/httpapi"
 	"github.com/farxC/open-training/server/internal/store"
 )
-
-// rulesVersion mirrors detect.RulesVersion (design §7); the detect package
-// arrives in F2.
-const rulesVersion = 1
 
 var version = "dev"
 
@@ -66,7 +63,8 @@ func run() error {
 	api := httpapi.New(httpapi.Options{
 		Store: st, Auth: svc, Logger: log,
 		CORSOrigins: cfg.CORSOrigins, TrustedProxies: cfg.TrustedProxies, MaxBodyBytes: cfg.MaxBodyBytes,
-		Version: version, RulesVersion: rulesVersion,
+		Version: version, RulesVersion: detect.RulesVersion,
+		MaxBootstrapBytes: cfg.MaxBootstrapBytes,
 	})
 	srv := &http.Server{
 		Addr:              cfg.Addr,

@@ -10,21 +10,23 @@ import (
 	"time"
 
 	"github.com/farxC/open-training/server/internal/auth"
+	"github.com/farxC/open-training/server/internal/detect"
 	"github.com/farxC/open-training/server/internal/store"
 )
 
 // Options configures a Server.
 type Options struct {
-	Store           *store.Store
-	Auth            *auth.Service
-	Logger          *slog.Logger
-	CORSOrigins     []string
-	TrustedProxies  []netip.Prefix // see clientIP
-	MaxBodyBytes    int64
-	RateLimitPerMin int // per device (or per IP when unauthenticated); default 120
-	Version         string
-	RulesVersion    int
-	Now             func() time.Time
+	Store             *store.Store
+	Auth              *auth.Service
+	Logger            *slog.Logger
+	CORSOrigins       []string
+	TrustedProxies    []netip.Prefix // see clientIP
+	MaxBodyBytes      int64
+	MaxBootstrapBytes int64 // limit of POST /v1/sync/bootstrap (default 25 MB)
+	RateLimitPerMin   int   // per device (or per IP when unauthenticated); default 120
+	Version           string
+	RulesVersion      int
+	Now               func() time.Time
 }
 
 // Server is the HTTP API.
@@ -35,6 +37,7 @@ type Server struct {
 	corsOrigins  []string
 	proxies      []netip.Prefix
 	maxBody      int64
+	maxBootstrap int64
 	version      string
 	rulesVersion int
 	now          func() time.Time
@@ -56,9 +59,15 @@ func New(o Options) *Server {
 	if o.MaxBodyBytes <= 0 {
 		o.MaxBodyBytes = 2 << 20
 	}
+	if o.MaxBootstrapBytes <= 0 {
+		o.MaxBootstrapBytes = 25 << 20
+	}
+	if o.RulesVersion <= 0 {
+		o.RulesVersion = detect.RulesVersion
+	}
 	return &Server{
 		store: o.Store, auth: o.Auth, log: o.Logger,
-		corsOrigins: o.CORSOrigins, proxies: o.TrustedProxies, maxBody: o.MaxBodyBytes,
+		corsOrigins: o.CORSOrigins, proxies: o.TrustedProxies, maxBody: o.MaxBodyBytes, maxBootstrap: o.MaxBootstrapBytes,
 		version: o.Version, rulesVersion: o.RulesVersion, now: o.Now,
 		devLimit: newKeyedLimiter(o.RateLimitPerMin),
 		ipLimit:  newKeyedLimiter(o.RateLimitPerMin),
@@ -80,6 +89,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/me/settings", s.private(s.maxBody, s.handleGetSettings))
 	mux.HandleFunc("PUT /v1/me/settings", s.private(s.maxBody, s.handlePutSettings))
 	mux.HandleFunc("DELETE /v1/me", s.private(s.maxBody, s.handleDeleteMe))
+
+	mux.HandleFunc("POST /v1/sync/bootstrap", s.private(s.maxBootstrap, s.handleBootstrap))
+	mux.HandleFunc("PUT /v1/catalog", s.private(s.maxBody, s.handlePutCatalog))
+	mux.HandleFunc("PUT /v1/routine", s.private(s.maxBody, s.handlePutRoutine))
+	mux.HandleFunc("POST /v1/sessions", s.private(s.maxBody, s.handlePostSession))
+	mux.HandleFunc("GET /v1/exercises/status", s.private(s.maxBody, s.handleExercisesStatus))
+	mux.HandleFunc("GET /v1/exercises/{uuid}/status", s.private(s.maxBody, s.handleExerciseStatus))
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { notFound(w) })
 
