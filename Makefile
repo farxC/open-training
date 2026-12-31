@@ -26,6 +26,11 @@ ADB := $(if $(ANDROID_HOME),$(ANDROID_HOME)/platform-tools/adb,adb)
 
 .PHONY: help
 help:
+	@echo "Server (Coach API, Go) targets:"
+	@echo "  make server-dev       Run the API locally (OT_DEV=1, prints a pairing code on first boot)"
+	@echo "  make server-test      go test + go vet for server/"
+	@echo "  make server-pair      Print a pairing code that creates a new user"
+	@echo ""
 	@echo "Android build targets:"
 	@echo "  make android-debug    Build an unsigned debug APK (no keystore needed)"
 	@echo "  make android-release  Build a signed release APK (needs a local keystore + env vars, see below)"
@@ -85,3 +90,17 @@ install-release:
 .PHONY: clean
 clean:
 	rm -rf $(ANDROID_DIR)
+
+# --- Coach API (server/, Go). The Go module lives in server/, so every target
+# runs from there; the default DB path ./data/ is therefore server/data/.
+.PHONY: server-dev
+server-dev:
+	cd server && OT_DEV=1 go run ./cmd/api
+
+.PHONY: server-test
+server-test:
+	cd server && go test ./... && go vet ./...
+
+.PHONY: server-pair
+server-pair:
+	cd server && go run ./cmd/otctl pair --new-user

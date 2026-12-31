@@ -52,3 +52,6 @@ scripts/import-history/**
 
 # playwright-mcp session output
 .playwright-mcp/
+
+# Coach API local data (SQLite, dev master key, backups)
+/server/data/
