@@ -18,6 +18,11 @@ import (
 	"github.com/farxC/open-training/server/internal/config"
 	"github.com/farxC/open-training/server/internal/detect"
 	"github.com/farxC/open-training/server/internal/httpapi"
+	"github.com/farxC/open-training/server/internal/keyvault"
+	"github.com/farxC/open-training/server/internal/llm"
+	"github.com/farxC/open-training/server/internal/llm/fake"
+	"github.com/farxC/open-training/server/internal/llm/openrouter"
+	"github.com/farxC/open-training/server/internal/secrets"
 	"github.com/farxC/open-training/server/internal/store"
 )
 
@@ -60,7 +65,18 @@ func run() error {
 	}
 	go purgeLoop(ctx, st, log)
 
+	box, err := secrets.New(cfg.MasterKey, cfg.MasterKeyPrevious)
+	if err != nil {
+		return err
+	}
+	vault := &keyvault.Vault{Store: st, Box: box}
+	provider := newProvider(cfg)
+	if cfg.LLMFake {
+		log.Warn("OT_LLM_FAKE=1: respostas de IA simuladas, nenhuma chamada ao OpenRouter")
+	}
+
 	api := httpapi.New(httpapi.Options{
+		Vault: vault, LLM: provider,
 		Store: st, Auth: svc, Logger: log,
 		CORSOrigins: cfg.CORSOrigins, TrustedProxies: cfg.TrustedProxies, MaxBodyBytes: cfg.MaxBodyBytes,
 		Version: version, RulesVersion: detect.RulesVersion,
@@ -90,6 +106,17 @@ func run() error {
 		return err
 	}
 	return nil
+}
+
+// newProvider picks the model provider: the in-memory fake (OT_LLM_FAKE=1) or
+// OpenRouter at the base URL from the server configuration.
+func newProvider(cfg config.Config) llm.Provider {
+	if cfg.LLMFake {
+		return &fake.Provider{}
+	}
+	return openrouter.New(openrouter.Options{
+		BaseURL: cfg.OpenRouterBaseURL, PublicURL: cfg.PublicURL, AllowDataCollection: cfg.AllowDataCollection,
+	})
 }
 
 // printDevPairing prints a pairing code when the database has no users yet,

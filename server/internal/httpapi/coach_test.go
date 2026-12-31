@@ -365,12 +365,12 @@ func TestPostSessionAnalysisStatus(t *testing.T) {
 	if got := post("s-c").Analysis.Status; got != "queued" {
 		t.Fatalf("key and model: %s", got)
 	}
-	var kind string
-	var prio int
-	if err := db.QueryRow(`SELECT kind, priority FROM jobs WHERE user_id=?`, a.UserID).Scan(&kind, &prio); err != nil || kind != "analyze_session" || prio != 0 {
-		t.Fatalf("job: %s %d %v", kind, prio, err)
+	// choosing the model also resumed the two earlier analyses (F3): 3 jobs
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM jobs WHERE user_id=? AND kind='analyze_session' AND priority=0 AND status='queued'`, a.UserID).Scan(&n); err != nil || n != 3 {
+		t.Fatalf("jobs: %d %v", n, err)
 	}
-	if n := count(t, e, "jobs", a.UserID); n != 1 {
+	if n := count(t, e, "jobs", a.UserID); n != 3 {
 		t.Fatalf("jobs = %d", n)
 	}
 

@@ -183,6 +183,9 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request, p aut
 		internalError(w)
 		return
 	}
+	if v.Model != nil {
+		s.resumePending(r, p.UserID) // analyses that were waiting for a model
+	}
 	writeJSON(w, http.StatusOK, toResponse(saved))
 }
 

@@ -11,6 +11,8 @@ import (
 
 	"github.com/farxC/open-training/server/internal/auth"
 	"github.com/farxC/open-training/server/internal/detect"
+	"github.com/farxC/open-training/server/internal/keyvault"
+	"github.com/farxC/open-training/server/internal/llm"
 	"github.com/farxC/open-training/server/internal/store"
 )
 
@@ -27,7 +29,16 @@ type Options struct {
 	Version           string
 	RulesVersion      int
 	Now               func() time.Time
+
+	// Coach (F3). All optional: without Vault/LLM the key and model routes
+	// answer 503 not_configured.
+	Vault *keyvault.Vault
+	LLM   llm.Provider
+	Waker Waker
 }
+
+// Waker nudges the job workers after new work is queued.
+type Waker interface{ Wake() }
 
 // Server is the HTTP API.
 type Server struct {
@@ -43,6 +54,9 @@ type Server struct {
 	now          func() time.Time
 	devLimit     *keyedLimiter
 	ipLimit      *keyedLimiter
+	vault        *keyvault.Vault
+	llm          llm.Provider
+	waker        Waker
 }
 
 // New builds a Server; call Handler to serve it.
@@ -69,6 +83,7 @@ func New(o Options) *Server {
 		store: o.Store, auth: o.Auth, log: o.Logger,
 		corsOrigins: o.CORSOrigins, proxies: o.TrustedProxies, maxBody: o.MaxBodyBytes, maxBootstrap: o.MaxBootstrapBytes,
 		version: o.Version, rulesVersion: o.RulesVersion, now: o.Now,
+		vault: o.Vault, llm: o.LLM, waker: o.Waker,
 		devLimit: newKeyedLimiter(o.RateLimitPerMin),
 		ipLimit:  newKeyedLimiter(o.RateLimitPerMin),
 	}
@@ -89,6 +104,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/me/settings", s.private(s.maxBody, s.handleGetSettings))
 	mux.HandleFunc("PUT /v1/me/settings", s.private(s.maxBody, s.handlePutSettings))
 	mux.HandleFunc("DELETE /v1/me", s.private(s.maxBody, s.handleDeleteMe))
+	mux.HandleFunc("GET /v1/me/openrouter-key", s.private(s.maxBody, s.handleGetKey))
+	mux.HandleFunc("PUT /v1/me/openrouter-key", s.private(s.maxBody, s.handlePutKey))
+	mux.HandleFunc("DELETE /v1/me/openrouter-key", s.private(s.maxBody, s.handleDeleteKey))
+	mux.HandleFunc("POST /v1/me/openrouter-key/test", s.private(s.maxBody, s.handleTestKey))
+	mux.HandleFunc("GET /v1/coach/models", s.private(s.maxBody, s.handleModels))
 
 	mux.HandleFunc("POST /v1/sync/bootstrap", s.private(s.maxBootstrap, s.handleBootstrap))
 	mux.HandleFunc("PUT /v1/catalog", s.private(s.maxBody, s.handlePutCatalog))

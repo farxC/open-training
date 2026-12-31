@@ -18,6 +18,7 @@ const (
 	codePairingInvalid   = "pairing_invalid"
 	codeValidationFailed = "validation_failed"
 	codeInternal         = "internal"
+	codeNotConfigured    = "not_configured"
 )
 
 type errorBody struct {
