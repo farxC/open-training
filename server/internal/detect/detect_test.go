@@ -397,3 +397,112 @@ func dump(r Result) string {
 	b, _ := json.MarshalIndent(r, "", " ")
 	return string(b)
 }
+
+// F3.0: the state is decided by perf (no reserve); the reserve only reads effort.
+func TestPerfDecidesStateNotReserve(t *testing.T) {
+	cases := []struct {
+		name    string
+		in      Input
+		state   string
+		sev     string
+		flags   []string
+		perfPct float64
+	}{
+		{"5 reps RIR 2 -> 1 is effort rising, not consolidating", in(weekly(
+			[]Set{rir(100, 5, 2)}, []Set{rir(100, 5, 2)}, []Set{rir(100, 5, 1)}, []Set{rir(100, 5, 1)})),
+			StateStalledEffortRise, "moderate", nil, 0},
+		{"5 reps RIR 3 -> 1 is effort rising (strong), not regressing", in(weekly(
+			[]Set{rir(100, 5, 3)}, []Set{rir(100, 5, 3)}, []Set{rir(100, 5, 1)}, []Set{rir(100, 5, 1)})),
+			StateStalledEffortRise, "strong", nil, 0},
+		{"5 reps RIR 1 -> 2 is consolidating with effortDropping, not progressing", in(weekly(
+			[]Set{rir(100, 5, 1)}, []Set{rir(100, 5, 1)}, []Set{rir(100, 5, 2)}, []Set{rir(100, 5, 2)})),
+			StateConsolidating, "", []string{FlagEffortDropping}, 0},
+		{"8 reps RIR 3 -> 1 stays effort rising", in(weekly(
+			[]Set{rir(100, 8, 3)}, []Set{rir(100, 8, 3)}, []Set{rir(100, 8, 1)}, []Set{rir(100, 8, 1)})),
+			StateStalledEffortRise, "strong", nil, 0},
+		{"20 reps: a load drop is regression (no e1rm there)", in(weekly(
+			[]Set{rir(60, 20, 0)}, []Set{rir(60, 20, 0)}, []Set{rir(40, 20, 0)}, []Set{rir(40, 20, 0)})),
+			StateRegressing, "", nil, -33.3},
+		{"15 reps leg press 200 -> 160 is regression", in(weekly(
+			[]Set{rir(200, 15, 1)}, []Set{rir(200, 15, 1)}, []Set{rir(160, 15, 1)}, []Set{rir(160, 15, 1)})),
+			StateRegressing, "", nil, -20},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := Analyze(c.in)
+			if r.State != c.state || r.Severity != c.sev || !sameFlags(r.EffortSignals.Flags, c.flags) {
+				t.Fatalf("got %s/%s %v want %s/%s %v\n%s", r.State, r.Severity, r.EffortSignals.Flags, c.state, c.sev, c.flags, dump(r))
+			}
+			if r.Deltas.PerfPct == nil || math.Abs(*r.Deltas.PerfPct-c.perfPct) > 0.15 {
+				t.Fatalf("perfPct = %v want %v", r.Deltas.PerfPct, c.perfPct)
+			}
+			if r.MetricKind != "perf" {
+				t.Fatalf("metricKind = %q", r.MetricKind)
+			}
+		})
+	}
+}
+
+func sameFlags(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestAssistedProgressWithFewerReps(t *testing.T) {
+	// B2: less assistance (40 -> 25 kg) with fewer reps (10 -> 6) is progress, not regression.
+	r := Analyze(in(weekly([]Set{rir(40, 10, 2)}, []Set{rir(40, 10, 2)}, []Set{rir(25, 6, 2)}, []Set{rir(25, 6, 2)}), func(i *Input) {
+		i.UsesBodyweight, i.LoadMode = true, LoadModeAssisted
+	}))
+	if r.State != StateProgressing || r.MetricKind != "reps" {
+		t.Fatalf("%s", dump(r))
+	}
+	// more assistance and fewer reps is still a regression
+	r = Analyze(in(weekly([]Set{rir(25, 10, 2)}, []Set{rir(25, 10, 2)}, []Set{rir(40, 6, 2)}, []Set{rir(40, 6, 2)}), func(i *Input) {
+		i.UsesBodyweight, i.LoadMode = true, LoadModeAssisted
+	}))
+	if r.State != StateRegressing {
+		t.Fatalf("%s", dump(r))
+	}
+	// more reps but with more assistance is not a clear gain
+	r = Analyze(in(weekly([]Set{rir(25, 6, 2)}, []Set{rir(25, 6, 2)}, []Set{rir(40, 10, 2)}, []Set{rir(40, 10, 2)}), func(i *Input) {
+		i.UsesBodyweight, i.LoadMode = true, LoadModeAssisted
+	}))
+	if r.State != StateConsolidating {
+		t.Fatalf("%s", dump(r))
+	}
+}
+
+func TestAddedLoadDeltasAreNotInflated(t *testing.T) {
+	// D2: +2.5 kg on a 10 kg belt is not "+25%": percentages are null, the kg delta is given.
+	r := Analyze(in(weekly([]Set{rir(10, 6, 1)}, []Set{rir(10, 6, 1)}, []Set{rir(12.5, 6, 1)}, []Set{rir(12.5, 6, 1)}), func(i *Input) {
+		i.UsesBodyweight, i.LoadMode = true, LoadModeAdded
+	}))
+	if r.State != StateProgressing || r.MetricKind != "perf_added" {
+		t.Fatalf("%s", dump(r))
+	}
+	if r.Deltas.PerfPct != nil || r.Deltas.E1RMPct != nil || r.Deltas.TopLoadKg == nil || *r.Deltas.TopLoadKg != 2.5 {
+		t.Fatalf("%s", dump(r))
+	}
+}
+
+func TestWindowCutsByWholeDays(t *testing.T) {
+	// S3: the 42nd day is in at any hour of the request.
+	exs := []ex{{ago: 42, sets: []Set{rir(80, 6, 1)}}, {ago: 28, sets: []Set{rir(80, 6, 1)}}, {ago: 14, sets: []Set{rir(80, 6, 1)}}, {ago: 0, sets: []Set{rir(80, 6, 1)}}}
+	for _, h := range []int{0, 6, 12, 23} {
+		i := in(exs)
+		i.Now = time.Date(2026, 12, 30, h, 30, 0, 0, time.UTC)
+		for k := range i.Sessions {
+			i.Sessions[k].Date = time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -exs[k].ago)
+		}
+		if r := Analyze(i); r.Window.Exposures != 4 || r.State != StateStalled {
+			t.Fatalf("hour %d: %s", h, dump(r))
+		}
+	}
+}

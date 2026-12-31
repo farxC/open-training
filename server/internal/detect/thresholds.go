@@ -25,7 +25,8 @@ const (
 	RegressionMinPrev    = 2    // ... which must be at least this many
 	RegressionEffortDrop = -1.5 // regression with effort down this much: intentionally light
 
-	MaxRepsForE1RM = 10 // e1RM is only trusted up to reps+reserve = 10
+	MaxRepsForE1RM = 10 // e1RM (with reserve) is only trusted up to reps+reserve = 10
+	MaxRepsForPerf = 30 // perf (no reserve) is a relative index, valid up to this many reps
 	WorkSetEffort  = 6  // sets below this effort are warm-ups in the effort average
 
 	EffortLoggedMin    = 0.5  // below this share of sets with known effort, effort is "not logged"

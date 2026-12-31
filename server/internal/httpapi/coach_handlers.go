@@ -1,12 +1,14 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/farxC/open-training/server/internal/auth"
@@ -137,6 +139,59 @@ func (s *Server) handlePutRoutine(w http.ResponseWriter, r *http.Request, p auth
 	writeJSON(w, http.StatusOK, map[string]int{"splits": len(in.Splits)})
 }
 
+// readSessionRequest decodes POST /v1/sessions. The envelope, routineRef and
+// checkin are strict: a misspelt check-in field (sessionRpe vs session_rpe)
+// would otherwise vanish silently and the AI would never see the check-in
+// (review D3). The session and exercises reuse the app's export types and stay
+// lenient, as those grow with the app.
+func readSessionRequest(w http.ResponseWriter, r *http.Request) (*ingest.SessionRequest, bool) {
+	var raw struct {
+		Session    json.RawMessage `json:"session"`
+		Exercises  json.RawMessage `json:"exercises"`
+		RoutineRef json.RawMessage `json:"routineRef"`
+		Checkin    json.RawMessage `json:"checkin"`
+		Analyze    bool            `json:"analyze"`
+	}
+	if !readJSON(w, r, &raw) {
+		return nil, false
+	}
+	in := &ingest.SessionRequest{Analyze: raw.Analyze}
+	bad := func(where string, err error) (*ingest.SessionRequest, bool) {
+		msg := "JSON inválido em " + where + "."
+		if field, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
+			msg = "Campo desconhecido em " + where + ": " + strings.Trim(field, `"`) + "."
+		} else if te := new(json.UnmarshalTypeError); errors.As(err, &te) {
+			msg = "Campo com tipo inválido em " + where + ": " + te.Field + "."
+		}
+		writeError(w, http.StatusBadRequest, codeBadRequest, msg, 0)
+		return nil, false
+	}
+	if err := json.Unmarshal(raw.Session, &in.Session); err != nil || len(raw.Session) == 0 {
+		return bad("session", errors.New("ausente ou inválido"))
+	}
+	if len(raw.Exercises) > 0 {
+		if err := json.Unmarshal(raw.Exercises, &in.Exercises); err != nil {
+			return bad("exercises", err)
+		}
+	}
+	if err := decodeStrict(raw.RoutineRef, &in.RoutineRef); err != nil {
+		return bad("routineRef", err)
+	}
+	if err := decodeStrict(raw.Checkin, &in.Checkin); err != nil {
+		return bad("checkin", err)
+	}
+	return in, true
+}
+
+func decodeStrict(raw json.RawMessage, dst any) error {
+	if len(raw) == 0 {
+		return nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	return dec.Decode(dst)
+}
+
 type analysisDTO struct {
 	ID        string          `json:"id"`
 	Status    string          `json:"status"`
@@ -156,8 +211,8 @@ func toAnalysisDTO(a *store.Analysis) *analysisDTO {
 }
 
 func (s *Server) handlePostSession(w http.ResponseWriter, r *http.Request, p auth.Principal) {
-	var in ingest.SessionRequest
-	if !readJSONLenient(w, r, &in) {
+	in, ok := readSessionRequest(w, r)
+	if !ok {
 		return
 	}
 	stored, err := s.store.CatalogMap(r.Context(), p.UserID)
@@ -165,12 +220,12 @@ func (s *Server) handlePostSession(w http.ResponseWriter, r *http.Request, p aut
 		s.fail(w, "post session catalog", err)
 		return
 	}
-	if err := ingest.NormalizeSessionRequest(&in, catalogFor(stored, nil)); err != nil {
+	if err := ingest.NormalizeSessionRequest(in, catalogFor(stored, nil)); err != nil {
 		s.fail(w, "post session", err)
 		return
 	}
 	ctx := r.Context()
-	outcome, err := s.store.PutSession(ctx, p.UserID, &in, s.now())
+	outcome, err := s.store.PutSession(ctx, p.UserID, in, s.now())
 	if err != nil {
 		s.fail(w, "post session", err)
 		return
@@ -262,6 +317,8 @@ func detectInput(rows []store.ExposureRow, now time.Time, years *float64) detect
 	in := detect.Input{ExerciseUUID: rows[0].ExerciseUUID, Name: rows[0].Name, Now: now, TrainingYears: years}
 	var last ingest.Config
 	for _, r := range rows {
+		// The snapshot was written by this server (normalised on ingest), so a
+		// decode error cannot happen; if it did, the previous value is kept.
 		_ = json.Unmarshal([]byte(r.ConfigJSON), &last)
 		date := now
 		if d, err := time.Parse("2006-01-02", r.Date[:10]); err == nil {

@@ -41,7 +41,8 @@ type Evidence struct {
 	RepsAtTop   int      `json:"repsAtTop"`
 	RirTop      *float64 `json:"rirTop"`
 	FailureSets int      `json:"failureSets"`
-	E1RM        *float64 `json:"e1rm"`
+	Perf        *float64 `json:"perf"` // performance index without reserve (decides flat/progress/regression)
+	E1RM        *float64 `json:"e1rm"` // capacity estimate crediting the reserve (context for the AI)
 	Effort      *float64 `json:"effort"`
 }
 
@@ -53,10 +54,17 @@ type Window struct {
 	OrderChanged  bool   `json:"orderChanged"`
 }
 
+// Deltas compare the last two exposures with the first two (medians; effort
+// as a mean). PerfPct classifies the exercise; E1RMPct is context. With
+// load_mode "added" the percentages are computed on the extra load alone and
+// would look inflated, so they are left null (MetricKind perf_added): read
+// TopLoadKg instead.
 type Deltas struct {
-	E1RMPct *float64 `json:"e1rmPct"`
-	Effort  *float64 `json:"effort"`
-	RirTop  *float64 `json:"rirTop"`
+	PerfPct   *float64 `json:"perfPct"`
+	E1RMPct   *float64 `json:"e1rmPct"`
+	TopLoadKg *float64 `json:"topLoadKg"`
+	Effort    *float64 `json:"effort"`
+	RirTop    *float64 `json:"rirTop"`
 }
 
 type EffortSignals struct {
@@ -70,7 +78,8 @@ type Result struct {
 	ExerciseUUID  string        `json:"exerciseUuid"`
 	Name          string        `json:"name"`
 	State         string        `json:"state"`
-	Severity      string        `json:"severity,omitempty"` // only for stalled_effort_rising: moderate | strong
+	MetricKind    string        `json:"metricKind,omitempty"` // perf | perf_added | reps (what perf measures)
+	Severity      string        `json:"severity,omitempty"`   // only for stalled_effort_rising: moderate | strong
 	DefaultAction string        `json:"defaultAction,omitempty"`
 	Window        Window        `json:"window"`
 	Evidence      []Evidence    `json:"evidence"`
@@ -96,9 +105,9 @@ type exposure struct {
 	failureSets int
 	sets        int
 	knownEffort int
-	e1rm        *float64
-	metric      *float64 // strength metric: e1rm, or reps+reserve when load carries no e1rm
-	metricKind  string   // "e1rm" or "reps"
+	e1rm        *float64 // with reserve: context only
+	perf        *float64 // without reserve: weight*(1+reps/30), or reps at the top for bodyweight/assisted
+	perfKind    string   // "perf" or "reps"
 	effort      *float64
 	volumeLoad  float64
 }
@@ -109,10 +118,13 @@ func Analyze(in Input) Result {
 
 	sess := append([]Session(nil), in.Sessions...)
 	sort.SliceStable(sess, func(i, j int) bool { return sess[i].Date.Before(sess[j].Date) })
-	cutoff := in.Now.AddDate(0, 0, -HorizonDays)
+	// Whole days (UTC): an exposure dated at midnight must not drop out of the
+	// window depending on the hour of the request.
+	today := dayStart(in.Now)
+	cutoff := today.AddDate(0, 0, -HorizonDays)
 	var exps []exposure
 	for _, s := range sess {
-		if s.Date.Before(cutoff) || s.Date.After(in.Now.Add(24*time.Hour)) {
+		if d := dayStart(s.Date); d.Before(cutoff) || d.After(today.AddDate(0, 0, 1)) {
 			continue
 		}
 		if e, ok := buildExposure(in, s); ok {
@@ -133,12 +145,19 @@ func Analyze(in Input) Result {
 	configChanged := start > 0
 	exps = exps[start:]
 
-	// Strength metrics only compare like with like: keep the kind of the latest exposure.
-	kind := exps[len(exps)-1].metricKind
+	// Performance only compares like with like: keep the kind of the latest exposure.
+	kind := exps[len(exps)-1].perfKind
 	for i := range exps {
-		if exps[i].metricKind != kind {
-			exps[i].metric = nil
+		if exps[i].perfKind != kind {
+			exps[i].perf = nil
 		}
+	}
+	res.MetricKind = "perf"
+	switch {
+	case kind == "reps":
+		res.MetricKind = "reps"
+	case in.LoadMode == LoadModeAdded:
+		res.MetricKind = "perf_added"
 	}
 
 	res.Window = Window{
@@ -148,7 +167,7 @@ func Analyze(in Input) Result {
 	for _, e := range exps {
 		res.Evidence = append(res.Evidence, Evidence{
 			Date: day(e.date), TopLoad: round2(e.topLoad), RepsAtTop: e.repsAtTop, RirTop: e.rirTop,
-			FailureSets: e.failureSets, E1RM: roundPtr(e.e1rm, 1), Effort: roundPtr(e.effort, 1),
+			FailureSets: e.failureSets, Perf: roundPtr(e.perf, 1), E1RM: roundPtr(e.e1rm, 1), Effort: roundPtr(e.effort, 1),
 		})
 	}
 
@@ -176,17 +195,28 @@ func Analyze(in Input) Result {
 	n := len(exps)
 	first, last := exps[:2], exps[n-2:]
 
-	dE1 := pctDelta(medianOf(first, func(e exposure) *float64 { return e.metric }), medianOf(last, func(e exposure) *float64 { return e.metric }))
+	dPerf := pctDelta(medianOf(first, perfOf), medianOf(last, perfOf))
+	dE1 := pctDelta(medianOf(first, e1rmOf), medianOf(last, e1rmOf))
 	dEffort := diffOf(meanOf(last, effortOf), meanOf(first, effortOf))
 	dRir := diffOf(medianOf(last, rirOf), medianOf(first, rirOf))
-	res.Deltas = Deltas{E1RMPct: roundPtr(scale(dE1, 100), 1), Effort: roundPtr(dEffort, 1), RirTop: roundPtr(dRir, 1)}
 
 	loadScore := func(e exposure) *float64 { v := e.loadScore; return &v }
+	topLoad := func(e exposure) *float64 { v := e.topLoad; return &v }
 	repsOf := func(e exposure) *float64 { v := float64(e.repsAtTop); return &v }
 	loadFirst, loadLast := *medianOf(first, loadScore), *medianOf(last, loadScore)
-	topLoadFlat := math.Abs(loadLast-loadFirst) <= math.Max(LoadFlatKg, LoadFlatFrac*math.Abs(loadFirst))
+	loadTol := math.Max(LoadFlatKg, LoadFlatFrac*math.Abs(loadFirst))
+	topLoadFlat := math.Abs(loadLast-loadFirst) <= loadTol
 	repsFirst, repsLast := *medianOf(first, repsOf), *medianOf(last, repsOf)
 	repsFlat := repsLast <= repsFirst
+
+	res.Deltas = Deltas{
+		PerfPct: roundPtr(scale(dPerf, 100), 1), E1RMPct: roundPtr(scale(dE1, 100), 1),
+		TopLoadKg: roundPtr(diffOf(medianOf(last, topLoad), medianOf(first, topLoad)), 1),
+		Effort:    roundPtr(dEffort, 1), RirTop: roundPtr(dRir, 1),
+	}
+	if res.MetricKind == "perf_added" {
+		res.Deltas.PerfPct, res.Deltas.E1RMPct = nil, nil
+	}
 
 	flags := &res.EffortSignals.Flags
 	switch {
@@ -197,7 +227,7 @@ func Analyze(in Input) Result {
 		} else {
 			res.State = StateRegressing
 		}
-	case topLoadFlat && repsFlat && (dE1 == nil || math.Abs(*dE1) <= FlatPct):
+	case topLoadFlat && repsFlat && (dPerf == nil || math.Abs(*dPerf) <= FlatPct):
 		switch {
 		case effortLoggedLow:
 			res.State = StateStalledEffortUnkn
@@ -215,8 +245,10 @@ func Analyze(in Input) Result {
 		default:
 			res.State = StateStalled
 		}
-	case (dE1 != nil && *dE1 >= FlatPct) || loadLast > loadFirst+math.Max(LoadFlatKg, LoadFlatFrac*math.Abs(loadFirst)) || (topLoadFlat && repsLast > repsFirst):
-		if dEffort != nil && *dEffort >= EffortSpike {
+	case (dPerf != nil && *dPerf >= FlatPct) || loadLast > loadFirst+loadTol || (topLoadFlat && repsLast > repsFirst):
+		if kind == "reps" && loadLast < loadFirst-loadTol {
+			res.State = StateConsolidating // more reps, but with more assistance: not a clear gain
+		} else if dEffort != nil && *dEffort >= EffortSpike {
 			res.State = StateConsolidating
 			*flags = append(*flags, FlagEffortSpike)
 		} else {
@@ -292,14 +324,13 @@ func buildExposure(in Input, s Session) (exposure, bool) {
 		e.loadScore = -e.topLoad
 	}
 
-	// Sets at the top load: reps, reserve (closest to failure) and effort.
+	// Sets at the top load: reps and reserve (closest to failure).
 	var atTop []rset
 	for _, st := range sets {
 		if st.WeightKg == e.topLoad {
 			atTop = append(atTop, st)
 		}
 	}
-	var topScore float64 = -1
 	for _, st := range atTop {
 		if st.Reps > e.repsAtTop {
 			e.repsAtTop = st.Reps
@@ -308,39 +339,38 @@ func buildExposure(in Input, s Session) (exposure, bool) {
 			v := *st.rirEff
 			e.rirTop = &v
 		}
-		if sc := float64(st.Reps) + valueOr(st.rirEff, 0); sc > topScore {
-			topScore = sc
-		}
 	}
 
-	// e1RM over all sets with load > 0.
+	// perf (no reserve) and e1rm (with reserve) over all sets with load > 0.
 	if e1Eligible {
 		for _, st := range sets {
 			if st.WeightKg <= 0 {
 				continue
 			}
+			if st.Reps >= 1 && st.Reps <= MaxRepsForPerf {
+				v := epley(st.WeightKg, float64(st.Reps))
+				if e.perf == nil || v > *e.perf {
+					x := v
+					e.perf = &x
+				}
+			}
 			sc := float64(st.Reps) + valueOr(st.rirEff, 0)
 			if sc < 1 || sc > MaxRepsForE1RM {
 				continue
 			}
-			v := st.WeightKg
-			if sc != 1 {
-				v = st.WeightKg * (1 + sc/30)
-			}
+			v := epley(st.WeightKg, sc)
 			if e.e1rm == nil || v > *e.e1rm {
 				x := v
 				e.e1rm = &x
 			}
 		}
 	}
-	switch {
-	case e1Eligible && e.topLoad > 0:
-		e.metricKind = "e1rm"
-		e.metric = e.e1rm // nil when every set is above 10 reps+reserve
-	default:
-		e.metricKind = "reps"
-		v := topScore
-		e.metric = &v
+	if e1Eligible && e.topLoad > 0 {
+		e.perfKind = "perf" // perf stays nil when every set is above 30 reps
+	} else {
+		e.perfKind = "reps"
+		v := float64(e.repsAtTop)
+		e.perf = &v
 	}
 
 	// Effort: mean over working sets (effort >= 6 or a set at the top load).
@@ -397,18 +427,25 @@ func isRegression(exps []exposure) bool {
 	if n < RegressionMinPrev+2 {
 		return false
 	}
-	var prev []float64
+	var prev, prevLoad []float64
 	for _, e := range exps[:n-2] {
-		if e.metric != nil {
-			prev = append(prev, *e.metric)
+		if e.perf != nil {
+			prev = append(prev, *e.perf)
 		}
+		prevLoad = append(prevLoad, e.loadScore)
 	}
 	if len(prev) < RegressionMinPrev {
 		return false
 	}
 	base := median(prev)
+	baseLoad := median(prevLoad)
 	for _, e := range exps[n-2:] {
-		if e.metric == nil || *e.metric > base*(1-RegressionDrop) {
+		if e.perf == nil || *e.perf > base*(1-RegressionDrop) {
+			return false
+		}
+		// Fewer reps only count as a drop when the load did not improve
+		// (assisted lifts: less assistance with fewer reps is progress).
+		if e.perfKind == "reps" && e.loadScore > baseLoad+math.Max(LoadFlatKg, LoadFlatFrac*math.Abs(baseLoad)) {
 			return false
 		}
 	}
@@ -439,6 +476,8 @@ func orderChanged(exps []exposure) bool {
 }
 
 func effortOf(e exposure) *float64 { return e.effort }
+func perfOf(e exposure) *float64   { return e.perf }
+func e1rmOf(e exposure) *float64   { return e.e1rm }
 func rirOf(e exposure) *float64    { return e.rirTop }
 
 func medianOf(es []exposure, f func(exposure) *float64) *float64 {
@@ -522,6 +561,19 @@ func roundPtr(p *float64, dec int) *float64 {
 }
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
+
+// epley is the Epley estimate: weight*(1+reps/30); one rep is the weight itself.
+func epley(weight, reps float64) float64 {
+	if reps <= 1 {
+		return weight
+	}
+	return weight * (1 + reps/30)
+}
+
+func dayStart(t time.Time) time.Time {
+	t = t.UTC()
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}
 
 func day(t time.Time) string { return t.UTC().Format("2006-01-02") }
 

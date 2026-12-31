@@ -607,3 +607,25 @@ func TestHealthRulesVersionFromDetect(t *testing.T) {
 		t.Fatalf("rulesVersion = %v", v)
 	}
 }
+
+// D3: a misspelt check-in field must be refused, not dropped in silence.
+func TestPostSessionRefusesUnknownCheckinFields(t *testing.T) {
+	e := newEnv(t, big)
+	a := e.pairNew("A")
+	rec := e.do("POST", "/v1/sessions", a.Token, sessionBody("s-d3", "2026-12-30", "musculacao", 80, 6, 2, `,"checkin":{"sessionRpe":8}`))
+	expect(t, rec, 202, "") // the documented camelCase name is accepted
+	for _, c := range []struct{ extra, want string }{
+		{`,"checkin":{"session_rpe":8}`, "checkin: session_rpe"},
+		{`,"routineRef":{"split":"x"}`, "routineRef: split"},
+		{`,"analyse":true`, "analyse"},
+		{`,"checkin":{"sleep":"bom"}`, "em checkin"},
+	} {
+		rec := e.do("POST", "/v1/sessions", a.Token, sessionBody("s-d3b", "2026-12-30", "musculacao", 80, 6, 2, c.extra))
+		expect(t, rec, 400, "bad_request")
+		if !strings.Contains(rec.Body.String(), strings.Split(c.want, ": ")[len(strings.Split(c.want, ": "))-1]) {
+			t.Fatalf("%s: %s", c.extra, rec.Body.String())
+		}
+	}
+	// the session itself stays lenient (app export types grow)
+	expect(t, e.do("POST", "/v1/sessions", a.Token, strings.Replace(sessionBody("s-d3c", "2026-12-30", "musculacao", 80, 6, 2, ""), `"modality"`, `"fitImport":{"x":1},"modality"`, 1)), 202, "")
+}

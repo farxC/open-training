@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite" // pure-Go SQLite driver (no cgo)
+	"modernc.org/sqlite" // pure-Go SQLite driver (no cgo)
 )
 
 //go:embed migrations/*.sql
@@ -95,7 +95,15 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	return s, nil
 }
 
+// isBusy recognises SQLITE_BUSY/SQLITE_LOCKED by the driver's result code (the
+// primary code is the low byte of the extended one); the message is only a
+// fallback for errors wrapped by database/sql.
 func isBusy(err error) bool {
+	var se *sqlite.Error
+	if errors.As(err, &se) {
+		c := se.Code() & 0xff
+		return c == 5 || c == 6 // SQLITE_BUSY, SQLITE_LOCKED
+	}
 	msg := err.Error()
 	return strings.Contains(msg, "SQLITE_BUSY") || strings.Contains(msg, "database is locked")
 }
