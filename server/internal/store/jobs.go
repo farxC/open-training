@@ -99,3 +99,142 @@ func enqueueJob(ctx context.Context, tx *sql.Tx, userID, analysisKind, analysisI
 		NewID(), userID, kind, analysisID, prio, FormatTime(now), FormatTime(now), FormatTime(now))
 	return err
 }
+
+// Job is a claimed unit of work.
+type Job struct {
+	ID       string
+	UserID   string
+	Kind     string
+	RefID    string
+	Priority int
+	Attempts int // including the current run
+}
+
+// ClaimJob takes the next ready job: lowest priority number first, then the
+// oldest run_after. A user with a running job is skipped, so at most one job
+// per user runs at a time. The claim is one short immediate transaction; no
+// transaction stays open while the job runs. It returns nil when nothing is ready.
+func (s *Store) ClaimJob(ctx context.Context, now time.Time) (*Job, error) {
+	var job *Job
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		var j Job
+		err := tx.QueryRowContext(ctx,
+			`SELECT id, user_id, kind, ref_id, priority, attempts FROM jobs q
+			  WHERE status = 'queued' AND run_after <= ?
+			    AND NOT EXISTS (SELECT 1 FROM jobs r WHERE r.user_id = q.user_id AND r.status = 'running')
+			  ORDER BY priority, run_after, created_at LIMIT 1`, FormatTime(now)).
+			Scan(&j.ID, &j.UserID, &j.Kind, &j.RefID, &j.Priority, &j.Attempts)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		j.Attempts++
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE jobs SET status = 'running', locked_at = ?, attempts = ?, updated_at = ? WHERE id = ?`,
+			FormatTime(now), j.Attempts, FormatTime(now), j.ID); err != nil {
+			return err
+		}
+		job = &j
+		return nil
+	})
+	return job, err
+}
+
+// FinishJob marks a job done.
+func (s *Store) FinishJob(ctx context.Context, id string, now time.Time) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET status = 'done', locked_at = NULL, last_error = NULL, updated_at = ? WHERE id = ?`, FormatTime(now), id)
+	return err
+}
+
+// RetryJob puts a job back in the queue to run at runAfter. lastError is a
+// short code, never provider text.
+func (s *Store) RetryJob(ctx context.Context, id string, runAfter time.Time, lastError string, now time.Time) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE jobs SET status = 'queued', locked_at = NULL, run_after = ?, last_error = ?, updated_at = ? WHERE id = ?`,
+		FormatTime(runAfter), lastError, FormatTime(now), id)
+	return err
+}
+
+// FailJob marks a job as permanently failed.
+func (s *Store) FailJob(ctx context.Context, id, lastError string, now time.Time) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE jobs SET status = 'failed', locked_at = NULL, last_error = ?, updated_at = ? WHERE id = ?`,
+		lastError, FormatTime(now), id)
+	return err
+}
+
+// ReleaseJob returns a job interrupted by a shutdown to the queue without
+// counting the interrupted run as an attempt.
+func (s *Store) ReleaseJob(ctx context.Context, id string, now time.Time) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE jobs SET status = 'queued', locked_at = NULL, attempts = MAX(attempts - 1, 0), run_after = ?, updated_at = ?
+		  WHERE id = ? AND status = 'running'`, FormatTime(now), FormatTime(now), id)
+	return err
+}
+
+// RecoverStuck re-queues jobs that have been "running" for longer than
+// olderThan (the process died). Jobs that already used maxAttempts fail
+// instead. It returns the number of jobs touched.
+func (s *Store) RecoverStuck(ctx context.Context, now time.Time, olderThan time.Duration, maxAttempts int) (int, error) {
+	cutoff := FormatTime(now.Add(-olderThan))
+	var n int64
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx,
+			`UPDATE jobs SET status = 'failed', locked_at = NULL, last_error = 'stuck', updated_at = ?
+			  WHERE status = 'running' AND locked_at < ? AND attempts >= ?`, FormatTime(now), cutoff, maxAttempts)
+		if err != nil {
+			return err
+		}
+		a, _ := res.RowsAffected()
+		res, err = tx.ExecContext(ctx,
+			`UPDATE jobs SET status = 'queued', locked_at = NULL, run_after = ?, last_error = 'recovered', updated_at = ?
+			  WHERE status = 'running' AND locked_at < ?`, FormatTime(now), FormatTime(now), cutoff)
+		if err != nil {
+			return err
+		}
+		b, _ := res.RowsAffected()
+		n = a + b
+		return nil
+	})
+	return int(n), err
+}
+
+// EnqueueJob queues a job for an analysis of the given kind unless one is
+// already waiting or running for it.
+func (s *Store) EnqueueJob(ctx context.Context, userID, analysisKind, analysisID string, now time.Time) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error { return enqueueJob(ctx, tx, userID, analysisKind, analysisID, now) })
+}
+
+// JobRow is a job as stored (for tests and admin views).
+type JobRow struct {
+	ID        string
+	UserID    string
+	Kind      string
+	RefID     string
+	Priority  int
+	Status    string
+	Attempts  int
+	RunAfter  time.Time
+	LastError string
+}
+
+// JobByRef returns the newest job for an analysis id.
+func (s *Store) JobByRef(ctx context.Context, refID string) (JobRow, error) {
+	var (
+		j        JobRow
+		runAfter string
+		lastErr  sql.NullString
+	)
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, user_id, kind, ref_id, priority, status, attempts, run_after, last_error
+		   FROM jobs WHERE ref_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`, refID).
+		Scan(&j.ID, &j.UserID, &j.Kind, &j.RefID, &j.Priority, &j.Status, &j.Attempts, &runAfter, &lastErr)
+	if err != nil {
+		return JobRow{}, err
+	}
+	j.RunAfter, _ = ParseTime(runAfter)
+	j.LastError = lastErr.String
+	return j, nil
+}
