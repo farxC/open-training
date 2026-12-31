@@ -27,10 +27,14 @@ type Config struct {
 	PublicURL         string
 	OpenRouterBaseURL string
 	LLMFake           bool
-	Workers           int
-	MaxBodyBytes      int64
-	MaxBootstrapBytes int64
-	Dev               bool
+	// AllowDataCollection lets OpenRouter route to providers that may store or
+	// train on prompts (OT_OPENROUTER_ALLOW_DATA_COLLECTION=1). Default false:
+	// requests carry provider.data_collection="deny".
+	AllowDataCollection bool
+	Workers             int
+	MaxBodyBytes        int64
+	MaxBootstrapBytes   int64
+	Dev                 bool
 }
 
 const (
@@ -73,6 +77,10 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if c.LLMFake, err = parseBool(get("OT_LLM_FAKE")); err != nil {
 		bad("OT_LLM_FAKE: %v", err)
+	}
+
+	if c.AllowDataCollection, err = parseBool(get("OT_OPENROUTER_ALLOW_DATA_COLLECTION")); err != nil {
+		bad("OT_OPENROUTER_ALLOW_DATA_COLLECTION: %v", err)
 	}
 
 	c.Addr = orDefault(get("OT_ADDR"), defaultAddr)
@@ -164,6 +172,35 @@ func Load(getenv func(string) string) (Config, error) {
 		c.MasterKey = key
 	}
 	return c, nil
+}
+
+// MasterKeys reads only OT_MASTER_KEY and OT_MASTER_KEY_PREVIOUS (for otctl,
+// which does not need the rest of the API configuration). In dev mode the key
+// file next to the database is used when OT_MASTER_KEY is empty.
+func MasterKeys(getenv func(string) string, dbPath string) (current, previous []byte, err error) {
+	get := func(k string) string { return strings.TrimSpace(getenv(k)) }
+	if v := get("OT_MASTER_KEY_PREVIOUS"); v != "" {
+		if previous, err = decodeKey(v); err != nil {
+			return nil, nil, fmt.Errorf("OT_MASTER_KEY_PREVIOUS: %v", err)
+		}
+	}
+	if v := get("OT_MASTER_KEY"); v != "" {
+		if current, err = decodeKey(v); err != nil {
+			return nil, nil, fmt.Errorf("OT_MASTER_KEY: %v", err)
+		}
+		return current, previous, nil
+	}
+	if dev, _ := parseBool(get("OT_DEV")); dev {
+		path := filepath.Join(filepath.Dir(dbPath), devKeyFile)
+		if _, statErr := os.Stat(path); statErr != nil {
+			return nil, nil, fmt.Errorf("OT_MASTER_KEY: vazia e %s não existe", path)
+		}
+		if current, err = devMasterKey(path); err != nil {
+			return nil, nil, fmt.Errorf("OT_MASTER_KEY: %v", err)
+		}
+		return current, previous, nil
+	}
+	return nil, nil, errors.New("OT_MASTER_KEY: obrigatória (a mesma da API)")
 }
 
 func orDefault(v, def string) string {

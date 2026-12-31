@@ -148,3 +148,35 @@ func assertProblem(t *testing.T, err error, substr string) {
 		t.Fatalf("mensagem não contém %q:\n%s", substr, err.Error())
 	}
 }
+
+func TestMasterKeysForOtctl(t *testing.T) {
+	cur, prev, err := MasterKeys(env(map[string]string{"OT_MASTER_KEY": key32()}), "x.db")
+	if err != nil || len(cur) != 32 || prev != nil {
+		t.Fatalf("%v %v %v", cur, prev, err)
+	}
+	if _, _, err := MasterKeys(env(nil), "x.db"); err == nil {
+		t.Fatal("sem chave deveria falhar")
+	}
+	if _, _, err := MasterKeys(env(map[string]string{"OT_MASTER_KEY": key32(), "OT_MASTER_KEY_PREVIOUS": "curta"}), "x.db"); err == nil {
+		t.Fatal("chave anterior inválida aceita")
+	}
+	// dev without a file does not create one
+	dir := t.TempDir()
+	if _, _, err := MasterKeys(env(map[string]string{"OT_DEV": "1"}), filepath.Join(dir, "o.db")); err == nil {
+		t.Fatal("dev sem arquivo deveria falhar")
+	}
+	if _, err := os.Stat(filepath.Join(dir, devKeyFile)); err == nil {
+		t.Fatal("criou a chave dev")
+	}
+}
+
+func TestAllowDataCollectionDefaultsOff(t *testing.T) {
+	c, _ := Load(env(map[string]string{"OT_MASTER_KEY": key32()}))
+	if c.AllowDataCollection {
+		t.Fatal("deve começar desligado")
+	}
+	c, err := Load(env(map[string]string{"OT_MASTER_KEY": key32(), "OT_OPENROUTER_ALLOW_DATA_COLLECTION": "1"}))
+	if err != nil || !c.AllowDataCollection {
+		t.Fatalf("%v %+v", err, c)
+	}
+}

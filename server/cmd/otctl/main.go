@@ -15,6 +15,7 @@ import (
 
 	"github.com/farxC/open-training/server/internal/auth"
 	"github.com/farxC/open-training/server/internal/config"
+	"github.com/farxC/open-training/server/internal/secrets"
 	"github.com/farxC/open-training/server/internal/store"
 )
 
@@ -25,6 +26,8 @@ comandos:
   pair --user <id>           gera um código para ligar outro aparelho a um usuário
   devices list [--user <id>] lista os aparelhos (inclui revogados)
   devices revoke <id>        revoga o token de um aparelho
+  rotate-key                 recifra as chaves do OpenRouter com a OT_MASTER_KEY atual
+                             (ponha a antiga em OT_MASTER_KEY_PREVIOUS; pode repetir sem risco)
   backup [--out <pasta>]     copia o banco com VACUUM INTO (padrão: <pasta do banco>/backups)
 
 todas as opções aceitam --db <arquivo> (padrão: OT_DB_PATH ou ./data/opentraining.db)
@@ -47,6 +50,8 @@ func run(args []string, getenv func(string) string, now func() time.Time, stdout
 		err = cmdPair(ctx, args[1:], getenv, now, stdout)
 	case "devices":
 		err = cmdDevices(ctx, args[1:], getenv, now, stdout)
+	case "rotate-key":
+		err = cmdRotateKey(ctx, args[1:], getenv, now, stdout)
 	case "backup":
 		err = cmdBackup(ctx, args[1:], getenv, now, stdout)
 	case "help", "-h", "--help":
@@ -199,5 +204,72 @@ func cmdBackup(ctx context.Context, args []string, getenv func(string) string, n
 		return err
 	}
 	fmt.Fprintf(out, "Backup gravado em %s\n", dest)
+	return nil
+}
+
+// cmdRotateKey re-seals every OpenRouter key that was sealed with another
+// master key. It is idempotent and resumable: rows already on the current
+// version are skipped, and a row changed concurrently is left alone.
+func cmdRotateKey(ctx context.Context, args []string, getenv func(string) string, now func() time.Time, out io.Writer) error {
+	fs, db := newFlags("rotate-key", getenv)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cur, prev, err := config.MasterKeys(getenv, *db)
+	if err != nil {
+		return err
+	}
+	box, err := secrets.New(cur, prev)
+	if err != nil {
+		return err
+	}
+	st, err := openExisting(ctx, *db)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+
+	var rotated, skipped, failed int
+	seen := map[string]bool{}
+	for {
+		rows, err := st.KeysToRotate(ctx, box.CurrentVersion(), 100)
+		if err != nil {
+			return err
+		}
+		progress := false
+		for _, r := range rows {
+			if seen[r.UserID] {
+				continue
+			}
+			seen[r.UserID] = true
+			progress = true
+			plain, err := box.Open(r.UserID, r.Ciphertext, r.Nonce, r.KeyVersion)
+			if err != nil {
+				failed++
+				fmt.Fprintf(out, "usuário %s: não foi possível abrir a chave (%v)\n", r.UserID, err)
+				continue
+			}
+			ct, nonce, ver, err := box.Seal(r.UserID, plain)
+			if err != nil {
+				return err
+			}
+			ok, err := st.ReplaceKeyCiphertext(ctx, r.UserID, r.KeyVersion, ct, nonce, ver)
+			if err != nil {
+				return err
+			}
+			if ok {
+				rotated++
+			} else {
+				skipped++
+			}
+		}
+		if !progress {
+			break
+		}
+	}
+	fmt.Fprintf(out, "Chaves recifradas: %d, ignoradas (mudaram durante a rotação): %d, com erro: %d.\n", rotated, skipped, failed)
+	if failed > 0 {
+		return fmt.Errorf("%d chave(s) não abriram: confira OT_MASTER_KEY_PREVIOUS e rode de novo", failed)
+	}
 	return nil
 }

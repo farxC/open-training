@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/farxC/open-training/server/internal/auth"
+	"github.com/farxC/open-training/server/internal/secrets"
 	"github.com/farxC/open-training/server/internal/store"
 )
 
@@ -144,5 +146,70 @@ func TestErrors(t *testing.T) {
 	good := filepath.Join(t.TempDir(), "g.db")
 	if code, _, errs := runCLI(t, "pair", "--user", "fantasma", "--db", good); code != 1 || !strings.Contains(errs, "não existe") {
 		t.Errorf("usuário inexistente: %d %q", code, errs)
+	}
+}
+
+func TestRotateKey(t *testing.T) {
+	ctx := context.Background()
+	db := filepath.Join(t.TempDir(), "r.db")
+	st, err := store.Open(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldKey, newKey := bytes.Repeat([]byte{1}, 32), bytes.Repeat([]byte{2}, 32)
+	enc := func(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
+	oldBox, _ := secrets.New(oldKey, nil)
+	svc := auth.NewService(st, fixedNow)
+	var users []string
+	for i := 0; i < 2; i++ {
+		code, _, err := svc.CreateCode(ctx, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := svc.Pair(ctx, "127.0.0.1", code, "Celular", "android")
+		if err != nil {
+			t.Fatal(err)
+		}
+		users = append(users, res.UserID)
+	}
+	for _, u := range users {
+		ct, nonce, v, _ := oldBox.Seal(u, []byte("sk-or-"+u))
+		if err := st.PutKey(ctx, u, ct, nonce, v, "abcd", "ok", fixedNow()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st.Close()
+
+	run2 := func(env map[string]string) (int, string) {
+		var out, errb bytes.Buffer
+		c := run([]string{"rotate-key", "--db", db}, func(k string) string { return env[k] }, fixedNow, &out, &errb)
+		return c, out.String() + errb.String()
+	}
+
+	// without the previous key the old rows do not open: error, nothing lost
+	if c, o := run2(map[string]string{"OT_MASTER_KEY": enc(newKey)}); c == 0 || !strings.Contains(o, "com erro: 2") {
+		t.Fatalf("esperava falha: %d %s", c, o)
+	}
+	c, o := run2(map[string]string{"OT_MASTER_KEY": enc(newKey), "OT_MASTER_KEY_PREVIOUS": enc(oldKey)})
+	if c != 0 || !strings.Contains(o, "recifradas: 2") {
+		t.Fatalf("%d %s", c, o)
+	}
+	// second run is a no-op
+	if c, o := run2(map[string]string{"OT_MASTER_KEY": enc(newKey), "OT_MASTER_KEY_PREVIOUS": enc(oldKey)}); c != 0 || !strings.Contains(o, "recifradas: 0") {
+		t.Fatalf("%d %s", c, o)
+	}
+	// the new key alone now reads both
+	st, _ = store.Open(ctx, db)
+	defer st.Close()
+	newBox, _ := secrets.New(newKey, nil)
+	for _, u := range users {
+		row, err := st.GetKey(ctx, u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pt, err := newBox.Open(u, row.Ciphertext, row.Nonce, row.KeyVersion)
+		if err != nil || string(pt) != "sk-or-"+u {
+			t.Fatalf("%s: %q %v", u, pt, err)
+		}
 	}
 }
