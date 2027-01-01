@@ -81,3 +81,40 @@ Free text written by the person (notes, pain, limitations) goes only in the user
 The OpenRouter key is never logged, stored in `context_json`, or returned.
 
 `OT_LARGE_TESTS=1 go test ./internal/httpapi -run Latency` runs the `POST /v1/sessions` latency check on ~50k sessions (default ~10k).
+
+## Deploy (F6)
+
+Files: `Dockerfile` (targets `api` and `backup`), `compose.yaml`, `Caddyfile`, `deploy/backup.sh`, `.env.example`. All commands run in `server/`.
+
+### Local first (no domain, no TLS)
+
+Try the whole flow on your own machine before renting anything:
+
+```sh
+make server-dev                                   # Go toolchain, OT_DEV=1, prints a pairing code
+# or, with Docker (plain HTTP on the loopback only; dev mode writes the master key next to the database):
+docker build -t open-training-coach-api .
+docker run --rm -p 127.0.0.1:8080:8080 -v ot-coach-dev:/data \
+  -e OT_DEV=1 -e OT_LLM_FAKE=1 open-training-coach-api     # the pairing code is printed in the log
+```
+
+`OT_LLM_FAKE=1` answers with simulated text and never calls OpenRouter. In the app, Ajustes › Coach › Conectar: `http://<your machine's address>:8080` and the code.
+A phone cannot reach `127.0.0.1` of your computer; use the computer's LAN address and publish the port on it (`-p 8080:8080`) only on a network you trust.
+
+### On a VPS
+
+1. A domain (A/AAAA record) pointing to the VPS, ports 80 and 443 open, Docker with the Compose plugin.
+2. `cp .env.example .env`, then set `OT_DOMAIN` and `OT_MASTER_KEY` (`openssl rand -base64 32`). Keep a copy of the master key somewhere else (a password manager): it is not in the backups, and without it the saved OpenRouter keys cannot be read.
+3. `docker compose up -d --build`. Caddy gets the certificate by itself; the API is only reachable through it.
+4. `docker compose exec api otctl pair --new-user` prints a 15-minute pairing code. In the app: Ajustes › Coach › Conectar, `https://<OT_DOMAIN>` and the code. More people: repeat the command (each code creates a separate user).
+5. Update: `git pull && docker compose up -d --build`. Migrations run when the API starts.
+
+What the compose file sets up:
+
+- **Proxy trust.** Caddy has the fixed address `172.30.0.10` on a private network and `OT_TRUSTED_PROXIES=172.30.0.10/32`, so the API reads the real client address from Caddy's `X-Forwarded-For` (rate limits are per client, not one shared bucket). Nothing else can set that header.
+- **Data.** The database lives in the `coach-data` volume, owned by an unprivileged user (uid 10001, the image runs as non-root).
+- **Backup.** The `backup` service runs `sqlite3 .backup` at start and then every 24 h into the `coach-backups` volume, checks the copy (`PRAGMA integrity_check`) and deletes copies older than 14 days (`BACKUP_KEEP_DAYS`). It is safe while the API writes. One extra copy on demand: `docker compose run --rm -e BACKUP_ONCE=1 backup`. Copy the backups off the VPS yourself (for example `docker run --rm -v open-training-coach_coach-backups:/b -v "$PWD":/out alpine tar czf /out/backups.tgz -C /b .`); a backup on the same disk does not survive the disk.
+- **Deleted data and backups.** When someone deletes their Coach data, the live database forgets it at once (`secure_delete`), but copies made before can hold it until the 14-day rotation removes them. The app says so on the delete screen.
+- **Restore.** Stop the API, put the chosen copy at `/data/opentraining.db` (remove `-wal` and `-shm`), start the API.
+
+Not done by this setup: firewall, OS updates, monitoring and off-site backups are up to whoever runs the host.

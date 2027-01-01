@@ -55,3 +55,4 @@ scripts/import-history/**
 
 # Coach API local data (SQLite, dev master key, backups)
 /server/data/
+/server/.env
