@@ -29,6 +29,9 @@ export const EQUIPMENT_VALUES: Equipment[] = [
   "band",
   "other",
 ];
+/** `user_meta` prefix where the exercises asked to keep are remembered per analysis, so "Pedir outra" can ask again with them. */
+export const KEEP_META_PREFIX = "coach.keep.";
+
 export const EXERCISE_TYPE_VALUES: ExerciseType[] = ["compound", "isolation"];
 
 export interface NewExerciseSpec {

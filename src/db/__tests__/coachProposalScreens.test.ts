@@ -36,6 +36,8 @@ import {
   loadSplitView,
   loadSwapBefore,
   parseUndo,
+  recallKeep,
+  rememberKeep,
 } from "../../coach/proposalData";
 import type { ProposalTarget, SplitProposal, SwapProposal } from "../../coach/proposalTypes";
 import {
@@ -43,6 +45,7 @@ import {
   createExercise,
   createSplit,
   createUnit,
+  deleteMetaWithPrefix,
   getAppliedProposal,
   getSplitByUuid,
   getSplits,
@@ -94,7 +97,7 @@ const newSplit = (): SplitProposal => ({
   replaceSplitUuid: splitUuid,
   name: "Upper/Lower",
   mode: "cyclic",
-  restWeekdays: [0],
+  restWeekdays: [0, 1, 2],
   units: [
     { ordinal: 0, label: "Superior", exercises: [{ ref: { catalogUuid: bench.uuid }, target: TARGET }] },
     { ordinal: 1, label: "Inferior", exercises: [{ ref: { catalogUuid: fly.uuid }, target: TARGET }] },
@@ -164,5 +167,21 @@ describe("split screen data, archive list and restore", () => {
   it("an archived split with no Coach origin shows only the date", () => {
     setSplitArchivedAt(splitId, NOW.toISOString());
     expect(listArchivedSplits()[0]).toMatchObject({ name: "ABC", origin: null });
+  });
+});
+
+describe("exercises asked to keep", () => {
+  it("are remembered per analysis, only while they are still in the catalog, and forgotten with the Coach state", () => {
+    const a = ex("Agachamento");
+    const b = ex("Remada");
+    rememberKeep("an-1", [a.uuid, b.uuid]);
+    expect(recallKeep("an-1")).toEqual([a.uuid, b.uuid]);
+    expect(recallKeep("an-2")).toEqual([]);
+    mockDb.runSync("DELETE FROM exercises WHERE id = ?", [b.id]);
+    expect(recallKeep("an-1")).toEqual([a.uuid]);
+    rememberKeep("an-3", []);
+    expect(recallKeep("an-3")).toEqual([]);
+    deleteMetaWithPrefix("coach.keep.");
+    expect(recallKeep("an-1")).toEqual([]);
   });
 });

@@ -18,6 +18,7 @@ import {
   getUnitExerciseRowById,
   insertAppliedProposal,
   isExerciseInUse,
+  listAppliedProposals,
   markAppliedProposalReverted,
   repointProgramEntries,
   repointProgramEntriesByIds,
@@ -30,11 +31,19 @@ import {
 import { dateToISO } from "../utils/cycle";
 import { enqueueDecision } from "../api/outbox";
 import { isNewRef, type ExerciseRef, type ProposalTarget, type SplitProposal, type SplitUndo, type SwapProposal, type SwapUndo } from "./proposalTypes";
-import { validateSplit, validateSwap } from "./validateProposal";
+import { normalizeName, validateSplit, validateSwap } from "./validateProposal";
 
 // Applies a Coach proposal to the local routine and undoes it (design §16,
-// spec S8). Everything that touches the routine happens in one transaction; the
-// decision and the routine are queued only after it commits.
+// spec S8). Everything that touches the routine happens in one transaction,
+// together with the decision that goes to the outbox: if the app closes halfway
+// nothing changed, and if it closes right after, the server will still hear of it.
+
+/** An exercise the proposal created; `key` is its normalized name, so the same new exercise in two days is created once. */
+interface Created {
+  id: number;
+  uuid: string;
+  key: string;
+}
 
 export type ApplyResult =
   | { ok: true; appliedSplitUuid?: string; createdExerciseUuids: string[]; reused: { name: string; catalogUuid: string }[] }
@@ -52,13 +61,16 @@ function targetColumns(t: ProposalTarget) {
 }
 
 /** Returns the local id of the referenced exercise, creating it when it is new. */
-function resolveRef(ref: ExerciseRef, created: { id: number; uuid: string }[]): number {
+function resolveRef(ref: ExerciseRef, created: Created[]): number {
   if (!isNewRef(ref)) {
     const id = getExerciseIdByUuid(ref.catalogUuid);
     if (id == null) throw new Error("exercício não existe no catálogo");
     return id;
   }
   const n = ref.new;
+  const key = normalizeName(n.name);
+  const already = created.find((c) => c.key === key);
+  if (already) return already.id;
   const { id, uuid } = createExercise({
     name: n.name.trim(),
     equipment: n.equipment,
@@ -68,7 +80,7 @@ function resolveRef(ref: ExerciseRef, created: { id: number; uuid: string }[]): 
     muscle_groups: n.muscleGroups.map((g) => g.group),
   });
   for (const g of n.muscleGroups) if (g.factor !== 1) setExerciseMuscleFactor(id, g.group, g.factor);
-  created.push({ id, uuid });
+  created.push({ id, uuid, key });
   return id;
 }
 
@@ -82,11 +94,14 @@ export function applyProposal(
   const check = isSwap ? validateSwap(payload) : validateSplit(payload, { daysPerWeek: opts.daysPerWeek });
   if (!check.ok) return { ok: false, errors: check.errors };
 
-  const created: { id: number; uuid: string }[] = [];
+  const created: Created[] = [];
   let undo: SwapUndo | SplitUndo;
   let appliedSplitUuid: string | undefined;
   try {
     db.withTransactionSync(() => {
+      // A proposal is applied once: a second go would overwrite what undo needs.
+      const before = getAppliedProposal(proposalId);
+      if (before) throw new Error(before.reverted_at ? "esta proposta já foi aplicada e desfeita; peça outra" : "esta proposta já foi aplicada");
       if (isSwap) undo = applySwap(check.proposal as SwapProposal, created);
       else {
         const res = applySplit(check.proposal as SplitProposal, created, now);
@@ -99,16 +114,15 @@ export function applyProposal(
         applied_at: now.toISOString(),
         undo_json: JSON.stringify(undo),
       });
+      enqueueDecision(proposalId, "accepted", { appliedSplitUuid, createdExerciseUuids: created.map((c) => c.uuid) }, now);
     });
   } catch (e) {
     return { ok: false, errors: [e instanceof Error ? e.message : "não foi possível aplicar a proposta"] };
   }
-  const createdExerciseUuids = created.map((c) => c.uuid);
-  enqueueDecision(proposalId, "accepted", { appliedSplitUuid, createdExerciseUuids }, now);
-  return { ok: true, appliedSplitUuid, createdExerciseUuids, reused: check.reused };
+  return { ok: true, appliedSplitUuid, createdExerciseUuids: created.map((c) => c.uuid), reused: check.reused };
 }
 
-function applySwap(p: SwapProposal, created: { id: number; uuid: string }[]): SwapUndo {
+function applySwap(p: SwapProposal, created: Created[]): SwapUndo {
   const split = getSplitByUuid(p.replace.splitUuid);
   const unit = split ? getUnitByOrdinal(split.id, p.replace.unitOrdinal) : null;
   const oldId = getExerciseIdByUuid(p.replace.exerciseUuid);
@@ -144,7 +158,7 @@ function applySwap(p: SwapProposal, created: { id: number; uuid: string }[]): Sw
 
 function applySplit(
   p: SplitProposal,
-  created: { id: number; uuid: string }[],
+  created: Created[],
   now: Date
 ): { undo: SplitUndo; splitUuid: string } {
   const previous = p.replaceSplitUuid ? getSplitByUuid(p.replaceSplitUuid) : null;
@@ -212,6 +226,17 @@ export function undoBlockedReason(proposalId: string): string | null {
   }
   if (undo.archivedSplitId != null && !getSplitById(undo.archivedSplitId)) return "o split anterior foi apagado";
   if (!getSplitById(undo.createdSplitId)) return "o split novo foi apagado";
+  // Another proposal archived the split this one created: undoing now would leave two active splits.
+  for (const other of listAppliedProposals(500)) {
+    if (other.proposal_id === proposalId || other.kind !== "split" || other.reverted_at) continue;
+    try {
+      const o = JSON.parse(other.undo_json) as SplitUndo;
+      if (o.archivedSplitId === undo.createdSplitId)
+        return "o split novo já foi substituído por outra proposta; desfaça primeiro a mudança mais recente";
+    } catch {
+      // Unreadable record: it cannot be the one that replaced this split.
+    }
+  }
   return null;
 }
 
@@ -227,11 +252,11 @@ export function undoProposal(proposalId: string, opts: { now?: Date } = {}): Und
       if (undo.kind === "swap") undoSwap(undo);
       else undoSplit(undo, now);
       markAppliedProposalReverted(proposalId, now.toISOString());
+      enqueueDecision(proposalId, "reverted", {}, now);
     });
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : "não foi possível desfazer" };
   }
-  enqueueDecision(proposalId, "reverted", {}, now);
   return { ok: true };
 }
 

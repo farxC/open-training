@@ -3,6 +3,8 @@ import {
   getExerciseUuidById,
   countSessionsOfSplit,
   getAppliedProposal,
+  getMeta,
+  setMeta,
   getSplitById,
   getSplitByUuid,
   getSplits,
@@ -13,10 +15,27 @@ import {
   listRoutineSnapshot,
 } from "../db/queries";
 import { formatRowTarget, type CurrentSplitView } from "./proposalView";
-import type { SplitUndo, SwapProposal, SwapUndo, UndoData } from "./proposalTypes";
+import { KEEP_META_PREFIX, type SplitUndo, type SwapProposal, type SwapUndo, type UndoData } from "./proposalTypes";
 import { undoBlockedReason } from "./applyProposal";
 
 // Reads the local routine for the proposal screens: names and targets to show next to a proposal.
+
+export function rememberKeep(analysisId: string, exerciseUuids: string[]): void {
+  if (exerciseUuids.length) setMeta(`${KEEP_META_PREFIX}${analysisId}`, JSON.stringify(exerciseUuids));
+}
+
+/** The exercises asked to keep for this analysis that are still in the catalog. */
+export function recallKeep(analysisId: string): string[] {
+  try {
+    const raw = getMeta(`${KEEP_META_PREFIX}${analysisId}`);
+    const list = raw ? (JSON.parse(raw) as unknown) : [];
+    if (!Array.isArray(list)) return [];
+    const known = catalogNames();
+    return list.filter((u): u is string => typeof u === "string" && known.has(u));
+  } catch {
+    return [];
+  }
+}
 
 export function catalogNames(): Map<string, string> {
   return new Map(listCatalogForCoach().map((e) => [e.uuid, e.name]));

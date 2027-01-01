@@ -107,7 +107,7 @@ const newSplit = (over: Partial<SplitProposal> = {}): SplitProposal => ({
   replaceSplitUuid: splitUuid,
   name: "Upper/Lower",
   mode: "cyclic",
-  restWeekdays: [0],
+  restWeekdays: [0, 1, 2],
   units: [
     { ordinal: 0, label: "Superior", exercises: [{ ref: { catalogUuid: bench.uuid }, target: TARGET }] },
     { ordinal: 1, label: "Inferior", exercises: [{ ref: { catalogUuid: fly.uuid }, target: TARGET }] },
@@ -239,7 +239,7 @@ describe("split", () => {
     expect(res).toMatchObject({ ok: true });
     const uuid = (res as { appliedSplitUuid: string }).appliedSplitUuid;
     const created = getSplitByUuid(uuid)!;
-    expect(created).toMatchObject({ name: "Upper/Lower", mode: "cyclic", rest_weekdays: [0], anchor_date: "2027-01-01" });
+    expect(created).toMatchObject({ name: "Upper/Lower", mode: "cyclic", rest_weekdays: [0, 1, 2], anchor_date: "2027-01-01" });
     expect(getUnits(created.id).map((u) => [u.ordinal, u.label])).toEqual([
       [0, "Superior"],
       [1, "Inferior"],
@@ -302,6 +302,106 @@ describe("split", () => {
   });
 });
 
+describe("new exercises in a split", () => {
+  const spec = (name: string) => ({
+    new: { name, muscleGroups: [{ group: "legs" as const, factor: 1 as const }], equipment: "machine" as const, type: "compound" as const, howTo: "" },
+  });
+  const twoDays = () =>
+    newSplit({
+      units: [
+        { ordinal: 0, label: "Pernas A", exercises: [{ ref: spec("Leg press 45"), target: TARGET }, { ref: { catalogUuid: bench.uuid }, target: TARGET }] },
+        { ordinal: 1, label: "Pernas B", exercises: [{ ref: spec("  LEG PRESS 45 "), target: TARGET }, { ref: { catalogUuid: fly.uuid }, target: TARGET }] },
+      ],
+    });
+
+  it("creates a new exercise once when two days use it, even if the spelling differs in case or accent", () => {
+    const before = mockDb.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM exercises", [])!.n;
+    const res = applyProposal("prop-n", twoDays(), { now: NOW, daysPerWeek: 4 });
+    expect(res.ok).toBe(true);
+    expect(mockDb.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM exercises", [])!.n).toBe(before + 1);
+    const created = (res as { createdExerciseUuids: string[]; appliedSplitUuid: string });
+    expect(created.createdExerciseUuids).toHaveLength(1);
+    const newId = getExerciseIdByUuid(created.createdExerciseUuids[0])!;
+    const split = getSplitByUuid(created.appliedSplitUuid)!;
+    const used = getUnits(split.id).map((u) => getUnitExercises(u.id).some((r) => r.exercise_id === newId));
+    expect(used).toEqual([true, true]);
+  });
+
+  it("undo removes only that exercise", () => {
+    mockDb.execSync("PRAGMA foreign_keys = ON"); // the app runs with it on: deleting the split takes its days and rows along
+    const res = applyProposal("prop-n", twoDays(), { now: NOW, daysPerWeek: 4 }) as { createdExerciseUuids: string[] };
+    expect(undoProposal("prop-n", { now: NOW }).ok).toBe(true);
+    expect(getExerciseIdByUuid(res.createdExerciseUuids[0])).toBeNull();
+    expect(getExerciseIdByUuid(bench.uuid)).toBe(bench.id);
+    expect(getExerciseIdByUuid(fly.uuid)).toBe(fly.id);
+  });
+});
+
+describe("applying twice", () => {
+  it("refuses a second application and keeps the data that undoes the first", () => {
+    expect(applyProposal("prop-a", swap(), { now: NOW }).ok).toBe(true);
+    const undoJson = getAppliedProposal("prop-a")!.undo_json;
+    const again = applyProposal("prop-a", swap({ with: { catalogUuid: bench.uuid } }), { now: NOW });
+    expect(again).toMatchObject({ ok: false });
+    expect(getAppliedProposal("prop-a")!.undo_json).toBe(undoJson);
+    expect(undoProposal("prop-a", { now: NOW }).ok).toBe(true);
+    expect(getUnitExercises(unitId)[0].exercise_id).toBe(bench.id);
+  });
+
+  it("does not duplicate a split that was applied", () => {
+    applyProposal("prop-b", newSplit({ replaceSplitUuid: null }), { now: NOW });
+    const n = getSplits().length;
+    expect(applyProposal("prop-b", newSplit({ replaceSplitUuid: null }), { now: NOW }).ok).toBe(false);
+    expect(getSplits()).toHaveLength(n);
+  });
+
+  it("refuses to apply again after an undo: the server only takes accepted from a pending proposal", () => {
+    applyProposal("prop-c", swap(), { now: NOW });
+    undoProposal("prop-c", { now: NOW });
+    const res = applyProposal("prop-c", swap(), { now: NOW });
+    expect(res.ok).toBe(false);
+    expect(res.ok === false && res.errors[0]).toMatch(/desfeita/);
+    expect(getUnitExercises(unitId)[0].exercise_id).toBe(bench.id);
+  });
+});
+
+describe("decision and routine change are one transaction", () => {
+  it("applies nothing when the decision cannot be queued", () => {
+    mockDb.execSync("DROP TABLE api_outbox");
+    const res = applyProposal("prop-d", swap(), { now: NOW });
+    expect(res.ok).toBe(false);
+    expect(getUnitExercises(unitId)[0].exercise_id).toBe(bench.id);
+    expect(getAppliedProposal("prop-d")).toBeNull();
+  });
+
+  it("undoes nothing when the decision cannot be queued", () => {
+    applyProposal("prop-d", swap(), { now: NOW });
+    mockDb.execSync("DROP TABLE api_outbox");
+    expect(undoProposal("prop-d", { now: NOW }).ok).toBe(false);
+    expect(getUnitExercises(unitId)[0].exercise_id).toBe(fly.id);
+    expect(getAppliedProposal("prop-d")!.reverted_at).toBeNull();
+  });
+});
+
+describe("undoing a split another proposal replaced", () => {
+  it("is blocked until the newer change is undone", () => {
+    const first = applyProposal("prop-1", newSplit(), { now: NOW }) as { appliedSplitUuid: string };
+    const second = applyProposal(
+      "prop-2",
+      newSplit({ replaceSplitUuid: first.appliedSplitUuid, name: "Push/Pull" }),
+      { now: new Date("2027-01-02T12:00:00.000Z") }
+    );
+    expect(second.ok).toBe(true);
+    expect(undoBlockedReason("prop-1")).toMatch(/substituído por outra proposta/);
+    expect(undoProposal("prop-1", { now: NOW }).ok).toBe(false);
+    expect(getSplits()).toHaveLength(1);
+    expect(undoProposal("prop-2", { now: NOW }).ok).toBe(true);
+    expect(undoBlockedReason("prop-1")).toBeNull();
+    expect(undoProposal("prop-1", { now: NOW }).ok).toBe(true);
+    expect(getSplits().map((s) => s.uuid)).toEqual([splitUuid]);
+  });
+});
+
 describe("validation (§13)", () => {
   it("turns a duplicated new exercise into a reference to the existing one", () => {
     const res = validateSwap(
@@ -353,6 +453,73 @@ describe("validation (§13)", () => {
     expect(validateSplit(newSplit({ units: [{ ...u[0], exercises: many }] })).ok).toBe(false);
     expect(validateSplit(newSplit({ changes: ["Inclui uma semana de descarga"] })).ok).toBe(false);
     expect(validateSplit(newSplit({ name: "Novo split para você" })).ok).toBe(true); // split talk is allowed when asked for
+  });
+
+  it("matches the server on swaps: a exercise already in the day is refused", () => {
+    unitRow(unitId, fly.id, 1);
+    expect(validateSwap(swap()).ok).toBe(false);
+  });
+
+  it("matches the server on the days per week", () => {
+    const u = newSplit().units;
+    const weekly = (n: number) =>
+      newSplit({
+        mode: "weekly",
+        restWeekdays: [],
+        units: Array.from({ length: n }, (_x, i) => ({ ...u[0], ordinal: i + 1, label: `D${i}` })),
+      });
+    expect(validateSplit(weekly(3), { daysPerWeek: 3 }).ok).toBe(true);
+    expect(validateSplit(weekly(2), { daysPerWeek: 3 }).ok).toBe(false); // weekly must have exactly the days asked for
+    expect(validateSplit(weekly(4), { daysPerWeek: 3 }).ok).toBe(false);
+    expect(validateSplit(newSplit({ restWeekdays: [0, 1, 2] }), { daysPerWeek: 4 }).ok).toBe(true);
+    expect(validateSplit(newSplit({ restWeekdays: [0] }), { daysPerWeek: 4 }).ok).toBe(false); // leaves 6 training days
+    expect(validateSplit(newSplit({ restWeekdays: [0, 1, 2, 3, 4] }), { daysPerWeek: 2 }).ok).toBe(true);
+    expect(validateSplit(newSplit({ restWeekdays: [0, 1, 2, 3] }), { daysPerWeek: 3 }).ok).toBe(true);
+    expect(validateSplit(newSplit({ restWeekdays: [0, 1, 2, 3, 4] }), { daysPerWeek: 3 }).ok).toBe(false);
+  });
+
+  it("refuses rest days on a weekly split, holes in cyclic days and repeated rest days", () => {
+    const u = newSplit().units;
+    expect(validateSplit(newSplit({ mode: "weekly", restWeekdays: [0], units: [{ ...u[0], ordinal: 1 }] })).ok).toBe(false);
+    expect(validateSplit(newSplit({ units: [u[0], { ...u[1], ordinal: 5 }] })).ok).toBe(false);
+    expect(validateSplit(newSplit({ restWeekdays: [1, 1, 2] })).ok).toBe(false);
+  });
+
+  it("caps weightKg at 1000 like the server", () => {
+    expect(validateSwap(swap({ target: { ...TARGET, weightKg: 1000 } })).ok).toBe(true);
+    expect(validateSwap(swap({ target: { ...TARGET, weightKg: 1001 } })).ok).toBe(false);
+  });
+
+  it("refuses a repeated exercise in the same day, new or from the catalog, but not across days", () => {
+    const u = newSplit().units;
+    const newEx = (name: string) => ({
+      ref: { new: { name, muscleGroups: [{ group: "legs" as const, factor: 1 as const }], equipment: "machine" as const, type: "compound" as const, howTo: "" } },
+      target: TARGET,
+    });
+    expect(validateSplit(newSplit({ units: [{ ...u[0], exercises: [newEx("Leg press 45"), newEx("leg PRESS 45")] }, u[1]] })).ok).toBe(false);
+    expect(validateSplit(newSplit({ units: [{ ...u[0], exercises: [u[0].exercises[0], u[0].exercises[0]] }, u[1]] })).ok).toBe(false);
+    expect(validateSplit(newSplit({ units: [{ ...u[0], exercises: [newEx("Leg press 45")] }, { ...u[1], exercises: [newEx("Leg press 45")] }] })).ok).toBe(true);
+  });
+
+  it("checks the muscle groups of a new exercise like the server", () => {
+    const withGroups = (groups: { group: "chest" | "back"; factor: 0.5 | 1 }[]) =>
+      swap({ with: { new: { name: "Crossover", muscleGroups: groups, equipment: "cable", type: "isolation", howTo: "" } } });
+    expect(validateSwap(withGroups([{ group: "chest", factor: 1 }])).ok).toBe(true);
+    expect(validateSwap(withGroups([{ group: "chest", factor: 0.5 }])).ok).toBe(false); // no main group
+    expect(validateSwap(withGroups([{ group: "chest", factor: 1 }, { group: "chest", factor: 0.5 }])).ok).toBe(false); // repeated
+  });
+
+  it("says why it failed: the routine moved, or the proposal itself is wrong", () => {
+    const moved = validateSwap(swap({ replace: { splitUuid, unitOrdinal: 5, exerciseUuid: bench.uuid } }));
+    expect(moved).toMatchObject({ ok: false, reason: "routine_changed" });
+    expect(validateSplit(newSplit({ replaceSplitUuid: "gone" }))).toMatchObject({ ok: false, reason: "routine_changed" });
+    mockDb.runSync("UPDATE exercises SET is_archived = 1 WHERE id = ?", [fly.id]);
+    expect(validateSwap(swap())).toMatchObject({ ok: false, reason: "routine_changed" });
+    mockDb.runSync("UPDATE exercises SET is_archived = 0 WHERE id = ?", [fly.id]);
+    expect(validateSwap(swap({ target: { ...TARGET, sets: 11 } }))).toMatchObject({ ok: false, reason: "invalid" });
+    expect(validateSwap(swap({ rationale: "Faça uma semana leve antes." }))).toMatchObject({ ok: false, reason: "invalid" });
+    // A broken proposal on a moved routine still reads as moved: the person has to ask again either way.
+    expect(validateSwap(swap({ replace: { splitUuid, unitOrdinal: 5, exerciseUuid: bench.uuid }, target: { ...TARGET, sets: 11 } }))).toMatchObject({ reason: "routine_changed" });
   });
 
   it("does not let a split replace an archived split", () => {

@@ -1859,6 +1859,11 @@ export function deleteMeta(key: string): void {
   db.runSync("DELETE FROM user_meta WHERE key = ?", [key]);
 }
 
+/** Removes every meta key that starts with `prefix` (the prefix has no LIKE wildcards). */
+export function deleteMetaWithPrefix(prefix: string): void {
+  db.runSync("DELETE FROM user_meta WHERE substr(key, 1, ?) = ?", [prefix.length, prefix]);
+}
+
 // ─── Coach: outbox, analysis cache, unsent sessions ─────────────────────────────
 
 export type OutboxKind = "session" | "catalog" | "routine" | "bootstrap" | "decision";
@@ -2235,9 +2240,8 @@ export interface AppliedProposalRow {
 
 export function insertAppliedProposal(row: { proposal_id: string; kind: string; applied_at: string; undo_json: string }): void {
   db.runSync(
-    `INSERT INTO coach_applied_proposals (proposal_id, kind, applied_at, undo_json, reverted_at) VALUES (?, ?, ?, ?, NULL)
-     ON CONFLICT(proposal_id) DO UPDATE SET kind = excluded.kind, applied_at = excluded.applied_at,
-       undo_json = excluded.undo_json, reverted_at = NULL`,
+    // No upsert: a second record for the same proposal would overwrite the data that undoes the first.
+    "INSERT INTO coach_applied_proposals (proposal_id, kind, applied_at, undo_json, reverted_at) VALUES (?, ?, ?, ?, NULL)",
     [row.proposal_id, row.kind, row.applied_at, row.undo_json]
   );
 }

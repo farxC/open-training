@@ -2,8 +2,8 @@ import { Platform } from "react-native";
 import { api, apiRequest } from "./client";
 import { clearConnection, saveConnection } from "./connection";
 import { enqueueBootstrap, flushOutbox } from "./outbox";
-import { clearCoachCache, clearOutbox, deleteMeta } from "../db/queries";
-import type { CoachProposal } from "../coach/proposalTypes";
+import { clearCoachCache, clearOutbox, deleteMeta, deleteMetaWithPrefix } from "../db/queries";
+import { KEEP_META_PREFIX, type CoachProposal } from "../coach/proposalTypes";
 import type {
   AnalysesList,
   Analysis,
@@ -93,6 +93,7 @@ export function wipeLocalCoachState(): void {
   for (const key of ["coach.catalog_hash", "coach.routine_hash", "coach.connected_at", "coach.last_sync", "ui.evolucao_tab"]) {
     deleteMeta(key);
   }
+  deleteMetaWithPrefix(KEEP_META_PREFIX);
 }
 
 /** Revokes this device on the server (best effort), then drops the local state. */

@@ -10,7 +10,7 @@ import { CARD, CoachStatusNotice, FieldLabel, SectionLabel, Spinner } from "@/co
 import { ProposalBlockNotice } from "@/components/coach/ProposalBlockNotice";
 import { ApiError } from "@/api/client";
 import { coach } from "@/api/coach";
-import { listActiveSplits } from "@/coach/proposalData";
+import { listActiveSplits, rememberKeep } from "@/coach/proposalData";
 import {
   composeReason,
   requestFailure,
@@ -62,6 +62,7 @@ export default function NewSplitScreen() {
         reason: composeReason(chip, text, SPLIT_REASON_MAX),
         keepExerciseUuids: keep.length ? keep : undefined,
       });
+      rememberKeep(res.analysisId, keep);
       router.replace(`/coach/proposal/${res.analysisId}`);
     } catch (e) {
       const f = requestFailure(e instanceof ApiError ? e.code : "internal", e instanceof ApiError ? e.message : undefined);

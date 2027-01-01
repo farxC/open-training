@@ -20,7 +20,7 @@ import { flushOutbox } from "@/api/outbox";
 import { OPENROUTER_CREDITS_URL } from "@/api/coachView";
 import type { CoachSettings } from "@/api/types";
 import { applyProposal, rejectProposal, undoBlockedReason, undoProposal } from "@/coach/applyProposal";
-import { catalogNames, describeUndo, loadSplitView, loadSwapBefore, parseUndo } from "@/coach/proposalData";
+import { catalogNames, describeUndo, loadSplitView, loadSwapBefore, parseUndo, recallKeep, rememberKeep } from "@/coach/proposalData";
 import type { CoachProposal, SplitProposal, SwapProposal, SwapUndo } from "@/coach/proposalTypes";
 import {
   compareSplit,
@@ -101,8 +101,7 @@ export default function ProposalScreen() {
   }, [proposal, base, isSwap, daysPerWeek, tick]);
 
   const invalid = !!check && !check.ok;
-  const routineChanged =
-    invalid && check && !check.ok && check.errors.some((e) => /não está mais na rotina|split a substituir|não existe no catálogo|está arquivado/.test(e));
+  const routineChanged = !!check && !check.ok && check.reason === "routine_changed";
   const screen: ProposalScreenState = invalid ? "expired" : base;
 
   const names = useMemo(() => catalogNames(), [proposal?.id, tick]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -178,6 +177,7 @@ export default function ProposalScreen() {
   const askAnother = async () => {
     if (!proposal || !payload || asking) return;
     setAsking(true);
+    const keep = isSwap ? [] : recallKeep(id);
     try {
       const res = isSwap
         ? await coach.proposeSwap({
@@ -186,7 +186,12 @@ export default function ProposalScreen() {
             unitOrdinal: (payload as SwapProposal).replace.unitOrdinal,
             reason: "outra opção",
           })
-        : await coach.proposeSplit({ replaceSplitUuid: (payload as SplitProposal).replaceSplitUuid, reason: "outra opção" });
+        : await coach.proposeSplit({
+            replaceSplitUuid: (payload as SplitProposal).replaceSplitUuid,
+            reason: "outra opção",
+            keepExerciseUuids: keep.length ? keep : undefined,
+          });
+      if (!isSwap) rememberKeep(res.analysisId, keep);
       if (screen === "pending") rejectProposal(proposal.id);
       void flushOutbox();
       router.replace(`/coach/proposal/${res.analysisId}`);
