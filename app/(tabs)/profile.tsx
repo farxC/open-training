@@ -1,6 +1,7 @@
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useState } from "react";
 import { ScrollView, View, useWindowDimensions } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AnalyticsFilters } from "@/components/AnalyticsFilters";
 import { AnalyticsMuscleBreakdown } from "@/components/AnalyticsMuscleBreakdown";
@@ -15,9 +16,26 @@ import { useAnalytics } from "@/hooks/useAnalytics";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { todayISO } from "@/utils/cycle";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
+import { CoachTab, filterFromParam, paramFromFilter } from "@/components/coach/CoachTab";
+import { FilterChip } from "@/components/ui/ActionButton";
+import type { CoachFilter } from "@/api/coachView";
+import { getMeta, setMeta } from "@/db/queries";
 
 export default function ProfileScreen() {
   const [showProfile, setShowProfile] = useState(false);
+  const params = useLocalSearchParams<{ tab?: string; filtro?: string }>();
+  // "Números | Coach": the choice is remembered; a link to /coach opens the Coach side.
+  const [savedTab, setSavedTab] = useState<"numeros" | "coach">(() =>
+    getMeta("ui.evolucao_tab") === "coach" ? "coach" : "numeros",
+  );
+  const tab = params.tab === "coach" ? "coach" : params.tab === "numeros" ? "numeros" : savedTab;
+  const pickTab = (next: "numeros" | "coach") => {
+    setSavedTab(next);
+    setMeta("ui.evolucao_tab", next);
+    router.setParams({ tab: next, filtro: undefined });
+  };
+  const coachFilter = filterFromParam(params.filtro);
+  const pickFilter = (f: CoachFilter) => router.setParams({ tab: "coach", filtro: paramFromFilter(f) });
   const { width } = useWindowDimensions();
   const desktop = width >= 960;
   const {
@@ -81,6 +99,17 @@ export default function ProfileScreen() {
           <ProfileHeader profile={profile} onUpdate={updateProfile} />
         )}
         <ScreenContainer>
+          <View
+            accessibilityRole="tablist"
+            style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}
+          >
+            <FilterChip label="Números" active={tab === "numeros"} onPress={() => pickTab("numeros")} />
+            <FilterChip label="Coach" active={tab === "coach"} onPress={() => pickTab("coach")} />
+          </View>
+          {tab === "coach" ? (
+            <CoachTab filter={coachFilter} onFilter={pickFilter} />
+          ) : (
+            <>
           <AnalyticsFilters
             modality={modality}
             granularity={granularity}
@@ -149,6 +178,8 @@ export default function ProfileScreen() {
               />
             </View>
           </View>
+            </>
+          )}
         </ScreenContainer>
       </ScrollView>
     </SafeAreaView>

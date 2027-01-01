@@ -25,7 +25,7 @@ function shortDay(iso: string): string {
   return m && d ? `${d}/${m}` : iso;
 }
 
-function EvidenceTable({ rows }: { rows: DetectionEvidence[] }) {
+export function EvidenceTable({ rows }: { rows: DetectionEvidence[] }) {
   const { colors } = useTheme();
   const cell = { fontSize: 12, flex: 1 } as const;
   return (

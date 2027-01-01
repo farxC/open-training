@@ -411,3 +411,31 @@ export function findCoachTarget(rows: { json: string }[], exerciseUuid: string, 
   }
   return null;
 }
+
+/** "há 3 h": how old the cached data on screen is. */
+export function agoLabel(iso: string, now: Date = new Date()): string {
+  const ms = now.getTime() - new Date(iso).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return "";
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return "há menos de 1 min";
+  if (min < 60) return `há ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `há ${h} h`;
+  return `há ${Math.floor(h / 24)} d`;
+}
+
+/** Empty-filter and "everyone has few data" checks of the Coach list. */
+export function allInsufficient(rows: { state: string }[]): boolean {
+  return rows.length > 0 && rows.every((r) => r.state === "insufficient_data");
+}
+
+/** The explanation may be asked again without a confirmation only after 24 h or once the state changed. */
+export function canExplainAgain(
+  explanation: { createdAt: string; state: string | null } | null,
+  currentState: string,
+  now: Date = new Date()
+): boolean {
+  if (!explanation) return true;
+  if (explanation.state && explanation.state !== currentState) return true;
+  return now.getTime() - new Date(explanation.createdAt).getTime() >= DAY_MS;
+}

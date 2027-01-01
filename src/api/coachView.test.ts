@@ -157,3 +157,29 @@ describe("findCoachTarget", () => {
     expect(findCoachTarget([{ json: "not json" }], "e1", now)).toBeNull();
   });
 });
+
+describe("agoLabel / allInsufficient / canExplainAgain", () => {
+  const { agoLabel, allInsufficient, canExplainAgain } = require("./coachView");
+  const now = new Date("2027-01-10T12:00:00.000Z");
+
+  it("words the age of cached data", () => {
+    expect(agoLabel("2027-01-10T11:59:40.000Z", now)).toBe("há menos de 1 min");
+    expect(agoLabel("2027-01-10T11:15:00.000Z", now)).toBe("há 45 min");
+    expect(agoLabel("2027-01-10T09:00:00.000Z", now)).toBe("há 3 h");
+    expect(agoLabel("2027-01-07T12:00:00.000Z", now)).toBe("há 3 d");
+    expect(agoLabel("garbage", now)).toBe("");
+  });
+
+  it("detects a list where every exercise still has too little data", () => {
+    expect(allInsufficient([])).toBe(false);
+    expect(allInsufficient([{ state: "insufficient_data" }, { state: "insufficient_data" }])).toBe(true);
+    expect(allInsufficient([{ state: "insufficient_data" }, { state: "stalled" }])).toBe(false);
+  });
+
+  it("lets the explanation repeat after 24 h or when the state changed", () => {
+    expect(canExplainAgain(null, "stalled", now)).toBe(true);
+    expect(canExplainAgain({ createdAt: "2027-01-10T08:00:00.000Z", state: "stalled" }, "stalled", now)).toBe(false);
+    expect(canExplainAgain({ createdAt: "2027-01-10T08:00:00.000Z", state: "stalled" }, "regressing", now)).toBe(true);
+    expect(canExplainAgain({ createdAt: "2027-01-09T08:00:00.000Z", state: null }, "stalled", now)).toBe(true);
+  });
+});
