@@ -1,0 +1,10 @@
+data/
+**/*.db*
+**/.env
+**/.env.*
+!.env.example
+Dockerfile
+compose.yaml
+.dockerignore
+**/*_test.go
+testdata/

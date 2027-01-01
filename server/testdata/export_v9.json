@@ -1,0 +1,58 @@
+{
+  "exportFormatVersion": 9,
+  "exportedAt": "2026-12-30T21:10:00.000Z",
+  "appSchemaVersion": 17,
+  "exercises": [
+    {
+      "uuid": "ex-bench", "name": "Supino reto com barra",
+      "muscle_groups": [{"muscle_group": "chest", "counting_factor": 1}, {"muscle_group": "triceps", "counting_factor": 0.5}],
+      "equipment": "barbell", "type": "compound", "is_custom": 0, "modality": "musculacao",
+      "config": {"resistance_curve": "bell", "load_type": "free", "pulley_type": null, "laterality": "bilateral", "rom": "full",
+                 "uses_bench": 1, "bench_angle_degrees": 0, "grip_type": "pronated", "grip_width": "medium", "uses_bodyweight": 0, "load_mode": null},
+      "is_archived": 0, "parent_exercise_uuid": null, "is_default_variation": 1
+    },
+    {
+      "uuid": "ex-row", "name": "Remada curvada",
+      "muscle_groups": [{"muscle_group": "back", "counting_factor": 1}],
+      "equipment": "barbell", "type": "compound", "is_custom": 0, "modality": "musculacao",
+      "config": {"resistance_curve": "constant", "load_type": "free", "pulley_type": null, "laterality": "bilateral", "rom": "full",
+                 "uses_bench": 0, "bench_angle_degrees": null, "grip_type": "pronated", "grip_width": "medium", "uses_bodyweight": 0, "load_mode": null},
+      "is_archived": 0, "parent_exercise_uuid": null, "is_default_variation": 1
+    }
+  ],
+  "sessions": [
+    {
+      "fitImport": {"ignored": true},
+      "uuid": "s-1", "date": "2026-12-22", "name": "Peito e costas", "notes": null,
+      "duration_seconds": 3600, "start_time": "2026-12-22T18:00:00.000Z", "end_time": "2026-12-22T19:00:00.000Z",
+      "modality": "musculacao",
+      "sets": [
+        {"exercise_uuid": "ex-bench", "set_number": 1, "reps": 8, "weight_kg": 60, "rpe": null, "rir": 3, "notes": null, "distance_km": null, "duration_sec": null, "pace_sec": null, "failure": 0},
+        {"exercise_uuid": "ex-bench", "set_number": 2, "reps": 6, "weight_kg": 70, "rpe": 9, "rir": null, "notes": null, "distance_km": null, "duration_sec": null, "pace_sec": null, "failure": 0},
+        {"exercise_uuid": "ex-row", "set_number": 1, "reps": 10, "weight_kg": 50, "rpe": null, "rir": null, "notes": "ok", "distance_km": null, "duration_sec": null, "pace_sec": null, "failure": 1}
+      ],
+      "exercises": [
+        {"exercise_uuid": "ex-bench", "order": 0, "config": {"resistance_curve": "bell", "load_type": "free", "pulley_type": null, "laterality": "bilateral", "rom": "full", "uses_bench": 1, "bench_angle_degrees": 0, "grip_type": "pronated", "grip_width": "medium", "uses_bodyweight": 0, "load_mode": null}, "muscle_groups": [{"muscle_group": "chest", "counting_factor": 1}]},
+        {"exercise_uuid": "ex-row", "order": 1, "config": {"resistance_curve": "constant", "load_type": "free", "pulley_type": null, "laterality": "bilateral", "rom": "full", "uses_bench": 0, "bench_angle_degrees": null, "grip_type": "pronated", "grip_width": "medium", "uses_bodyweight": 0, "load_mode": null}, "muscle_groups": [{"muscle_group": "back", "counting_factor": 1}]}
+      ]
+    },
+    {
+      "uuid": "s-2", "date": "2026-12-29", "name": "Costas", "notes": null,
+      "duration_seconds": null, "start_time": null, "end_time": null, "modality": "musculacao",
+      "sets": [
+        {"exercise_uuid": "ex-row", "set_number": 1, "reps": 10, "weight_kg": 52.5, "rpe": 8, "rir": null, "notes": null, "distance_km": null, "duration_sec": null, "pace_sec": null, "failure": 0}
+      ]
+    }
+  ],
+  "routineSplits": [
+    {
+      "uuid": "sp-1", "name": "Upper/Lower", "mode": "cyclic", "modality": "musculacao", "anchor_date": "2026-12-01",
+      "rest_weekdays": [0], "order": 0,
+      "units": [{"ordinal": 0, "label": "Upper", "exercises": [
+        {"exercise_uuid": "ex-bench", "order": 0, "target_sets": 3, "target_reps": 8, "target_reps_max": 10, "target_weight_kg": 70,
+         "target_distance_km": null, "target_duration_min": null, "run_type": null, "target_pace_sec": null,
+         "interval_reps": null, "interval_work_sec": null, "interval_work_km": null, "interval_rest_sec": null}]}]
+    }
+  ],
+  "trainingPrograms": []
+}

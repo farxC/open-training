@@ -35,6 +35,14 @@ describe("validateExportPayload", () => {
     expect(() => validateExportPayload({ ...validPayload(), exportFormatVersion: undefined })).toThrow();
   });
 
+  it("reads v7, v8, v9 and v10 (v10 adds check-ins and archived_at)", () => {
+    for (const v of [7, 8, 9, 10]) {
+      expect(() => validateExportPayload({ ...validPayload(), exportFormatVersion: v })).not.toThrow();
+    }
+    expect(CURRENT_EXPORT_FORMAT_VERSION).toBe(10);
+    expect(() => validateExportPayload({ ...validPayload(), exportFormatVersion: 11 })).toThrow();
+  });
+
   it("rejects a v6 backup now that variations bumped the format to v7", () => {
     expect(() => validateExportPayload({ ...validPayload(), exportFormatVersion: 6 })).toThrow();
   });

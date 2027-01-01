@@ -2,7 +2,7 @@
 export type NavSection = "Histórico" | "Rotina" | "Evolução" | "Ajustes";
 
 /** Screens that belong to whichever section the user came from. */
-const INHERITS = ["/exercises", "/session"] as const;
+const INHERITS = ["/exercises", "/session", "/coach/analysis"] as const;
 
 function startsWithSegment(pathname: string, segment: string): boolean {
   return pathname === segment || pathname.startsWith(`${segment}/`);
@@ -17,6 +17,12 @@ export function navSectionForPath(pathname: string): NavSection | "inherit" | nu
   if (pathname === "/" || pathname === "/index") return "Histórico";
   if (startsWithSegment(pathname, "/routine")) return "Rotina";
   if (pathname === "/profile") return "Evolução";
+  // Coach: analysis screens belong to wherever they were opened from (INHERITS, below).
+  if (startsWithSegment(pathname, "/coach/analysis")) return "inherit";
+  if (["/coach/connect", "/coach/settings", "/coach/sent-data"].includes(pathname)) return "Ajustes";
+  if (pathname === "/coach" || startsWithSegment(pathname, "/coach/new-split") || startsWithSegment(pathname, "/coach/proposal")) {
+    return "Evolução";
+  }
   if (["/settings", "/import-fit", "/health-connect"].includes(pathname)) return "Ajustes";
   if (pathname === "/session/new") return null;
   if (INHERITS.some((segment) => startsWithSegment(pathname, segment))) return "inherit";

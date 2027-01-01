@@ -42,6 +42,8 @@ const focusRing = Platform.select({
 
 interface Props {
   draft: RowDraft;
+  /** Coach's reserve hint ("~2") shown in the empty RIR field of a pending row. */
+  rirPlaceholder?: string;
   /** Row position, 1-based. This is also the set number once checked. */
   number: number;
   exerciseName: string;
@@ -60,6 +62,7 @@ interface Props {
  */
 export function SetRow({
   draft,
+  rirPlaceholder,
   number,
   exerciseName,
   previousText,
@@ -234,7 +237,7 @@ export function SetRow({
             )}
             aria-label={`RIR da série ${number}`}
             value={draft.rir}
-            placeholder="—"
+            placeholder={!done && rirPlaceholder ? rirPlaceholder : "—"}
             placeholderTextColor={colors["ink-mute"]}
             keyboardType="number-pad"
             editable={!saving}

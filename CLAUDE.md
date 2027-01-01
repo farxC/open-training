@@ -76,6 +76,11 @@ src/
   components/              # Shared UI (SessionCard, SetLogger, VolumeChart, …)
   types/                   # Shared TypeScript types (Session, WorkoutSet, Exercise, RoutineDay, …)
   data/                    # SEED_EXERCISES — ~70 preset exercises inserted on first launch
+
+server/                    # Optional Coach API (Go) — separate module, own go.mod
+  cmd/api/                 # HTTP server entrypoint
+  cmd/otctl/               # Admin CLI: pair, devices, backup
+  internal/                # config, store (SQLite + migrations), auth (pairing/tokens), httpapi
 ```
 
 ### Data layer
@@ -119,7 +124,8 @@ Avoid `Platform.OS` checks in business logic. Keep them in leaf components or st
 
 ## Key constraints
 
-- **Self-hosted, offline-first.** No network calls to external services. Everything runs locally.
-- **No auth.** Single-user by design — the person who hosts the app owns all data.
+- **Self-hosted, local-first.** Workout logging always works offline and stays in the on-device SQLite; the app makes no network calls unless Coach is connected, and then only to the user's own API (`server/`). The app never talks to third-party services directly — the API is the only component that calls OpenRouter.
+- **Optional own API (`server/`, Go).** Coach is an optional, self-hosted Go API (SQLite, `modernc.org/sqlite`) that the user runs themselves. Design: `docs/superpowers/specs/2026-12-30-coach-design.md`. Commands: `make server-dev`, `make server-test`, `make server-pair`. `server/**` has its own CI workflow (`.github/workflows/server.yml`).
+- **Users by device pairing, no accounts.** The app itself has no login. Identity exists only when Coach is connected: a one-time pairing code (shown by `otctl pair` or `POST /v1/pairing-codes`) is exchanged for a device token; the server stores only SHA-256 hashes of codes and tokens. Without pairing, the app stays single-user and fully local.
 - **Web parity.** Every feature must work in the browser, not just on native.
 - **`"order"` in SQL is a reserved word** — always quote it: `re."order"` in queries and DDL.

@@ -37,4 +37,18 @@ describe("resolveActiveNav", () => {
     expect(navSectionForPath("/exercises/1")).toBe("inherit");
     expect(navSectionForPath("/session/9")).toBe("inherit");
   });
+
+  it("places the Coach screens in their sections", () => {
+    expect(resolveActiveNav("/coach", null)).toBe("Evolução");
+    expect(resolveActiveNav("/coach/new-split", null)).toBe("Evolução");
+    expect(resolveActiveNav("/coach/proposal/abc", null)).toBe("Evolução");
+    expect(resolveActiveNav("/coach/connect", null)).toBe("Ajustes");
+    expect(resolveActiveNav("/coach/settings", null)).toBe("Ajustes");
+    expect(resolveActiveNav("/coach/sent-data", null)).toBe("Ajustes");
+  });
+
+  it("keeps the origin section on the Coach analysis screen", () => {
+    expect(resolveActiveNav("/coach/analysis/session/x", "Rotina")).toBe("Rotina");
+    expect(resolveActiveNav("/coach/analysis/session/x", null)).toBe("Histórico");
+  });
 });

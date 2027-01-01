@@ -1,0 +1,71 @@
+# Coach API behind Caddy (automatic HTTPS), with a daily database backup.
+#   cp .env.example .env   # fill in OT_DOMAIN and OT_MASTER_KEY
+#   docker compose up -d --build
+#   docker compose exec api otctl pair --new-user   # pairing code for the first phone
+name: open-training-coach
+
+services:
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    environment:
+      OT_PUBLIC_URL: https://${OT_DOMAIN:?defina OT_DOMAIN no .env}
+      OT_MASTER_KEY: ${OT_MASTER_KEY:?defina OT_MASTER_KEY no .env (openssl rand -base64 32)}
+      OT_CORS_ORIGINS: ${OT_CORS_ORIGINS:-}
+      OT_OPENROUTER_ALLOW_DATA_COLLECTION: ${OT_OPENROUTER_ALLOW_DATA_COLLECTION:-0}
+      OT_WORKERS: ${OT_WORKERS:-2}
+      # Only Caddy (fixed address below) may tell the API the client's real address.
+      OT_TRUSTED_PROXIES: 172.30.0.10/32
+    volumes:
+      - coach-data:/data
+    expose:
+      - "8080"
+    networks:
+      default: {}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      OT_DOMAIN: ${OT_DOMAIN:?defina OT_DOMAIN no .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      default:
+        ipv4_address: 172.30.0.10
+
+  backup:
+    build:
+      context: .
+      target: backup
+    restart: unless-stopped
+    environment:
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - coach-data:/data
+      - coach-backups:/backups
+    networks:
+      default: {}
+
+volumes:
+  coach-data:
+  coach-backups:
+  caddy-data:
+  caddy-config:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

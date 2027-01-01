@@ -10,10 +10,11 @@ import { WeekdayPicker } from "@/components/WeekdayPicker";
 import { ExercisePickerModal } from "@/components/ExercisePickerModal";
 import { DatePickerModal } from "@/components/DatePickerModal";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { ArchivedSplitView } from "@/components/ArchivedSplitView";
 import { useRoutine } from "@/hooks/useRoutine";
 import { isDistanceModality, modalityConfig, modalityLabel } from "@/data/modalities";
 import { confirmAction } from "@/components/AppModal";
-import { getProgramWeeks } from "@/db/queries";
+import { getProgramWeeks, getSplitById } from "@/db/queries";
 import { todayISO, weekIndexSince } from "@/utils/cycle";
 import type { RoutineUnit, TrainingProgram } from "@/types";
 import { useTheme } from "@/theme";
@@ -43,6 +44,8 @@ export default function EditSplitScreen() {
   const nameInputRef = useRef<TextInput>(null);
 
   const split = r.splits.find((s) => s.id === Number(id));
+
+  if (!split && getSplitById(Number(id))?.archived_at) return <ArchivedSplitView splitId={Number(id)} />;
 
   if (!split) {
     return (

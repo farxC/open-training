@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["exerciseUuid", "likelyCauses", "actions", "citedMetrics"],
+  "properties": {
+    "exerciseUuid": { "type": "string" },
+    "likelyCauses": { "type": "array", "items": { "type": "string" } },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "detail", "kind"],
+        "properties": {
+          "title": { "type": "string" },
+          "detail": { "type": "string" },
+          "kind": { "type": "string", "enum": ["mais_reserva", "microcarga", "faixa_reps", "variacao", "tecnica"] }
+        }
+      }
+    },
+    "citedMetrics": { "type": "array", "items": { "type": "string" } }
+  }
+}

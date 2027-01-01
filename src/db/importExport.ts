@@ -12,7 +12,24 @@ import { validateFitImport } from "../fit/validate";
 // v8 includes Health Connect snapshots. v7 remains readable; older clients reject
 // v8 instead of silently dropping imported health data on a subsequent export.
 // v9 adds FIT snapshots, while still reading v7 and v8 backups.
-export const CURRENT_EXPORT_FORMAT_VERSION = 9;
+// v10 adds the Coach check-in of a session and `archived_at` of a split, while
+// still reading v7 to v9 (both fields are optional on read). The Coach outbox,
+// its analysis cache, the device token and the API URL are never exported.
+export const CURRENT_EXPORT_FORMAT_VERSION = 10;
+export const READABLE_EXPORT_FORMAT_VERSIONS: readonly number[] = [7, 8, 9, 10];
+
+/** Post-session check-in (Coach). Every field is optional. */
+export interface ExportedCheckin {
+  session_rpe: number | null;
+  sleep: number | null;
+  readiness: number | null;
+  soreness: number | null;
+  stress: number | null;
+  pain_region: string | null;
+  pain_text: string | null;
+  notes: string | null;
+  created_at: string;
+}
 
 export interface ExportedExerciseMuscleGroup {
   muscle_group: string;
@@ -75,6 +92,8 @@ export interface ExportedSession {
   sets: ExportedSet[];
   /** Optional: absent in backups made before exercise ordering existed. */
   exercises?: ExportedSessionExercise[];
+  /** v10: the Coach check-in; absent when none was filled or before v10. */
+  checkin?: ExportedCheckin | null;
 }
 
 export interface ExportedUnitExercise {
@@ -109,6 +128,8 @@ export interface ExportedSplit {
   rest_weekdays: number[];
   order: number;
   units: ExportedUnit[];
+  /** v10: when a Coach proposal replaced this split; absent/null = active. */
+  archived_at?: string | null;
 }
 
 export interface ExportedProgramEntry {
@@ -162,7 +183,7 @@ export function validateExportPayload(data: unknown): ExportPayload {
     throw new Error("Arquivo de backup inválido: conteúdo não é um objeto JSON.");
   }
   const payload = data as Partial<ExportPayload>;
-  if (payload.exportFormatVersion !== CURRENT_EXPORT_FORMAT_VERSION && payload.exportFormatVersion !== 8 && payload.exportFormatVersion !== 7) {
+  if (typeof payload.exportFormatVersion !== "number" || !READABLE_EXPORT_FORMAT_VERSIONS.includes(payload.exportFormatVersion)) {
     throw new Error(
       `Arquivo de backup em formato não suportado (versão ${String(payload.exportFormatVersion)}).`
     );

@@ -717,6 +717,11 @@ export function runMigrations(dbHandle: DbHandle = db): void {
     [new Date().toISOString()]
   );
 
+  // v23: Coach. The four new tables come from the CREATE_TABLES loop (IF NOT
+  // EXISTS), so only the column on an existing table needs work here. Nullable
+  // with no default, so a plain ADD COLUMN is enough.
+  ensureColumn(dbHandle, "routine_splits", "archived_at", "TEXT");
+
   if (currentVersion < SCHEMA_VERSION) {
     dbHandle.runSync(
       "INSERT OR REPLACE INTO user_meta (key, value) VALUES ('schema_version', ?)",

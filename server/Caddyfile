@@ -1,0 +1,16 @@
+# TLS is automatic (Let's Encrypt) for the domain in OT_DOMAIN; ports 80 and 443 must reach this host.
+# Caddy sends the real client address in X-Forwarded-For; the API believes it only from the
+# address listed in OT_TRUSTED_PROXIES (compose.yaml gives Caddy a fixed address for that).
+{$OT_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+	# The bootstrap upload can be 25 MB; the API enforces its own limits per route.
+	request_body {
+		max_size 30MB
+	}
+	reverse_proxy api:8080
+}

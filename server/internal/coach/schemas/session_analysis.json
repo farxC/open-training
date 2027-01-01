@@ -1,0 +1,77 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "exercises", "alerts", "suggestedActions"],
+  "properties": {
+    "summary": { "type": "string" },
+    "exercises": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["exerciseUuid", "verdict", "effortReading", "comment", "nextTarget", "citedMetrics"],
+        "properties": {
+          "exerciseUuid": { "type": "string" },
+          "verdict": {
+            "type": "string",
+            "enum": ["progredindo", "consolidando", "estagnado", "estagnado_com_margem", "estagnado_esforco", "estagnado_sem_esforco_registrado", "regredindo", "dados_insuficientes"]
+          },
+          "effortReading": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rirTop", "nearFailure", "failureSets", "comment"],
+            "properties": {
+              "rirTop": { "type": ["number", "null"] },
+              "nearFailure": { "type": "boolean" },
+              "failureSets": { "type": "integer" },
+              "comment": { "type": "string" }
+            }
+          },
+          "comment": { "type": "string" },
+          "nextTarget": {
+            "anyOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["sets", "repsMin", "repsMax", "weightKg"],
+                "properties": {
+                  "sets": { "type": "integer" },
+                  "repsMin": { "type": "integer" },
+                  "repsMax": { "type": "integer" },
+                  "weightKg": { "type": ["number", "null"] }
+                }
+              }
+            ]
+          },
+          "citedMetrics": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "alerts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "message"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["fadiga", "dor", "sono", "aderencia", "falha_frequente", "esforco_baixo", "esforco_nao_registrado"] },
+          "message": { "type": "string" }
+        }
+      }
+    },
+    "suggestedActions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "exerciseUuid", "reason"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["pedir_troca_exercicio", "nenhuma"] },
+          "exerciseUuid": { "type": ["string", "null"] },
+          "reason": { "type": "string" }
+        }
+      }
+    }
+  }
+}

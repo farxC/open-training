@@ -907,15 +907,15 @@ interface SplitRow {
   rest_weekdays: string;
   order: number;
   uuid: string;
+  archived_at: string | null;
 }
 
 function parseRest(csv: string): number[] {
   return csv ? csv.split(",").map((s) => parseInt(s, 10)).filter((n) => !Number.isNaN(n)) : [];
 }
 
-export function getSplits(): RoutineSplit[] {
-  const rows = db.getAllSync<SplitRow>(`SELECT * FROM routine_splits ORDER BY "order"`);
-  return rows.map((r) => ({
+function toSplit(r: SplitRow): RoutineSplit {
+  return {
     id: r.id,
     name: r.name,
     mode: r.mode as SplitMode,
@@ -924,7 +924,40 @@ export function getSplits(): RoutineSplit[] {
     rest_weekdays: parseRest(r.rest_weekdays),
     order: r.order,
     uuid: r.uuid,
-  }));
+    archived_at: r.archived_at ?? null,
+  };
+}
+
+/**
+ * The splits on the schedule. Archived ones (replaced by an accepted Coach
+ * proposal) are left out, so Today, Week, the calendar and the history strip
+ * never see them; `getArchivedSplits` lists them.
+ */
+export function getSplits(): RoutineSplit[] {
+  return db
+    .getAllSync<SplitRow>(`SELECT * FROM routine_splits WHERE archived_at IS NULL ORDER BY "order"`)
+    .map(toSplit);
+}
+
+export function getArchivedSplits(): RoutineSplit[] {
+  return db
+    .getAllSync<SplitRow>(`SELECT * FROM routine_splits WHERE archived_at IS NOT NULL ORDER BY archived_at DESC, id DESC`)
+    .map(toSplit);
+}
+
+export function getSplitById(id: number): RoutineSplit | null {
+  const row = db.getFirstSync<SplitRow>("SELECT * FROM routine_splits WHERE id = ?", [id]);
+  return row ? toSplit(row) : null;
+}
+
+export function getSplitByUuid(uuid: string): RoutineSplit | null {
+  const row = db.getFirstSync<SplitRow>("SELECT * FROM routine_splits WHERE uuid = ?", [uuid]);
+  return row ? toSplit(row) : null;
+}
+
+/** Takes a split off the schedule (`iso`) or puts it back (`null`). */
+export function setSplitArchivedAt(id: number, iso: string | null): void {
+  db.runSync("UPDATE routine_splits SET archived_at = ? WHERE id = ?", [iso, id]);
 }
 
 export function createSplit(s: { name: string; mode: SplitMode; modality: Modality }): number {
@@ -953,7 +986,9 @@ export function deleteSplit(id: number): void {
 }
 
 export function moveSplit(id: number, direction: "up" | "down"): void {
-  const rows = db.getAllSync<{ id: number; order: number }>(`SELECT id, "order" FROM routine_splits ORDER BY "order"`);
+  const rows = db.getAllSync<{ id: number; order: number }>(
+    `SELECT id, "order" FROM routine_splits WHERE archived_at IS NULL ORDER BY "order"`
+  );
   const idx = rows.findIndex((r) => r.id === id);
   if (idx < 0) return;
   const swap = direction === "up" ? idx - 1 : idx + 1;
@@ -1819,3 +1854,450 @@ export function setMeta(key: string, value: string): void {
   db.runSync("INSERT OR REPLACE INTO user_meta (key, value) VALUES (?, ?)", [key, value]);
 }
 
+
+export function deleteMeta(key: string): void {
+  db.runSync("DELETE FROM user_meta WHERE key = ?", [key]);
+}
+
+/** Removes every meta key that starts with `prefix` (the prefix has no LIKE wildcards). */
+export function deleteMetaWithPrefix(prefix: string): void {
+  db.runSync("DELETE FROM user_meta WHERE substr(key, 1, ?) = ?", [prefix.length, prefix]);
+}
+
+// ─── Coach: outbox, analysis cache, unsent sessions ─────────────────────────────
+
+export type OutboxKind = "session" | "catalog" | "routine" | "bootstrap" | "decision";
+
+export interface OutboxRow {
+  id: number;
+  kind: OutboxKind;
+  entity_key: string;
+  payload_json: string;
+  status: "pending" | "dead";
+  attempts: number;
+  next_attempt_at: string;
+  last_error: string | null;
+  created_at: string;
+}
+
+/**
+ * Queues (or replaces) the one pending item of a `(kind, entity_key)`: a newer
+ * request for the same entity overwrites the older one and resets its retry
+ * state, even when the older one was dead (the user fixed the data and edited).
+ */
+export function upsertOutbox(kind: OutboxKind, entityKey: string, payloadJson: string, nowIso: string): void {
+  db.runSync(
+    `INSERT INTO api_outbox (kind, entity_key, payload_json, status, attempts, next_attempt_at, last_error, created_at)
+     VALUES (?, ?, ?, 'pending', 0, ?, NULL, ?)
+     ON CONFLICT(kind, entity_key) DO UPDATE SET
+       payload_json = excluded.payload_json,
+       status = 'pending',
+       attempts = 0,
+       next_attempt_at = excluded.next_attempt_at,
+       last_error = NULL`,
+    [kind, entityKey, payloadJson, nowIso, nowIso]
+  );
+}
+
+export function getOutboxItem(kind: OutboxKind, entityKey: string): OutboxRow | null {
+  return (
+    db.getFirstSync<OutboxRow>("SELECT * FROM api_outbox WHERE kind = ? AND entity_key = ?", [kind, entityKey]) ??
+    null
+  );
+}
+
+const OUTBOX_TIER_SQL = `CASE kind WHEN 'bootstrap' THEN 0 WHEN 'decision' THEN 1 WHEN 'catalog' THEN 2 WHEN 'routine' THEN 2
+                        WHEN 'session' THEN 3 ELSE 4 END`;
+
+/** Pending items in send order: bootstrap, decisions, catalog/routine, then sessions. */
+export function listPendingOutbox(): OutboxRow[] {
+  return db.getAllSync<OutboxRow>(`SELECT * FROM api_outbox WHERE status = 'pending' ORDER BY ${OUTBOX_TIER_SQL}, id`);
+}
+
+export function listDeadOutbox(): OutboxRow[] {
+  return db.getAllSync<OutboxRow>("SELECT * FROM api_outbox WHERE status = 'dead' ORDER BY id");
+}
+
+export function countPendingOutbox(): number {
+  return db.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM api_outbox WHERE status = 'pending'")?.n ?? 0;
+}
+
+export function deleteOutbox(id: number): void {
+  db.runSync("DELETE FROM api_outbox WHERE id = ?", [id]);
+}
+
+export function clearOutbox(): void {
+  db.runSync("DELETE FROM api_outbox");
+}
+
+export function recordOutboxRetry(id: number, attempts: number, nextAttemptAt: string, error: string): void {
+  db.runSync("UPDATE api_outbox SET attempts = ?, next_attempt_at = ?, last_error = ? WHERE id = ?", [
+    attempts,
+    nextAttemptAt,
+    error,
+    id,
+  ]);
+}
+
+export function markOutboxDead(id: number, error: string): void {
+  db.runSync("UPDATE api_outbox SET status = 'dead', last_error = ? WHERE id = ?", [error, id]);
+}
+
+/** Puts a dead item back in the queue (the user chose to retry it). */
+export function reviveOutbox(id: number, nowIso: string): void {
+  db.runSync(
+    "UPDATE api_outbox SET status = 'pending', attempts = 0, next_attempt_at = ?, last_error = NULL WHERE id = ?",
+    [nowIso, id]
+  );
+}
+
+export interface CoachCacheRow {
+  id: string;
+  session_uuid: string | null;
+  kind: "session" | "explain_exercise" | "proposal" | "exercise_status";
+  status: string;
+  json: string;
+  updated_at: string;
+}
+
+export function upsertCoachCache(row: CoachCacheRow): void {
+  db.runSync(
+    `INSERT INTO coach_analyses_cache (id, session_uuid, kind, status, json, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET session_uuid = excluded.session_uuid, kind = excluded.kind,
+       status = excluded.status, json = excluded.json, updated_at = excluded.updated_at`,
+    [row.id, row.session_uuid, row.kind, row.status, row.json, row.updated_at]
+  );
+}
+
+/** Newest cached row of a kind for a session (or, for explain_exercise, for the uuid stored in session_uuid). */
+export function getCoachCache(kind: CoachCacheRow["kind"], key: string): CoachCacheRow | null {
+  return (
+    db.getFirstSync<CoachCacheRow>(
+      `SELECT * FROM coach_analyses_cache WHERE kind = ? AND session_uuid = ?
+       ORDER BY updated_at DESC, rowid DESC LIMIT 1`,
+      [kind, key]
+    ) ?? null
+  );
+}
+
+export function clearCoachCache(): void {
+  db.runSync("DELETE FROM coach_analyses_cache");
+}
+
+/**
+ * Finished strength sessions with at least one set that were never handed to
+ * the Coach (no outbox item, no cached send/analysis). `recent` marks the ones
+ * that ended at/after `sinceIso` (the app was closed between finishing and
+ * sending: they deserve an analysis); the rest were registered later with an
+ * older date, or imported, and only need to reach the server as data.
+ */
+export function listUnsentCoachSessions(sinceIso: string): { uuid: string; recent: boolean }[] {
+  return db
+    .getAllSync<{ uuid: string; recent: number }>(
+      `SELECT s.uuid AS uuid, (s.end_time IS NOT NULL AND s.end_time >= ?) AS recent
+       FROM sessions s
+       WHERE s.modality = 'musculacao' AND s.uuid IS NOT NULL AND s.end_time IS NOT NULL
+         AND EXISTS (SELECT 1 FROM sets st WHERE st.session_id = s.id)
+         AND NOT EXISTS (SELECT 1 FROM coach_analyses_cache c WHERE c.session_uuid = s.uuid AND c.kind = 'session')
+         AND NOT EXISTS (SELECT 1 FROM api_outbox o WHERE o.kind = 'session' AND o.entity_key = s.uuid)
+       ORDER BY s.end_time`,
+      [sinceIso]
+    )
+    .map((r) => ({ uuid: r.uuid, recent: !!r.recent }));
+}
+
+/**
+ * Records that these sessions reached the server (inside a bootstrap), so they
+ * are not queued again and an edit knows it has to be re-sent.
+ */
+export function markCoachSessionsSent(uuids: string[], nowIso: string): void {
+  for (const uuid of uuids) {
+    db.runSync(
+      `INSERT INTO coach_analyses_cache (id, session_uuid, kind, status, json, updated_at)
+       SELECT ?, ?, 'session', 'sent', '{}', ?
+       WHERE NOT EXISTS (SELECT 1 FROM coach_analyses_cache WHERE session_uuid = ? AND kind = 'session')`,
+      [`sent:${uuid}`, uuid, nowIso, uuid]
+    );
+  }
+}
+
+/**
+ * When the outbox should wake up next: the earliest retry time of the lowest
+ * kind still owed (a higher kind waits for it, so its own time is irrelevant).
+ */
+export function nextOutboxAttemptAt(): string | null {
+  return (
+    db.getFirstSync<{ at: string | null }>(
+      `SELECT MIN(next_attempt_at) AS at FROM api_outbox
+       WHERE status = 'pending' AND ${OUTBOX_TIER_SQL} = (
+         SELECT MIN(${OUTBOX_TIER_SQL}) FROM api_outbox WHERE status = 'pending')`
+    )?.at ?? null
+  );
+}
+
+/** The split/unit a session was started from, as the Coach API names them. */
+export function getSessionRoutineRef(sessionUuid: string): { splitUuid: string; unitOrdinal: number } | null {
+  const row = db.getFirstSync<{ split_uuid: string; ordinal: number }>(
+    `SELECT rs.uuid AS split_uuid, ru.ordinal AS ordinal
+     FROM sessions s
+     JOIN routine_splits rs ON rs.id = s.split_id
+     JOIN routine_units ru ON ru.id = s.unit_id
+     WHERE s.uuid = ?`,
+    [sessionUuid]
+  );
+  return row ? { splitUuid: row.split_uuid, unitOrdinal: row.ordinal } : null;
+}
+
+/** What the history upload carries, for the "248 sessões · 72 exercícios" line. */
+export function getCoachUploadCounts(): { sessions: number; exercises: number } {
+  return {
+    sessions: db.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM sessions")?.n ?? 0,
+    exercises: db.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM exercises")?.n ?? 0,
+  };
+}
+
+// ── Coach: post-session check-in and cached analyses (F4.4) ──────────────
+
+export interface SessionCheckin {
+  session_rpe: number | null;
+  sleep: number | null;
+  readiness: number | null;
+  soreness: number | null;
+  stress: number | null;
+  pain_region: string | null;
+  pain_text: string | null;
+  notes: string | null;
+}
+
+export const EMPTY_CHECKIN: SessionCheckin = {
+  session_rpe: null,
+  sleep: null,
+  readiness: null,
+  soreness: null,
+  stress: null,
+  pain_region: null,
+  pain_text: null,
+  notes: null,
+};
+
+export function isCheckinEmpty(c: SessionCheckin): boolean {
+  return Object.values(c).every((v) => v == null || (typeof v === "string" && v.trim() === ""));
+}
+
+export function getSessionCheckin(sessionId: number): SessionCheckin | null {
+  return (
+    db.getFirstSync<SessionCheckin>(
+      `SELECT session_rpe, sleep, readiness, soreness, stress, pain_region, pain_text, notes
+       FROM session_checkins WHERE session_id = ?`,
+      [sessionId]
+    ) ?? null
+  );
+}
+
+/** Saves the check-in; an empty one removes the row (skipping saves nothing). Returns whether a row exists. */
+export function saveSessionCheckin(sessionId: number, c: SessionCheckin, nowIso: string): boolean {
+  if (isCheckinEmpty(c)) {
+    db.runSync("DELETE FROM session_checkins WHERE session_id = ?", [sessionId]);
+    return false;
+  }
+  db.runSync(
+    `INSERT INTO session_checkins (session_id, session_rpe, sleep, readiness, soreness, stress, pain_region, pain_text, notes, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(session_id) DO UPDATE SET session_rpe = excluded.session_rpe, sleep = excluded.sleep,
+       readiness = excluded.readiness, soreness = excluded.soreness, stress = excluded.stress,
+       pain_region = excluded.pain_region, pain_text = excluded.pain_text, notes = excluded.notes`,
+    [
+      sessionId,
+      c.session_rpe,
+      c.sleep,
+      c.readiness,
+      c.soreness,
+      c.stress,
+      c.pain_region,
+      c.pain_text?.trim() || null,
+      c.notes?.trim() || null,
+      nowIso,
+    ]
+  );
+  return true;
+}
+
+export function getSessionByUuid(uuid: string): Session | null {
+  return db.getFirstSync<Session>("SELECT * FROM sessions WHERE uuid = ?", [uuid]) ?? null;
+}
+
+/** Cached AI analyses (done) of the last days, newest first: source of the "Coach:" target line. */
+export function listDoneSessionAnalyses(sinceIso: string): CoachCacheRow[] {
+  return db.getAllSync<CoachCacheRow>(
+    `SELECT * FROM coach_analyses_cache WHERE kind = 'session' AND status = 'done' AND updated_at >= ?
+     ORDER BY updated_at DESC`,
+    [sinceIso]
+  );
+}
+
+export function getExerciseUuidById(exerciseId: number): string | null {
+  return db.getFirstSync<{ uuid: string }>("SELECT uuid FROM exercises WHERE id = ?", [exerciseId])?.uuid ?? null;
+}
+
+export function getExerciseIdByUuid(uuid: string): number | null {
+  return db.getFirstSync<{ id: number }>("SELECT id FROM exercises WHERE uuid = ?", [uuid])?.id ?? null;
+}
+
+// ── Coach proposals: applying and undoing (F5.2) ─────────────────────────
+
+export interface CatalogEntry {
+  id: number;
+  uuid: string;
+  name: string;
+  modality: string;
+  is_archived: number;
+}
+
+/** Every exercise of the catalog, archived included (the caller filters). */
+export function listCatalogForCoach(): CatalogEntry[] {
+  return db.getAllSync<CatalogEntry>("SELECT id, uuid, name, modality, is_archived FROM exercises WHERE uuid IS NOT NULL");
+}
+
+export function getUnitByOrdinal(splitId: number, ordinal: number): RoutineUnit | null {
+  return (
+    db.getFirstSync<RoutineUnit>("SELECT * FROM routine_units WHERE split_id = ? AND ordinal = ?", [splitId, ordinal]) ??
+    null
+  );
+}
+
+export function getUnitById(unitId: number): RoutineUnit | null {
+  return db.getFirstSync<RoutineUnit>("SELECT * FROM routine_units WHERE id = ?", [unitId]) ?? null;
+}
+
+/** The plain row (all target columns) of an exercise inside a unit, or null. */
+export function getUnitExerciseRow(unitId: number, exerciseId: number): RoutineUnitExercise | null {
+  return (
+    db.getFirstSync<RoutineUnitExercise>(
+      "SELECT * FROM routine_unit_exercises WHERE unit_id = ? AND exercise_id = ? ORDER BY \"order\" LIMIT 1",
+      [unitId, exerciseId]
+    ) ?? null
+  );
+}
+
+export function getUnitExerciseRowById(id: number): RoutineUnitExercise | null {
+  return db.getFirstSync<RoutineUnitExercise>("SELECT * FROM routine_unit_exercises WHERE id = ?", [id]) ?? null;
+}
+
+export function setUnitExerciseExercise(id: number, exerciseId: number): void {
+  db.runSync("UPDATE routine_unit_exercises SET exercise_id = ? WHERE id = ?", [exerciseId, id]);
+}
+
+/** Program weeks that override a unit keep their own exercise list: the swap follows them. Returns the ids moved. */
+export function repointProgramEntries(unitId: number, fromExerciseId: number, toExerciseId: number): number[] {
+  const ids = db
+    .getAllSync<{ id: number }>("SELECT id FROM program_entries WHERE unit_id = ? AND exercise_id = ?", [unitId, fromExerciseId])
+    .map((r) => r.id);
+  for (const id of ids) db.runSync("UPDATE program_entries SET exercise_id = ? WHERE id = ?", [toExerciseId, id]);
+  return ids;
+}
+
+export function repointProgramEntriesByIds(ids: number[], exerciseId: number): void {
+  for (const id of ids) db.runSync("UPDATE program_entries SET exercise_id = ? WHERE id = ?", [exerciseId, id]);
+}
+
+export function countSessionsOfSplit(splitId: number): number {
+  return db.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM sessions WHERE split_id = ?", [splitId])?.n ?? 0;
+}
+
+/** True when anything still points at the exercise: history, a routine or a program. */
+export function isExerciseInUse(exerciseId: number): boolean {
+  const n = (sql: string) => db.getFirstSync<{ n: number }>(sql, [exerciseId])?.n ?? 0;
+  return (
+    n("SELECT COUNT(*) AS n FROM sets WHERE exercise_id = ?") +
+      n("SELECT COUNT(*) AS n FROM session_exercises WHERE exercise_id = ?") +
+      n("SELECT COUNT(*) AS n FROM routine_unit_exercises WHERE exercise_id = ?") +
+      n("SELECT COUNT(*) AS n FROM program_entries WHERE exercise_id = ?") +
+      n("SELECT COUNT(*) AS n FROM exercises WHERE parent_exercise_id = ?") >
+    0
+  );
+}
+
+export function deleteExerciseRow(exerciseId: number): void {
+  db.runSync("DELETE FROM exercises WHERE id = ?", [exerciseId]);
+}
+
+export function setExerciseMuscleFactor(exerciseId: number, group: string, factor: number): void {
+  db.runSync("UPDATE exercise_muscle_groups SET counting_factor = ? WHERE exercise_id = ? AND muscle_group = ?", [
+    factor,
+    exerciseId,
+    group,
+  ]);
+}
+
+export interface AppliedProposalRow {
+  proposal_id: string;
+  kind: string;
+  applied_at: string;
+  undo_json: string;
+  reverted_at: string | null;
+}
+
+export function insertAppliedProposal(row: { proposal_id: string; kind: string; applied_at: string; undo_json: string }): void {
+  db.runSync(
+    // No upsert: a second record for the same proposal would overwrite the data that undoes the first.
+    "INSERT INTO coach_applied_proposals (proposal_id, kind, applied_at, undo_json, reverted_at) VALUES (?, ?, ?, ?, NULL)",
+    [row.proposal_id, row.kind, row.applied_at, row.undo_json]
+  );
+}
+
+export function getAppliedProposal(proposalId: string): AppliedProposalRow | null {
+  return (
+    db.getFirstSync<AppliedProposalRow>("SELECT * FROM coach_applied_proposals WHERE proposal_id = ?", [proposalId]) ??
+    null
+  );
+}
+
+/** Newest first; undone ones included (they show as "desfeita"). */
+export function listAppliedProposals(limit: number): AppliedProposalRow[] {
+  return db.getAllSync<AppliedProposalRow>("SELECT * FROM coach_applied_proposals ORDER BY applied_at DESC, rowid DESC LIMIT ?", [
+    limit,
+  ]);
+}
+
+export function markAppliedProposalReverted(proposalId: string, iso: string): void {
+  db.runSync("UPDATE coach_applied_proposals SET reverted_at = ? WHERE proposal_id = ?", [iso, proposalId]);
+}
+
+/** The schedule as the Coach validates against it: active splits, their units and the exercises in each. */
+export function listRoutineSnapshot(): {
+  splitUuid: string;
+  mode: string;
+  name: string;
+  ordinal: number;
+  label: string;
+  exerciseUuid: string | null;
+}[] {
+  return db.getAllSync(
+    `SELECT rs.uuid AS splitUuid, rs.mode AS mode, rs.name AS name, ru.ordinal AS ordinal, ru.label AS label, e.uuid AS exerciseUuid
+     FROM routine_splits rs
+     JOIN routine_units ru ON ru.split_id = rs.id
+     LEFT JOIN routine_unit_exercises rue ON rue.unit_id = ru.id
+     LEFT JOIN exercises e ON e.id = rue.exercise_id
+     WHERE rs.archived_at IS NULL AND rs.modality = 'musculacao'
+     ORDER BY rs."order", ru.ordinal, rue."order"`,
+    []
+  );
+}
+
+/** Splits the Coach replaced, most recent first, with the proposal that archived each. */
+export function getSplitArchiveOrigin(splitUuid: string): { proposal_id: string; undo_json: string; reverted_at: string | null } | null {
+  const rows = db.getAllSync<{ proposal_id: string; undo_json: string; reverted_at: string | null }>(
+    "SELECT proposal_id, undo_json, reverted_at FROM coach_applied_proposals WHERE kind = 'split' ORDER BY applied_at DESC, rowid DESC",
+    []
+  );
+  for (const r of rows) {
+    try {
+      const undo = JSON.parse(r.undo_json) as { archivedSplitUuid?: string | null };
+      if (undo.archivedSplitUuid === splitUuid) return r;
+    } catch {
+      // Unreadable undo data: not a match.
+    }
+  }
+  return null;
+}

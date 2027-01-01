@@ -1035,6 +1035,87 @@ describe("runMigrations strips muscle groups from endurance exercises", () => {
   });
 });
 
+describe("runMigrations v22 -> v23 (Coach tables)", () => {
+  async function upgraded(): Promise<DbHandle> {
+    const dbHandle: DbHandle = await createInMemoryDb();
+    dbHandle.execSync(loadFixture("v22-pre-coach.sql"));
+    runMigrations(dbHandle);
+    return dbHandle;
+  }
+
+  it("keeps every row of a v22 device and reaches v23", async () => {
+    const dbHandle: DbHandle = await createInMemoryDb();
+    dbHandle.execSync(loadFixture("v22-pre-coach.sql"));
+    const count = (table: string) =>
+      dbHandle.getFirstSync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`, [])!.n;
+    const before = ["sessions", "sets", "session_exercises", "routine_splits", "routine_units", "routine_unit_exercises"].map(count);
+
+    runMigrations(dbHandle);
+
+    const after = ["sessions", "sets", "session_exercises", "routine_splits", "routine_units", "routine_unit_exercises"].map(count);
+    expect(after).toEqual(before);
+    expect(before[0]).toBe(2);
+    expect(before[1]).toBe(3);
+    const version = dbHandle.getFirstSync<{ value: string }>("SELECT value FROM user_meta WHERE key = 'schema_version'", []);
+    expect(version!.value).toBe("23");
+    expect(SCHEMA_VERSION).toBe(23);
+  });
+
+  it("creates the four Coach tables, empty", async () => {
+    const dbHandle = await upgraded();
+    for (const table of ["session_checkins", "api_outbox", "coach_analyses_cache", "coach_applied_proposals"]) {
+      const row = dbHandle.getFirstSync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`, []);
+      expect(row!.n).toBe(0);
+    }
+  });
+
+  it("adds routine_splits.archived_at as NULL: every existing split stays on the schedule", async () => {
+    const dbHandle = await upgraded();
+    const splits = dbHandle.getAllSync<{ id: number; archived_at: string | null }>(
+      "SELECT id, archived_at FROM routine_splits ORDER BY id",
+      []
+    );
+    expect(splits.map((s) => s.id)).toEqual([1, 2]);
+    expect(splits.every((s) => s.archived_at === null)).toBe(true);
+  });
+
+  it("is idempotent: a second run changes nothing", async () => {
+    const dbHandle = await upgraded();
+    dbHandle.runSync(
+      "INSERT INTO session_checkins (session_id, session_rpe, created_at) VALUES (1, 8, '2026-12-28T19:00:00.000Z')",
+      []
+    );
+    runMigrations(dbHandle);
+    const row = dbHandle.getFirstSync<{ session_rpe: number }>("SELECT session_rpe FROM session_checkins WHERE session_id = 1", []);
+    expect(row!.session_rpe).toBe(8);
+  });
+
+  it("deleting a session deletes its check-in (ON DELETE CASCADE)", async () => {
+    const dbHandle = await upgraded();
+    dbHandle.execSync("PRAGMA foreign_keys = ON;");
+    dbHandle.runSync("INSERT INTO session_checkins (session_id, created_at) VALUES (2, 'x')", []);
+    dbHandle.runSync("DELETE FROM sessions WHERE id = 2", []);
+    const row = dbHandle.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM session_checkins", []);
+    expect(row!.n).toBe(0);
+  });
+
+  it("the outbox coalesces by (kind, entity_key) and rejects unknown kinds", async () => {
+    const dbHandle = await upgraded();
+    const ins = (kind: string, key: string, payload: string) =>
+      dbHandle.runSync(
+        `INSERT INTO api_outbox (kind, entity_key, payload_json, next_attempt_at, created_at)
+         VALUES (?, ?, ?, 'x', 'x')
+         ON CONFLICT(kind, entity_key) DO UPDATE SET payload_json = excluded.payload_json`,
+        [kind, key, payload]
+      );
+    ins("session", "s-1", "{\"v\":1}");
+    ins("session", "s-1", "{\"v\":2}");
+    const rows = dbHandle.getAllSync<{ payload_json: string }>("SELECT payload_json FROM api_outbox", []);
+    expect(rows).toEqual([{ payload_json: '{"v":2}' }]);
+    expect(() => ins("nonsense", "k", "{}")).toThrow();
+  });
+});
+
 // Baseline safety net: every frozen fixture, whatever it was written to test
 // specifically, must never regress on the two invariants runMigrations makes to
 // ANY device — reaching the current schema version, and never losing exercises,

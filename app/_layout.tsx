@@ -12,6 +12,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppModalHost } from "@/components/AppModal";
 import { SessionRecorderProvider } from "@/context/SessionRecorderContext";
+import { startOutboxRunner } from "@/api/outbox";
 import { initDatabase } from "@/db/client";
 import { runMigrations } from "@/db/migrations";
 import { ensureSkiaReady } from "@/skia/ensureSkiaReady";
@@ -47,6 +48,13 @@ function RootLayoutInner() {
         setInitError(msg);
       });
   }, []);
+
+  // Coach: deliver what the outbox owes (foreground, backoff timer). A no-op
+  // unless Coach is connected, so without it nothing touches the network.
+  useEffect(() => {
+    if (!dbReady) return;
+    return startOutboxRunner();
+  }, [dbReady]);
 
   // The status bar is the one piece of chrome Android hardcodes outside the JS
   // bundle (values/styles.xml pins it to #ffffff and values-night is empty), and

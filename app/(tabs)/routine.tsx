@@ -13,6 +13,7 @@ import { RoutineCalendar } from "@/components/RoutineCalendar";
 import { DayDetailModal } from "@/components/DayDetailModal";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { Button } from "@/components/ui/button";
+import { getArchivedSplits } from "@/db/queries";
 import { useRoutine } from "@/hooks/useRoutine";
 import { useSessions } from "@/hooks/useSessions";
 import { modalityLabel } from "@/data/modalities";
@@ -36,10 +37,12 @@ export default function RoutineScreen() {
   const [monthDate, setMonthDate] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(todayISO);
   const [editingDate, setEditingDate] = useState<string | null>(null);
+  const [archivedCount, setArchivedCount] = useState(0);
   useFocusEffect(
     useCallback(() => {
       refreshAll();
       refreshSessions();
+      setArchivedCount(getArchivedSplits().length);
     }, [refreshAll, refreshSessions]),
   );
   const schedule = routine.scheduleForDate(selectedDate);
@@ -206,6 +209,20 @@ export default function RoutineScreen() {
                     </Text>
                   </Button>
                 ))
+              )}
+              {archivedCount > 0 && (
+                <Button
+                  variant="plain"
+                  size="none"
+                  accessibilityLabel={`Splits arquivados, ${archivedCount}`}
+                  onPress={() => router.push("/routine/archived")}
+                  className="flex-col items-start"
+                  style={{ paddingVertical: 16, alignItems: "flex-start", minHeight: 44 }}
+                >
+                  <Text className="font-sans" style={[styles.caption, { fontWeight: "600" }]}>
+                    {`Splits arquivados (${archivedCount}) ›`}
+                  </Text>
+                </Button>
               )}
             </View>
           </View>

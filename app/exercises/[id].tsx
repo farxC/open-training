@@ -21,6 +21,7 @@ import { formatVolume } from "@/utils/analyticsFormat";
 import { formatKg } from "@/utils/recordsGamification";
 import { buildExerciseHistory } from "@/utils/exerciseHistory";
 import { useTheme } from "@/theme";
+import { ExerciseCoachSection } from "@/components/coach/ExerciseCoachSection";
 
 /**
  * One exercise, read as a logbook page.
@@ -161,6 +162,8 @@ export default function ExerciseDetailScreen() {
         <View style={{ marginBottom: 20 }}>
           <ExerciseStatBand stats={stats} />
         </View>
+
+        {!isDistance && exercise.uuid ? <ExerciseCoachSection exerciseUuid={exercise.uuid} exerciseName={exercise.name} /> : null}
 
         <SectionHeader title={`Histórico de sets · ${history.setCount}`} />
         <ExerciseSetHistory

@@ -31,7 +31,11 @@ import {
   getSetsBySession,
   updateSessionExerciseConfig,
   updateSet,
+  getExerciseUuidById,
+  listDoneSessionAnalyses,
 } from "@/db/queries";
+import { isCoachConnected } from "@/api/connection";
+import { findCoachTarget, nextTargetLine, nextTargetSpoken, TARGET_MAX_AGE_DAYS } from "@/api/coachView";
 import { exerciseConfigSummary } from "@/data/exerciseConfig";
 import type {
   Exercise,
@@ -157,9 +161,18 @@ export function SetLogger({
   // Last values written to the database per row, to put a cleared field back.
   const committed = useRef(new Map<string, ReturnType<typeof toPatch>>());
 
-  const [showEffort, setShowEffort] = useState(() =>
-    rows.some((r) => r.rpe !== "" || r.rir !== "" || r.failure),
+  // With Coach connected the effort fields open by default (they feed its reading); hiding still works per session.
+  const [showEffort, setShowEffort] = useState(
+    () => isCoachConnected() || rows.some((r) => r.rpe !== "" || r.rir !== "" || r.failure),
   );
+  // The Coach's target for this exercise: the newest AI answer of the last 21 days.
+  const coachTarget = useMemo(() => {
+    if (!isCoachConnected()) return null;
+    const uuid = getExerciseUuidById(exerciseId);
+    if (!uuid) return null;
+    const since = new Date(Date.now() - TARGET_MAX_AGE_DAYS * 86_400_000).toISOString();
+    return findCoachTarget(listDoneSessionAnalyses(since), uuid);
+  }, [exerciseId]);
   const [sessionExercise, setSessionExercise] =
     useState<SessionExercise | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -377,6 +390,24 @@ export function SetLogger({
     },
   ];
 
+  /** "Usar": weight and the minimum reps go into pending rows only; saved sets are never touched. */
+  const applyCoachTarget = () => {
+    if (!coachTarget) return;
+    const { target } = coachTarget;
+    setRows((prev) =>
+      prev.map((r) =>
+        r.status === "pending"
+          ? {
+              ...r,
+              weight: target.weightKg != null ? formatDecimal(target.weightKg) : r.weight,
+              reps: String(target.repsMin),
+              prefilled: true,
+            }
+          : r,
+      ),
+    );
+  };
+
   const subline = targets ? targetLabel(targets) : null;
   const config = sessionExercise
     ? exerciseConfigSummary(sessionExercise.config)
@@ -413,6 +444,17 @@ export function SetLogger({
               {subline && (
                 <Text className="mt-0.5 text-xs text-ink-mute">{subline}</Text>
               )}
+              {coachTarget && (
+                <View className="mt-0.5 flex-row items-center gap-1">
+                  <Icon name="bullseye-arrow" size={12} className="text-ink-soft" />
+                  <Text
+                    className="font-data flex-1 text-xs text-ink-soft"
+                    accessibilityLabel={nextTargetSpoken(coachTarget.target, coachTarget.reserve)}
+                  >
+                    Coach: {nextTargetLine(coachTarget.target, coachTarget.reserve)}
+                  </Text>
+                </View>
+              )}
               {previous.length === 0 && (
                 <Text className="mt-0.5 text-xs text-ink-mute">
                   Primeira vez: sem série anterior
@@ -428,6 +470,17 @@ export function SetLogger({
             </Text>
           )}
         </Pressable>
+        {expanded && coachTarget && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-11"
+            aria-label={`Usar o alvo do Coach em ${exerciseName}`}
+            onPress={applyCoachTarget}
+          >
+            <Text className="text-primary">Usar</Text>
+          </Button>
+        )}
         {expanded ? (
           <Button
             variant="ghost"
@@ -472,6 +525,7 @@ export function SetLogger({
               number={i + 1}
               exerciseName={exerciseName}
               previousText={previousLabel(previous[i])}
+              rirPlaceholder={coachTarget?.reserve ? "~2" : undefined}
               showEffort={showEffort}
               onChange={(patch) => patchRow(row.key, patch)}
               onCommit={(extra) => handleCommit(row.key, extra)}

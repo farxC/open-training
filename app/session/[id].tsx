@@ -50,6 +50,9 @@ import { muscleGroupLabel } from "@/data/muscleGroups";
 import { toMuscleSeriesRows } from "@/utils/analyticsAgg";
 import type { Exercise, Modality, WorkoutSet } from "@/types";
 import { useTheme } from "@/theme";
+import { CoachSessionCard } from "@/components/coach/CoachSessionCard";
+import { isCoachConnected } from "@/api/connection";
+import { enqueueSession, flushOutbox } from "@/api/outbox";
 
 /** The stat strip wants a bare number (its unit sits on the line below), so it
  *  can't use formatDistanceValue — that one carries the unit with it. */
@@ -158,6 +161,12 @@ export default function SessionDetailScreen() {
   const exitEdit = () => {
     setEditing(false);
     refresh();
+    // An edited strength session is sent again (no new analysis): the server marks the analysis stale.
+    // This includes sessions the Coach only got inside the first history upload.
+    if (isCoachConnected() && session.uuid && session.modality === "musculacao") {
+      enqueueSession(session.uuid, { analyze: false });
+      void flushOutbox();
+    }
   };
 
   const confirmDate = (newDate: string) => {
@@ -510,6 +519,12 @@ export default function SessionDetailScreen() {
                   <Text className="font-sans text-ink-soft italic" style={{ fontSize: 14, lineHeight: 20 }}>
                     {session.notes}
                   </Text>
+                </View>
+              )}
+
+              {session.modality === "musculacao" && session.uuid && session.sets.length > 0 && (
+                <View style={{ marginTop: 16 }}>
+                  <CoachSessionCard sessionId={session.id} sessionUuid={session.uuid} />
                 </View>
               )}
 

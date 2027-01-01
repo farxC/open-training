@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 23;
 
 export const CREATE_TABLES: string[] = [
   `CREATE TABLE IF NOT EXISTS session_fit_imports (
@@ -162,7 +162,10 @@ export const CREATE_TABLES: string[] = [
     anchor_date TEXT,
     rest_weekdays TEXT NOT NULL DEFAULT '',
     "order" INTEGER NOT NULL DEFAULT 0,
-    uuid TEXT UNIQUE
+    uuid TEXT UNIQUE,
+    -- v23: a split replaced by an accepted Coach proposal leaves the schedule
+    -- but stays visible under "Arquivados". NULL = active.
+    archived_at TEXT
   )`,
 
   `CREATE TABLE IF NOT EXISTS routine_units (
@@ -251,6 +254,61 @@ export const CREATE_TABLES: string[] = [
     interval_work_km REAL,
     interval_rest_sec INTEGER,
     UNIQUE(week_id, unit_id, exercise_id)
+  )`,
+
+  // v23 — Coach. Everything below is local-first data that only the optional
+  // Coach API feature reads; none of it is needed to log a workout.
+
+  // One optional post-session check-in per session (S3). Every field is
+  // optional: "Pular" saves nothing, a partial sheet saves what was filled.
+  `CREATE TABLE IF NOT EXISTS session_checkins (
+    session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    session_rpe INTEGER,
+    sleep INTEGER,
+    readiness INTEGER,
+    soreness INTEGER,
+    stress INTEGER,
+    pain_region TEXT,
+    pain_text TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL
+  )`,
+
+  // Requests waiting for the Coach API. UNIQUE(kind, entity_key) coalesces:
+  // the latest payload for an entity wins. status 'dead' = the server rejected
+  // the payload (4xx validation); it stays visible in Ajustes, never retried.
+  // Never exported: it holds payloads, not the user's data of record.
+  `CREATE TABLE IF NOT EXISTS api_outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('session','catalog','routine','bootstrap','decision')),
+    entity_key TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','dead')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at TEXT NOT NULL,
+    last_error TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE(kind, entity_key)
+  )`,
+
+  // Analyses already received, so they can be read offline. Never exported.
+  `CREATE TABLE IF NOT EXISTS coach_analyses_cache (
+    id TEXT PRIMARY KEY,
+    session_uuid TEXT,
+    kind TEXT NOT NULL CHECK (kind IN ('session','explain_exercise','proposal','exercise_status')),
+    status TEXT NOT NULL,
+    json TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+
+  // F5 (proposals): what an accepted proposal changed, to undo it. The table
+  // ships in v23 so F5 does not need a v24; nothing reads it in F4.
+  `CREATE TABLE IF NOT EXISTS coach_applied_proposals (
+    proposal_id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    applied_at TEXT NOT NULL,
+    undo_json TEXT NOT NULL,
+    reverted_at TEXT
   )`,
 ];
 

@@ -11,6 +11,8 @@ export interface RoutineSplit {
   rest_weekdays: number[]; // 0=Sun..6=Sat (cyclic only)
   order: number;
   uuid: string;
+  /** Set when an accepted Coach proposal replaced this split: it leaves the schedule but stays visible under "Arquivados". */
+  archived_at?: string | null;
 }
 
 export interface RoutineUnit {
