@@ -61,10 +61,10 @@ Routes (all per user; another user's id is a `404`):
 | `GET` `PUT` `DELETE /v1/me/openrouter-key` | Status (`last4`, never the key) / validate with `GET /key` and save / delete. Saving a key re-queues analyses that waited for one (last 7 days). |
 | `POST /v1/me/openrouter-key/test` | Re-checks the saved key (`limitRemaining`, `usage`, `isFreeTier`; never the provider's `label`, which can be the masked key). |
 | `GET /v1/coach/models` | Plain array `[{id, name, contextLength, promptPricePerMTok, completionPricePerMTok}]`, cached for 1 h. |
-| `GET /v1/analyses?session=` | `{analyses, proposals: []}` for the session, full items. |
+| `GET /v1/analyses?session=` | `{analyses, proposals}`: the session's analyses (full items) and the person's pending proposals. |
 | `GET /v1/analyses?kind=explain_exercise&exercise=&limit=1` | Last explanation of an exercise. |
 | `GET /v1/analyses?limit=30` | Light list (no `response`/`detection`). |
-| `GET /v1/analyses/{id}` | Analysis + `detection` + `usage {promptTokens, completionTokens, costUsd, model, promptVersion, rulesVersion}` + `proposals: []`. |
+| `GET /v1/analyses/{id}` | Analysis + `detection` + `usage {promptTokens, completionTokens, costUsd, model, promptVersion, rulesVersion}` + `proposals` of that analysis. |
 | `GET /v1/analyses/{id}/context` | Exactly the JSON that was sent to the model. |
 | `POST /v1/analyses/{id}/retry` | `202 {analysisId, status, stale}` for `failed`, `needs_key`, `needs_model` or stale analyses; recomputes the detection. Queued/running: same `202`, nothing new. Done and current: `422`. |
 | `POST /v1/coach/explain-exercise` | `{exerciseUuid}` → `202 {analysisId, status}` (reuses one already queued/running). `404` if not a strength exercise of the user, `422` without training in the last 42 days. |
@@ -115,6 +115,19 @@ What the compose file sets up:
 - **Data.** The database lives in the `coach-data` volume, owned by an unprivileged user (uid 10001, the image runs as non-root).
 - **Backup.** The `backup` service runs `sqlite3 .backup` at start and then every 24 h into the `coach-backups` volume, checks the copy (`PRAGMA integrity_check`) and deletes copies older than 14 days (`BACKUP_KEEP_DAYS`). It is safe while the API writes. One extra copy on demand: `docker compose run --rm -e BACKUP_ONCE=1 backup`. Copy the backups off the VPS yourself (for example `docker run --rm -v open-training-coach_coach-backups:/b -v "$PWD":/out alpine tar czf /out/backups.tgz -C /b .`); a backup on the same disk does not survive the disk.
 - **Deleted data and backups.** When someone deletes their Coach data, the live database forgets it at once (`secure_delete`), but copies made before can hold it until the 14-day rotation removes them. The app says so on the delete screen.
-- **Restore.** Stop the API, put the chosen copy at `/data/opentraining.db` (remove `-wal` and `-shm`), start the API.
+- **Restore.** The copy must end up owned by uid 10001 with mode 0600, or the API cannot open it. Pick a copy (`docker compose run --rm --no-deps --entrypoint ls backup /backups`), then:
+
+  ```sh
+  docker compose stop api
+  docker compose run --rm --no-deps --user root --entrypoint sh backup -c '
+    set -e
+    cp /backups/opentraining-YYYYMMDD-HHMMSS.db /data/opentraining.db   # the copy you chose
+    rm -f /data/opentraining.db-wal /data/opentraining.db-shm
+    chown 10001:10001 /data/opentraining.db && chmod 600 /data/opentraining.db'
+  docker compose up -d api
+  ```
+
+  Keep the current file first if you are unsure (`cp /data/opentraining.db /data/opentraining.db.before-restore`, same shell). The same master key must be set in `.env`.
+- **IPv6.** Docker networks are IPv4-only by default. A client that reaches Caddy over IPv6 is NAT-ed to the gateway address, so everyone on IPv6 shares one pairing-attempt limit (5 wrong codes block them all for 15 min). Either enable IPv6 on the Docker daemon and the compose network (Caddy then sees the real client address, grouped by /64), or accept the shared limit: it only affects pairing, never a paired device.
 
 Not done by this setup: firewall, OS updates, monitoring and off-site backups are up to whoever runs the host.

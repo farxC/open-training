@@ -1,9 +1,7 @@
 data/
-*.db
-*.db-wal
-*.db-shm
-.env
-.env.*
+**/*.db*
+**/.env
+**/.env.*
 !.env.example
 Dockerfile
 compose.yaml

@@ -88,7 +88,8 @@ export function FilterChip({
   return (
     <Button
       accessibilityLabel={label}
-      {...(radio ? { accessibilityRole: "radio" as const } : {})}
+      // Button sets role="button", and `role` wins over `accessibilityRole` on web and Android.
+      {...(radio ? { role: "radio" as const, accessibilityRole: "radio" as const } : {})}
       accessibilityState={radio ? { checked: active } : { selected: active }}
       onPress={onPress}
       variant="plain"

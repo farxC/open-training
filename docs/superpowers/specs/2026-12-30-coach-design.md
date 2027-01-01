@@ -576,7 +576,7 @@ Comandos: `make server-test`; `npx tsc --noEmit`, `npx eslint .`, `npx jest --ci
 ## 18. Dev local e VPS
 - **Local:** `make server-dev` (porta 8080, `OT_DEV=1`, imprime o código de pareamento) + `npx expo start --web --port <livre>`; no app, URL `http://localhost:8080`. No Android físico, o IP da máquina na rede local. `OT_LLM_FAKE=1` para trabalhar sem custo.
 - **VPS (F6):** `server/compose.yaml` com `api` (imagem Alpine, usuário sem privilégios, volume `coach-data` em `/data`, `OT_*` via `server/.env` fora do git) + `caddy` (HTTPS automático com `OT_DOMAIN`, IP fixo na rede da stack para o `OT_TRUSTED_PROXIES`) + `backup` (contêiner próprio que roda `sqlite3 .backup` a cada 24 h, confere com `integrity_check` e guarda 14 dias em `coach-backups`). O `server/Dockerfile` tem os alvos `api` e `backup`, com build estático (`CGO_ENABLED=0`). A chave mestra não entra no backup: guarde-a em outro lugar. Passo a passo em `server/README.md`. O deploy é manual e só a pedido do usuário. O Deploy Watcher acompanha.
-- **CI:** `.github/workflows/server.yml` (`paths: server/**`), com `go test`, `go vet` e build da imagem. O `paths-ignore: [server/**]` no `push` de `main` do `android-build.yml` (aprovado pelo usuário na F6) evita build Android em push só do servidor; tags `v*` e `workflow_dispatch` seguem como estavam.
+- **CI:** `.github/workflows/server.yml` (`paths: server/**`), com `go test` e `go vet`. O `docker build` da imagem é manual, antes do deploy. O `paths-ignore: [server/**]` no `push` de `main` do `android-build.yml` (aprovado pelo usuário na F6) evita build Android em push só do servidor; tags `v*` e `workflow_dispatch` seguem como estavam.
 
 ## 19. Fases → PRs
 | Fase | PR | Pronto quando |
