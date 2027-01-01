@@ -1,192 +1,143 @@
-import { Image, StyleSheet, Text, View } from "react-native";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useState } from "react";
+import { Image, View, type LayoutChangeEvent } from "react-native";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Text } from "@/components/ui/text";
 import type { SessionSummary } from "@/types";
 import {
-  distanceDisplay,
-  isDistanceModality,
-  modalityLabel,
-  toDisplayDistance,
-} from "@/data/modalities";
-import { useTheme, useThemedStyles } from "@/theme";
-import type { ThemeColors } from "@/theme";
+  cardA11yLabel,
+  cardMeta,
+  cardNumbers,
+  moreGroupsLabel,
+  type CardBar,
+} from "@/utils/sessionCard";
+import { recordsTitle } from "@/utils/sessionSummary";
 
 interface Props {
   session: SessionSummary;
-  title?: string;
+  /** `sessionDisplayName` of this session. */
+  title: string;
+  recordCount?: number;
+  bars?: CardBar[];
+  /** Groups that did not fit in the bars ("+1 grupo"). */
+  moreGroups?: number;
+  inProgress?: boolean;
   onPress: () => void;
 }
-const WEEKDAYS = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
-const MONTHS = [
-  "JAN",
-  "FEV",
-  "MAR",
-  "ABR",
-  "MAI",
-  "JUN",
-  "JUL",
-  "AGO",
-  "SET",
-  "OUT",
-  "NOV",
-  "DEZ",
-];
 
-export function SessionCard({ session, title, onPress }: Props) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
+const WEEKDAYS = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
+const MONTHS = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+
+/** Card text area (card width minus border, padding and date column) from which the bars sit at the right. */
+const WIDE_TEXT_AREA = 520;
+const CHROME = 2 + 40 + 60;
+
+export function SessionCard({
+  session,
+  title,
+  recordCount = 0,
+  bars = [],
+  moreGroups = 0,
+  inProgress = false,
+  onPress,
+}: Props) {
+  const [width, setWidth] = useState(0);
+  const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
+  const wide = width - CHROME >= WIDE_TEXT_AREA;
+  const compact = width > 0 && width < 480;
   const date = new Date(session.date + "T00:00:00");
-  const name = session.name || title || modalityLabel(session.modality);
-  const duration = session.duration_seconds
-    ? `${Math.round(session.duration_seconds / 60)} min`
-    : null;
-  const count = session.exercise_names.length;
-  const distance =
-    isDistanceModality(session.modality) &&
-    (session.total_distance_km ?? 0) > 0;
-  const shownDistance =
-    toDisplayDistance(session.total_distance_km, session.modality) ?? 0;
-  const unit = distanceDisplay(session.modality).distanceUnit;
-  const number = distance
-    ? unit === "m"
-      ? String(Math.round(shownDistance))
-      : shownDistance.toFixed(1).replace(".", ",")
-    : session.total_volume
-      ? String(Math.round(session.total_volume)).replace(
-          /\B(?=(\d{3})+(?!\d))/g,
-          ".",
-        )
-      : null;
-  const meta = [
-    count
-      ? `${count} exercício${count === 1 ? "" : "s"}`
-      : modalityLabel(session.modality),
-    duration,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const movements =
-    session.exercise_names.slice(0, 4).join(" · ") +
-    (count > 4 ? ` +${count - 4}` : "");
+  const numbers = cardNumbers(session);
+  const meta = cardMeta(title, session);
+
+  const barsView =
+    bars.length > 0 ? (
+      <View
+        aria-hidden
+        importantForAccessibility="no-hide-descendants"
+        className={wide ? "w-[210px] shrink-0 gap-1.5" : "mt-3 gap-1.5"}
+      >
+        {bars.map((bar) => (
+          <View key={bar.label} className="flex-row items-center gap-2">
+            <Text className="w-[72px] text-xs text-ink-soft" numberOfLines={1}>
+              {bar.label}
+            </Text>
+            <View
+              role="progressbar"
+              aria-valuenow={Math.round(bar.ratio * 100)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary-soft"
+            >
+              <View className="h-1.5 rounded-full bg-secondary" style={{ width: `${Math.round(bar.ratio * 100)}%` }} />
+            </View>
+            <Text className="font-data w-5 text-right text-[11px] text-ink-soft">{bar.sets}</Text>
+          </View>
+        ))}
+        {moreGroups > 0 && <Text className="text-xs text-ink-mute">{moreGroupsLabel(moreGroups)}</Text>}
+      </View>
+    ) : null;
 
   return (
     <Button
       variant="plain"
       size="none"
-      accessibilityLabel={`${name}, ${date.getDate()} de ${MONTHS[date.getMonth()]}, ${meta}`}
+      accessibilityLabel={cardA11yLabel({ title, session, numbers, recordCount, bars, inProgress })}
       onPress={onPress}
-      style={styles.card}
-      className="flex-col items-stretch justify-start"
+      onLayout={onLayout}
+      className="mb-3 flex-col items-stretch justify-start overflow-hidden rounded-xl border border-surface-border bg-surface-card"
     >
       {session.cover_photo_uri && (
-        <Image
-          source={{ uri: session.cover_photo_uri }}
-          style={{ width: "100%", height: 144 }}
-          resizeMode="cover"
-        />
+        <Image source={{ uri: session.cover_photo_uri }} style={{ width: "100%", height: 144 }} resizeMode="cover" />
       )}
-      <View style={styles.inner}>
-        <View style={styles.date}>
-          <Text className="font-sans" style={styles.dateLabel}>
-            {WEEKDAYS[date.getDay()]}
-          </Text>
-          <Text className="font-display" style={styles.day}>
-            {date.getDate()}
-          </Text>
-          <Text className="font-sans" style={styles.caption}>
-            {MONTHS[date.getMonth()]}
-          </Text>
+      <View className={compact ? "flex-row gap-4 p-4" : "flex-row gap-5 p-5"}>
+        <View className="w-10 items-center border-r border-surface-border pr-3.5">
+          <Text className="text-[10px] font-bold tracking-widest text-ink-soft">{WEEKDAYS[date.getDay()]}</Text>
+          <Text className="my-0.5 font-display text-[32px] text-ink">{date.getDate()}</Text>
+          <Text className="text-xs text-ink-soft">{MONTHS[date.getMonth()]}</Text>
         </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text className="font-sans" style={styles.name} numberOfLines={2}>
-              {name}
-            </Text>
-            <MaterialCommunityIcons
-              name="arrow-top-right"
-              size={18}
-              color={colors["ink-soft"]}
-            />
-          </View>
-          <Text
-            className="font-sans"
-            style={[styles.caption, { marginTop: 5 }]}
-          >
-            {meta}
-          </Text>
-          {number && (
-            <View style={styles.metric}>
-              <Text className="font-sans" style={styles.number}>
-                {number}
+        <View className={wide ? "min-w-0 flex-1 flex-row gap-6" : "min-w-0 flex-1"}>
+          <View className="min-w-0 flex-1">
+            <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+              <Text className="shrink text-base font-semibold text-ink" numberOfLines={2}>
+                {title}
               </Text>
-              <Text className="font-sans" style={styles.caption}>
-                {distance ? `${unit} percorridos` : "kg de volume"}
-              </Text>
+              {recordCount > 0 && (
+                <Badge variant="outline" className="border-transparent bg-gold-soft">
+                  <Text className="text-xs font-medium text-gold-ink">★ {recordsTitle(recordCount)}</Text>
+                </Badge>
+              )}
+              {inProgress && (
+                <Badge variant="outline">
+                  <Text className="text-xs font-medium text-ink-soft">Em andamento</Text>
+                </Badge>
+              )}
             </View>
-          )}
-          {movements ? (
-            <Text
-              className="font-sans"
-              style={[styles.caption, { marginTop: 12 }]}
-              numberOfLines={1}
-            >
-              {movements}
-            </Text>
-          ) : null}
-          {session.notes ? (
-            <Text
-              className="font-sans"
-              style={[styles.caption, { marginTop: 6, fontStyle: "italic" }]}
-              numberOfLines={1}
-            >
-              {session.notes}
-            </Text>
-          ) : null}
+            {meta ? <Text className="mt-1 text-xs text-ink-soft">{meta}</Text> : null}
+            {numbers.length > 0 && (
+              <View className="mt-3 flex-row flex-wrap gap-x-6 gap-y-2">
+                {numbers.map((n) => (
+                  <View key={n.label}>
+                    <View className="flex-row items-baseline gap-1">
+                      <Text className={compact ? "font-data text-xl text-ink" : "font-data text-[22px] text-ink"}>
+                        {n.value}
+                      </Text>
+                      {n.unit ? <Text className="text-xs text-ink-soft">{n.unit}</Text> : null}
+                    </View>
+                    <Text className="text-[10px] font-semibold tracking-widest text-ink-mute">{n.label}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+            {!wide && barsView}
+            {session.notes ? (
+              <Text className="mt-2 text-xs italic text-ink-soft" numberOfLines={1}>
+                {session.notes}
+              </Text>
+            ) : null}
+          </View>
+          {wide && barsView}
         </View>
       </View>
     </Button>
   );
 }
-
-const makeStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-  card: {
-    borderWidth: 1,
-    borderColor: colors["surface-border"],
-    backgroundColor: colors["surface-card"],
-    borderRadius: 12,
-    overflow: "hidden",
-    marginBottom: 12,
-  },
-  inner: { flexDirection: "row", padding: 20, gap: 20 },
-  date: {
-    width: 40,
-    alignItems: "center",
-    borderRightWidth: 1,
-    borderColor: colors["surface-border"],
-    paddingRight: 14,
-  },
-  dateLabel: {
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1.2,
-    color: colors["ink-soft"],
-  },
-  day: { fontSize: 32, color: colors["ink"], marginVertical: 2 },
-  caption: { fontSize: 12, lineHeight: 18, color: colors["ink-soft"] },
-  name: { flex: 1, fontSize: 16, fontWeight: "600", color: colors["ink"] },
-  metric: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 6,
-    marginTop: 14,
-    flexWrap: "wrap",
-  },
-  number: {
-    fontSize: 23,
-    fontWeight: "600",
-    color: colors["ink"],
-    letterSpacing: -0.7,
-    fontVariant: ["tabular-nums"],
-  },
-});

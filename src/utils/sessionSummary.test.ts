@@ -2,7 +2,6 @@ import {
   debutsLabel,
   formatFinishClock,
   formatThousands,
-  headerGroups,
   nextFinishStep,
   parseFinishClock,
   recordLabel,
@@ -77,11 +76,6 @@ describe("formatting", () => {
     expect(spokenDuration(3120)).toBe("52 minutos");
     expect(spokenDuration(3900)).toBe("1 hora e 5 minutos");
     expect(spokenDuration(40)).toBe("40 segundos");
-  });
-
-  it("builds the header groups", () => {
-    expect(headerGroups(["Peito", "Tríceps", "Ombros", "Peito"])).toBe("PEITO & TRÍCEPS");
-    expect(headerGroups([])).toBe("");
   });
 });
 

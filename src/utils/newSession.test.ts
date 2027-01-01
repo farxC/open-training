@@ -54,10 +54,10 @@ describe("newSession", () => {
   it("builds the suggestion and repeat lines", () => {
     expect(suggestionDetail(5, "semana 1 do Bloco de força")).toBe("5 exercícios · semana 1 do Bloco de força");
     expect(suggestionDetail(1, null)).toBe("1 exercício");
-    expect(repeatSubtitle({ groups: "Costas & Bíceps", dateISO: "2026-12-26", exerciseCount: 6 })).toBe(
+    expect(repeatSubtitle({ name: "Costas & Bíceps", dateISO: "2026-12-26", exerciseCount: 6 })).toBe(
       "Costas & Bíceps · 26/12 · 6 exercícios",
     );
-    expect(repeatSubtitle({ groups: "", dateISO: "2026-12-26", exerciseCount: 2 })).toBe("26/12 · 2 exercícios");
+    expect(repeatSubtitle({ name: "", dateISO: "2026-12-26", exerciseCount: 2 })).toBe("26/12 · 2 exercícios");
   });
 
   it("describes the running workout on the tab bar", () => {

@@ -37,7 +37,7 @@ import { Input } from "@/components/ui/input";
 import { SheetDialogContent } from "@/components/ui/sheet-dialog";
 import { Text } from "@/components/ui/text";
 import { notify } from "@/components/AppModal";
-import { isDistanceModality, modalityLabel } from "@/data/modalities";
+import { isDistanceModality } from "@/data/modalities";
 import { getMuscleSeriesForSession } from "@/db/queries";
 import { useRestTimer } from "@/hooks/useRestTimer";
 import { useSessionRecorder } from "@/hooks/useSessionRecorder";
@@ -51,6 +51,8 @@ import type {
 } from "@/types";
 import { toMuscleSeriesRows } from "@/utils/analyticsAgg";
 import { todayISO } from "@/utils/cycle";
+import { primaryGroupLabel } from "@/utils/exercisePicker";
+import { sessionContextLine, sessionDisplayName } from "@/utils/sessionName";
 import {
   currentExerciseIndex,
   formatStopwatch,
@@ -188,10 +190,15 @@ export function SessionRecording({
     else setDiscardOpen(true);
   };
 
-  const title = unit?.label ?? modalityLabel(modality);
-  const subtitle = [modalityLabel(modality), split ? split.name : "livre"].join(
-    " · ",
-  );
+  const nameInput = {
+    name,
+    modality,
+    unitLabel: unit?.label,
+    groupLabels: exercises.map(primaryGroupLabel),
+    splitName: split?.name,
+  };
+  const title = sessionDisplayName(nameInput);
+  const subtitle = sessionContextLine(nameInput);
   const canFinish = isDistance || exercises.length > 0;
 
   const menuItems: ActionSheetItem[] = [

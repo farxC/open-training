@@ -45,7 +45,8 @@ import type {
 import { useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
 import { initialFinishDuration } from "@/utils/sessionDuration";
-import { headerGroups, summarizeSession } from "@/utils/sessionSummary";
+import { summarizeSession } from "@/utils/sessionSummary";
+import { sessionDisplayName } from "@/utils/sessionName";
 import { primaryGroupLabel } from "@/utils/exercisePicker";
 
 type MciName = ComponentProps<typeof MaterialCommunityIcons>["name"];
@@ -97,7 +98,7 @@ const EMPTY_FINISH_SUMMARY: FinishSummary = {
   setCount: 0,
   volumeKg: 0,
   distanceKm: null,
-  groups: "",
+  name: "",
   records: [],
   debutNames: [],
 };
@@ -356,9 +357,12 @@ export default function NewSessionScreen() {
       distanceKm: isDistance
         ? sets.reduce((total, set) => total + (set.distance_km ?? 0), 0)
         : null,
-      groups: isDistance
-        ? ""
-        : headerGroups(recorder.selectedExercises.map(primaryGroupLabel)),
+      name: sessionDisplayName({
+        name,
+        modality,
+        unitLabel: resolvedUnit?.label,
+        groupLabels: recorder.selectedExercises.map(primaryGroupLabel),
+      }),
       records: summary.records.map((record) => ({
         name: nameOf(record.exerciseId),
         weightKg: record.weightKg,

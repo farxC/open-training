@@ -1,7 +1,8 @@
 import { useCallback } from "react";
 import { useSessionRecorder } from "@/hooks/useSessionRecorder";
-import { getExercises } from "@/db/queries";
+import { getExercises, type LastStrengthSession } from "@/db/queries";
 import { isDistanceModality, modalityConfig } from "@/data/modalities";
+import type { DayScheduleEntry, useRoutine } from "@/hooks/useRoutine";
 import type { Exercise, Modality, RoutineUnitExercise } from "@/types";
 
 export interface StartSessionParams {
@@ -58,4 +59,63 @@ export function useStartSession() {
     },
     [startResolvedSession],
   );
+}
+
+type Routine = ReturnType<typeof useRoutine>;
+
+/**
+ * The three ways to begin a workout, shared by the "Registrar treino" sheet and
+ * the Histórico's Hoje block so both create the same session (targets, program
+ * week and exercise order included). Each one creates the live session and
+ * throws when it cannot; the caller shows the error and navigates.
+ */
+export function useSessionStarters(routine: Routine) {
+  const start = useStartSession();
+  const { resolvedTargetsForUnit, splits, unitsBySplit } = routine;
+
+  /** A day of a split, with the plan's targets for `date`. */
+  const startEntry = useCallback(
+    (target: DayScheduleEntry, date: string): void => {
+      if (!target.unit) return;
+      const { exercises, programWeekId } = resolvedTargetsForUnit(target.unit, target.split, date);
+      start({
+        date,
+        modality: target.split.modality,
+        splitId: target.split.id,
+        unitId: target.unit.id,
+        programWeekId,
+        targets: exercises,
+      });
+    },
+    [resolvedTargetsForUnit, start],
+  );
+
+  /** A free workout of one modality. */
+  const startFree = useCallback(
+    (modality: Modality, date: string): void => {
+      start({ date, modality, splitId: null, unitId: null, programWeekId: null });
+    },
+    [start],
+  );
+
+  /** The last strength workout again, keeping the plan targets when its day still exists. */
+  const startRepeat = useCallback(
+    (last: LastStrengthSession, exercises: Exercise[], date: string): void => {
+      const split = last.split_id != null ? splits.find((s) => s.id === last.split_id) : undefined;
+      const unit = split ? (unitsBySplit[split.id] ?? []).find((u) => u.id === last.unit_id) : undefined;
+      const resolved = split && unit ? resolvedTargetsForUnit(unit, split, date) : null;
+      const targetsByExercise = new Map((resolved?.exercises ?? []).map((t) => [t.exercise_id, t]));
+      start({
+        date,
+        modality: last.modality,
+        splitId: split?.id ?? null,
+        unitId: unit?.id ?? null,
+        programWeekId: resolved?.programWeekId ?? null,
+        items: exercises.map((exercise) => ({ exercise, targets: targetsByExercise.get(exercise.id) })),
+      });
+    },
+    [resolvedTargetsForUnit, splits, unitsBySplit, start],
+  );
+
+  return { startEntry, startFree, startRepeat };
 }

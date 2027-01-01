@@ -28,8 +28,8 @@ export interface FinishSummary {
   volumeKg: number;
   /** Total distance of a distance session; null for strength, which shows volume. */
   distanceKm: number | null;
-  /** "PEITO & TRÍCEPS", empty when the session has no muscle groups. */
-  groups: string;
+  /** `sessionDisplayName` of the session, the same name the history shows. */
+  name: string;
   records: { name: string; weightKg: number; deltaKg: number }[];
   debutNames: string[];
 }
@@ -202,7 +202,7 @@ function FinishContent({
             <>
               {hasSets && (
                 <Text className="text-xs font-semibold uppercase tracking-widest text-ink-mute">
-                  {summary.groups ? `Treino concluído · ${summary.groups}` : "Treino concluído"}
+                  {summary.name ? `Treino concluído · ${summary.name}` : "Treino concluído"}
                 </Text>
               )}
               <DialogTitle className="mt-1 font-display text-[28px] leading-9 tracking-tight">
