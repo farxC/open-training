@@ -299,7 +299,7 @@ Códigos: `bad_request`, `unauthorized`, `not_found`, `payload_too_large`, `rate
 | `GET` / `PUT /v1/me/settings` | `{model, goal, daysPerWeek, sessionMinutes, limitations, birthYear, trainingStartDate}` |
 | `PUT /v1/me/openrouter-key` | `{key}` → `{last4, status}`; valida com `GET /key` antes de salvar |
 | `DELETE /v1/me/openrouter-key` | → `204` |
-| `POST /v1/me/openrouter-key/test` | → `{label, limitRemaining, usage, isFreeTier}` |
+| `POST /v1/me/openrouter-key/test` | → `{limitRemaining, usage, isFreeTier}` (sem `label`: a OpenRouter pode devolver a chave mascarada) |
 | `GET /v1/coach/models` | → `[{id, name, promptPricePerMTok, completionPricePerMTok}]`, cache de 1 h |
 | `POST /v1/sync/bootstrap` | `ExportPayload` v9 → `{exercises, sessions, splits}` (contagens); não gera análises |
 | `PUT /v1/catalog` | `{exercises: ExportedExercise[]}` → upsert |
@@ -401,7 +401,7 @@ stateDiagram-v2
   needs_key --> queued: chave salva (retry automático das pendentes ≤ 7 dias)
   failed --> queued: POST retry
 ```
-- Workers (`OT_WORKERS`) fazem polling a cada 1 s e também são acordados por um canal ao enfileirar. A fila tem `priority` (`analyze_session` = 0, demais = 1) e pega por `priority, run_after`. No boot, jobs `running` com `locked_at` > 5 min voltam para `queued`.
+- Workers (`OT_WORKERS`) fazem polling a cada 1 s e também são acordados por um canal ao enfileirar. A fila tem `priority` (`analyze_session` = 0, demais = 1) e pega por `priority, run_after`. No boot e a cada minuto, jobs `running` com `locked_at` > 5 min voltam para `queued`, exceto os que o próprio processo está rodando; cada atualização do job confere `locked_at` e `attempts` (lease), e o resultado de uma execução que perdeu o job é descartado.
 - Ordem dentro do job `analyze_session`:
   1. carrega a sessão e os exercícios;
   2. roda a detecção para cada exercício da sessão;

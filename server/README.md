@@ -48,7 +48,7 @@ Environment:
 - `OT_MASTER_KEY` encrypts the users' OpenRouter keys (AES-256-GCM, the user id is bound as AAD). `OT_MASTER_KEY_PREVIOUS`
   holds the old key during a rotation: run `otctl rotate-key` (idempotent, can be resumed) and then drop the old one.
   A key that cannot be read makes its analyses `needs_key` (the person saves the key again).
-- `OT_WORKERS` (default 2): job workers. One job per user runs at a time; at most 30 model calls per user per hour (in memory, resets on restart).
+- `OT_WORKERS` (default 2): job workers. One job per user runs at a time; at most 30 model calls per user per hour (in memory, resets on restart; analyses waiting for a key or model and retries of a transient failure do not count). A job that is still running in this process is never recovered, so a slow call (or a laptop that slept) is not run twice; each job update carries the claim time and is dropped if another run took the job over.
 - `OT_OPENROUTER_ALLOW_DATA_COLLECTION=1`: by default every call sends `provider.data_collection:"deny"`, so OpenRouter only routes
   to providers that do not store prompts; with it set, the flag is omitted. Some models are unavailable under `deny`.
 - `OT_LLM_FAKE=1`: no network at all. Answers come from a built-in generator that follows the same rules as the validator, marked as simulated.
@@ -59,7 +59,7 @@ Routes (all per user; another user's id is a `404`):
 | Route | What it does |
 |---|---|
 | `GET` `PUT` `DELETE /v1/me/openrouter-key` | Status (`last4`, never the key) / validate with `GET /key` and save / delete. Saving a key re-queues analyses that waited for one (last 7 days). |
-| `POST /v1/me/openrouter-key/test` | Re-checks the saved key (`label`, `limitRemaining`, `usage`, `isFreeTier`). |
+| `POST /v1/me/openrouter-key/test` | Re-checks the saved key (`limitRemaining`, `usage`, `isFreeTier`; never the provider's `label`, which can be the masked key). |
 | `GET /v1/coach/models` | Plain array `[{id, name, contextLength, promptPricePerMTok, completionPricePerMTok}]`, cached for 1 h. |
 | `GET /v1/analyses?session=` | `{analyses, proposals: []}` for the session, full items. |
 | `GET /v1/analyses?kind=explain_exercise&exercise=&limit=1` | Last explanation of an exercise. |
