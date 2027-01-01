@@ -273,7 +273,7 @@ func TestCheckKey(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":{"label":"sk-or-v1-abc...xyz","limit":10,"limit_remaining":7.5,"usage":2.5,"is_free_tier":false}}`)
 	})
 	ki, err := c.CheckKey(context.Background(), secretKey)
-	if err != nil || ki.Label != "sk-or-v1-abc...xyz" || *ki.LimitRemaining != 7.5 || ki.Usage != 2.5 || ki.IsFreeTier {
+	if err != nil || *ki.LimitRemaining != 7.5 || ki.Usage != 2.5 || ki.IsFreeTier {
 		t.Fatalf("%+v %v", ki, err)
 	}
 	if _, err := c.CheckKey(context.Background(), "wrong"); err == nil {

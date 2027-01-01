@@ -349,7 +349,6 @@ func (c *Client) CheckKey(ctx context.Context, key string) (llm.KeyInfo, error) 
 	}
 	var raw struct {
 		Data struct {
-			Label          string   `json:"label"`
 			Limit          *float64 `json:"limit"`
 			LimitRemaining *float64 `json:"limit_remaining"`
 			Usage          float64  `json:"usage"`
@@ -360,5 +359,5 @@ func (c *Client) CheckKey(ctx context.Context, key string) (llm.KeyInfo, error) 
 		return llm.KeyInfo{}, unavailable()
 	}
 	d := raw.Data
-	return llm.KeyInfo{Label: d.Label, Limit: d.Limit, LimitRemaining: d.LimitRemaining, Usage: d.Usage, IsFreeTier: d.IsFreeTier}, nil
+	return llm.KeyInfo{Limit: d.Limit, LimitRemaining: d.LimitRemaining, Usage: d.Usage, IsFreeTier: d.IsFreeTier}, nil
 }

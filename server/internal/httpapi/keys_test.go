@@ -153,7 +153,10 @@ func TestTestKeyRecordsStatus(t *testing.T) {
 	rec := e.do("POST", "/v1/me/openrouter-key/test", d.Token, "")
 	expect(t, rec, 200, "")
 	info := decode[map[string]any](t, rec)
-	if info["label"] == nil || info["limitRemaining"] == nil || info["usage"] == nil || info["isFreeTier"] == nil {
+	if _, has := info["label"]; has {
+		t.Fatalf("test response must not carry the provider label (masked key): %v", info)
+	}
+	if info["limitRemaining"] == nil || info["usage"] == nil || info["isFreeTier"] == nil {
 		t.Fatalf("%v", info)
 	}
 

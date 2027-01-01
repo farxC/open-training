@@ -79,5 +79,5 @@ func (p *Provider) CheckKey(_ context.Context, key string) (llm.KeyInfo, error) 
 		return llm.KeyInfo{}, &llm.Error{Code: llm.CodeInvalidKey, Message: "A chave do OpenRouter foi recusada. Confira se ela está correta e ativa."}
 	}
 	rem := 4.2
-	return llm.KeyInfo{Label: "sk-or-v1-fak...key", LimitRemaining: &rem, Usage: 0.8}, nil
+	return llm.KeyInfo{LimitRemaining: &rem, Usage: 0.8}, nil
 }

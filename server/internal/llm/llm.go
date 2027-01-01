@@ -73,7 +73,6 @@ type Model struct {
 
 // KeyInfo is what the provider says about an API key.
 type KeyInfo struct {
-	Label          string   `json:"label"`
 	Limit          *float64 `json:"limit"`
 	LimitRemaining *float64 `json:"limitRemaining"`
 	Usage          float64  `json:"usage"`

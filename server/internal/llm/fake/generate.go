@@ -40,10 +40,10 @@ func contextJSON(r llm.Request) []byte {
 		if m.Role != "user" {
 			continue
 		}
-		start := strings.Index(m.Content, "```json\n")
-		end := strings.LastIndex(m.Content, "\n```")
+		start := strings.Index(m.Content, "<contexto>\n")
+		end := strings.LastIndex(m.Content, "\n</contexto>")
 		if start >= 0 && end > start {
-			return []byte(m.Content[start+len("```json\n") : end])
+			return []byte(m.Content[start+len("<contexto>\n") : end])
 		}
 	}
 	return nil
