@@ -76,9 +76,11 @@ server/
   internal/secrets/           AES-256-GCM
   internal/httpapi/           rotas (net/http 1.22+ patterns), erros, CORS, limites, rate limit
   testdata/                   payloads v9 anonimizados, respostas OpenRouter gravadas
-  Dockerfile                  multi-stage, imagem distroless, CGO_ENABLED=0
-  deploy/compose.yml          api + caddy
-  deploy/Caddyfile
+  Dockerfile                  multi-stage, Alpine, alvos api e backup, CGO_ENABLED=0
+  compose.yaml                api + caddy + backup
+  Caddyfile
+  deploy/backup.sh            backup diário com sqlite3 .backup
+  .env.example                variáveis do deploy, sem segredos
   README.md
 ```
 
@@ -124,10 +126,17 @@ sequenceDiagram
 | `OT_LLM_FAKE` | `0` | `1` usa `llm/fake` (dev/E2E sem custo) |
 | `OT_WORKERS` | `2` | workers de jobs |
 | `OT_MAX_BODY_MB` / `OT_MAX_BOOTSTRAP_MB` | `2` / `25` | limites de corpo |
-| `OT_TRUSTED_PROXIES` | vazio | IPs/CIDRs de proxies confiáveis (Caddy); só deles vale `X-Forwarded-For`. IPv6 agrupado por /64 no limite de tentativas |
+| `OT_TRUSTED_PROXIES` | vazio | IPs/CIDRs separados por vírgula dos proxies confiáveis (o Caddy); ver abaixo |
 | `OT_DEV` | `0` | logs legíveis, código de pareamento no boot; recusado quando `OT_PUBLIC_URL` é https |
 
 O boot falha com mensagem clara se uma variável obrigatória faltar ou for inválida.
+
+**`OT_TRUSTED_PROXIES`** define de quem a API aceita `X-Forwarded-For` (a chave dos limites por IP: tentativas de pareamento e limite sem autenticação):
+- Vazio (padrão): o cabeçalho é ignorado e o cliente é o endereço do par TCP. Certo para dev local e para acesso direto, e impede forjar o cabeçalho para fugir de um limite.
+- Com a lista, o cabeçalho só vale se o par TCP direto estiver nela. Então ele é lido **da direita para a esquerda** e o cliente é o primeiro endereço que não é, ele próprio, um proxy confiável. Várias linhas `X-Forwarded-For` contam como uma só lista.
+- Uma entrada ilegível interrompe a cadeia: o endereço usado é o último confiável lido até ali (no limite, o próprio par TCP), sem acreditar no que vem antes da entrada ilegível.
+- Endereços IPv6 (também os mapeados de IPv4) são normalizados, e o IPv6 é agrupado por **/64** nos dois limitadores: quem tem um /64 não burla o limite trocando de endereço.
+- No `compose.yaml` da F6 o Caddy tem IP fixo (`172.30.0.10`) na rede da stack, e `OT_TRUSTED_PROXIES=172.30.0.10/32` aponta para ele. Se a lista apontasse para uma rede inteira, qualquer container dela poderia forjar o IP do cliente. Sem a lista atrás do Caddy, todos os clientes dividiriam o limite do IP do proxy.
 
 ## 6. Modelo de dados da API (SQLite, `0001_init.sql`)
 Todas as tabelas de domínio têm `user_id` e toda query filtra por ele (os repos recebem `userID` como primeiro argumento; nenhuma função de repo sem ele). WAL, `foreign_keys=ON`, `busy_timeout=5000`.
@@ -286,9 +295,24 @@ Testes em tabela, com séries sintéticas para cada estado (incluindo os 4 tipos
 ```json
 { "error": { "code": "openrouter_insufficient_credits", "message": "Sem créditos na chave do OpenRouter.", "retryAfterSec": null } }
 ```
-Status HTTP por código: `bad_request` 400, `pairing_invalid` 400, `unauthorized` 401, `not_found` 404, `payload_too_large` 413, `validation_failed` 422, `rate_limited` 429, `internal` 500; códigos da IA (`needs_key`, `needs_model`, `openrouter_*`, `ai_invalid_output`) aparecem como `status`/`error_code` da análise, não como status HTTP. **O app decide por `error.code`, nunca pelo status.**
+Status HTTP por código (o que o servidor devolve hoje):
 
-Códigos: `bad_request`, `unauthorized`, `not_found`, `payload_too_large`, `rate_limited`, `pairing_invalid`, `validation_failed`, `needs_key`, `needs_model`, `openrouter_invalid_key`, `openrouter_insufficient_credits`, `openrouter_budget_exceeded`, `openrouter_rate_limited`, `openrouter_unavailable`, `ai_invalid_output`, `internal`.
+| Código | Status | Quando |
+|---|---|---|
+| `bad_request`, `pairing_invalid` | 400 | corpo ou parâmetro inválido; código de pareamento inválido, expirado ou já usado |
+| `unauthorized` | 401 | token de aparelho ausente, inválido ou revogado |
+| `not_found` | 404 | recurso inexistente ou de outro usuário; sem chave salva; análise sem dados enviados à IA |
+| `payload_too_large` | 413 | corpo acima de `OT_MAX_BODY_MB` / `OT_MAX_BOOTSTRAP_MB` |
+| `validation_failed` | 422 | corpo legível, mas com valores fora das regras |
+| `openrouter_invalid_key`, `openrouter_insufficient_credits`, `openrouter_budget_exceeded`, `openrouter_model_unavailable` | 422 | só nas rotas síncronas da chave e dos modelos (`PUT`/`POST …/openrouter-key`, `GET /v1/coach/models`) |
+| `rate_limited`, `openrouter_rate_limited` | 429 | limite por IP ou por aparelho, ou limite do OpenRouter; com `retryAfterSec` e cabeçalho `Retry-After` |
+| `internal` | 500 | erro inesperado; a mensagem é genérica e o detalhe fica só no log |
+| `openrouter_unavailable` | 502 | OpenRouter fora do ar ou resposta inútil, nas mesmas rotas síncronas |
+| `not_configured` | 503 | rotas que dependem do Coach (chave, modelos, pedidos à IA) num servidor sem `OT_MASTER_KEY` |
+
+Nas análises (assíncronas) os códigos da IA (`needs_key`, `needs_model`, `openrouter_*`, `ai_invalid_output`) aparecem como `status`/`error_code` da análise, não como status HTTP. **O app decide por `error.code`, nunca pelo status.**
+
+Códigos: `bad_request`, `unauthorized`, `not_found`, `payload_too_large`, `rate_limited`, `pairing_invalid`, `validation_failed`, `needs_key`, `needs_model`, `openrouter_invalid_key`, `openrouter_insufficient_credits`, `openrouter_budget_exceeded`, `openrouter_rate_limited`, `openrouter_unavailable`, `openrouter_model_unavailable`, `ai_invalid_output`, `internal`, `not_configured`.
 
 | Método e rota | Corpo → resposta |
 |---|---|
@@ -551,8 +575,8 @@ Comandos: `make server-test`; `npx tsc --noEmit`, `npx eslint .`, `npx jest --ci
 
 ## 18. Dev local e VPS
 - **Local:** `make server-dev` (porta 8080, `OT_DEV=1`, imprime o código de pareamento) + `npx expo start --web --port <livre>`; no app, URL `http://localhost:8080`. No Android físico, o IP da máquina na rede local. `OT_LLM_FAKE=1` para trabalhar sem custo.
-- **VPS:** `server/deploy/compose.yml` com `api` (imagem distroless, volume `./data`, `OT_*` via arquivo `.env` fora do repo) + `caddy` (HTTPS automático com o domínio do usuário) + backup diário. O deploy é manual e só a pedido do usuário. O Deploy Watcher acompanha.
-- **CI:** `.github/workflows/server.yml` (`paths: server/**`), com `go test`, `go vet` e build da imagem. A proposta de `paths-ignore: [server/**]` no `android-build.yml` precisa de aprovação do usuário (mexe na automação de release).
+- **VPS (F6):** `server/compose.yaml` com `api` (imagem Alpine, usuário sem privilégios, volume `coach-data` em `/data`, `OT_*` via `server/.env` fora do git) + `caddy` (HTTPS automático com `OT_DOMAIN`, IP fixo na rede da stack para o `OT_TRUSTED_PROXIES`) + `backup` (contêiner próprio que roda `sqlite3 .backup` a cada 24 h, confere com `integrity_check` e guarda 14 dias em `coach-backups`). O `server/Dockerfile` tem os alvos `api` e `backup`, com build estático (`CGO_ENABLED=0`). A chave mestra não entra no backup: guarde-a em outro lugar. Passo a passo em `server/README.md`. O deploy é manual e só a pedido do usuário. O Deploy Watcher acompanha.
+- **CI:** `.github/workflows/server.yml` (`paths: server/**`), com `go test`, `go vet` e build da imagem. O `paths-ignore: [server/**]` no `push` de `main` do `android-build.yml` (aprovado pelo usuário na F6) evita build Android em push só do servidor; tags `v*` e `workflow_dispatch` seguem como estavam.
 
 ## 19. Fases → PRs
 | Fase | PR | Pronto quando |
