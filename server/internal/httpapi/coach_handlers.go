@@ -259,6 +259,9 @@ func (s *Server) handlePostSession(w http.ResponseWriter, r *http.Request, p aut
 				return
 			}
 			analysis = &a
+			if a.Status == "queued" {
+				s.wake()
+			}
 			if outcome == store.SessionCreated {
 				status = http.StatusAccepted
 			}
@@ -348,21 +351,12 @@ func (s *Server) handleExerciseStatus(w http.ResponseWriter, r *http.Request, p 
 		s.fail(w, "exercise status", err)
 		return
 	}
-	years, err := s.trainingYears(r.Context(), p.UserID)
+	out, _, err := s.exerciseDetection(r.Context(), p.UserID, u, name)
 	if err != nil {
 		s.fail(w, "exercise status", err)
 		return
 	}
-	rows, err := s.store.Exposures(r.Context(), p.UserID, u, sinceDate(s.now()))
-	if err != nil {
-		s.fail(w, "exercise status", err)
-		return
-	}
-	res := detect.Result{ExerciseUUID: u, Name: name, State: detect.StateInsufficient, Evidence: []detect.Evidence{}, EffortSignals: detect.EffortSignals{Flags: []string{}}}
-	if len(rows) > 0 {
-		res = detect.Analyze(detectInput(rows, s.now(), years))
-	}
-	writeJSON(w, http.StatusOK, detect.Output{RulesVersion: detect.RulesVersion, Exercises: []detect.Result{res}})
+	writeJSON(w, http.StatusOK, out)
 }
 
 type exerciseStatusDTO struct {

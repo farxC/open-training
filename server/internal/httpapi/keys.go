@@ -197,5 +197,5 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request, _ auth.Pri
 	if ms == nil {
 		ms = []llm.Model{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"models": ms})
+	writeJSON(w, http.StatusOK, ms)
 }

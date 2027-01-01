@@ -15,9 +15,11 @@ import (
 	"time"
 
 	"github.com/farxC/open-training/server/internal/auth"
+	"github.com/farxC/open-training/server/internal/coach"
 	"github.com/farxC/open-training/server/internal/config"
 	"github.com/farxC/open-training/server/internal/detect"
 	"github.com/farxC/open-training/server/internal/httpapi"
+	"github.com/farxC/open-training/server/internal/jobs"
 	"github.com/farxC/open-training/server/internal/keyvault"
 	"github.com/farxC/open-training/server/internal/llm"
 	"github.com/farxC/open-training/server/internal/llm/fake"
@@ -75,8 +77,16 @@ func run() error {
 		log.Warn("OT_LLM_FAKE=1: respostas de IA simuladas, nenhuma chamada ao OpenRouter")
 	}
 
+	service := &coach.Service{
+		Store: st, Vault: vault, LLM: provider, Limiter: jobs.NewUserLimiter(coach.AnalysesPerHour), Log: log,
+	}
+	runner := &jobs.Runner{Store: st, Handle: service.Handle, OnGiveUp: service.GiveUp, Workers: cfg.Workers, Log: log}
+	runCtx, cancelRun := context.WithCancel(ctx)
+	defer func() { cancelRun(); runner.Wait() }()
+	runner.Start(runCtx) // before the listener: handlers call runner.Wake
+
 	api := httpapi.New(httpapi.Options{
-		Vault: vault, LLM: provider,
+		Vault: vault, LLM: provider, Waker: runner,
 		Store: st, Auth: svc, Logger: log,
 		CORSOrigins: cfg.CORSOrigins, TrustedProxies: cfg.TrustedProxies, MaxBodyBytes: cfg.MaxBodyBytes,
 		Version: version, RulesVersion: detect.RulesVersion,
@@ -112,7 +122,7 @@ func run() error {
 // OpenRouter at the base URL from the server configuration.
 func newProvider(cfg config.Config) llm.Provider {
 	if cfg.LLMFake {
-		return &fake.Provider{}
+		return &fake.Provider{Generate: fake.Generate}
 	}
 	return openrouter.New(openrouter.Options{
 		BaseURL: cfg.OpenRouterBaseURL, PublicURL: cfg.PublicURL, AllowDataCollection: cfg.AllowDataCollection,

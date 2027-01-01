@@ -114,6 +114,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /v1/catalog", s.private(s.maxBody, s.handlePutCatalog))
 	mux.HandleFunc("PUT /v1/routine", s.private(s.maxBody, s.handlePutRoutine))
 	mux.HandleFunc("POST /v1/sessions", s.private(s.maxBody, s.handlePostSession))
+	mux.HandleFunc("GET /v1/analyses", s.private(s.maxBody, s.handleListAnalyses))
+	mux.HandleFunc("GET /v1/analyses/{id}", s.private(s.maxBody, s.handleGetAnalysis))
+	mux.HandleFunc("GET /v1/analyses/{id}/context", s.private(s.maxBody, s.handleAnalysisContext))
+	mux.HandleFunc("POST /v1/analyses/{id}/retry", s.private(s.maxBody, s.handleRetryAnalysis))
+	mux.HandleFunc("POST /v1/coach/explain-exercise", s.private(s.maxBody, s.handleExplainExercise))
 	mux.HandleFunc("GET /v1/exercises/status", s.private(s.maxBody, s.handleExercisesStatus))
 	mux.HandleFunc("GET /v1/exercises/{uuid}/status", s.private(s.maxBody, s.handleExerciseStatus))
 

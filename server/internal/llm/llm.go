@@ -67,8 +67,8 @@ type Model struct {
 	ID                 string  `json:"id"`
 	Name               string  `json:"name"`
 	ContextLength      int     `json:"contextLength"`
-	PromptUSDPer1M     float64 `json:"promptUsdPer1M"`
-	CompletionUSDPer1M float64 `json:"completionUsdPer1M"`
+	PromptUSDPer1M     float64 `json:"promptPricePerMTok"`
+	CompletionUSDPer1M float64 `json:"completionPricePerMTok"`
 }
 
 // KeyInfo is what the provider says about an API key.

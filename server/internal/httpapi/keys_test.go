@@ -208,11 +208,11 @@ func TestModelsRoute(t *testing.T) {
 	d := e.pairNew("x")
 	rec := e.do("GET", "/v1/coach/models", d.Token, "")
 	expect(t, rec, 200, "")
-	m := decode[struct{ Models []llm.Model }](t, rec)
-	if len(m.Models) != 2 || m.Models[0].ID != "fake/coach-small" || m.Models[0].PromptUSDPer1M != 0.1 {
+	m := decode[[]llm.Model](t, rec) // a plain array, as in the design (§8)
+	if len(m) != 2 || m[0].ID != "fake/coach-small" || m[0].PromptUSDPer1M != 0.1 {
 		t.Fatalf("%+v", m)
 	}
-	if !strings.Contains(rec.Body.String(), `"promptUsdPer1M"`) {
+	if !strings.Contains(rec.Body.String(), `"promptPricePerMTok"`) || !strings.Contains(rec.Body.String(), `"completionPricePerMTok"`) {
 		t.Fatalf("%s", rec.Body.String())
 	}
 	prov.ModelList = []llm.Model(nil)
