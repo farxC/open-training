@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/ui/button";
@@ -176,6 +176,17 @@ export function CheckinSheet({ visible, initial, onDone }: Props) {
   const [pain, setPain] = useState<boolean | null>(initial?.pain_region ? true : null);
   const [notesOpen, setNotesOpen] = useState(!!initial?.notes);
   const doneRef = useRef(false);
+  const effortRef = useRef<View>(null);
+
+  // Web: the dialog would land on "Pular", the first tab stop. Start on the first
+  // scale instead (its roving chip), so a keyboard can answer straight away.
+  const handleOpenAutoFocus = useCallback((event: Event) => {
+    const root = effortRef.current as unknown as HTMLElement | null;
+    const chip = root?.querySelector?.<HTMLElement>('[data-chip][tabindex="0"]');
+    if (!chip) return;
+    event.preventDefault();
+    chip.focus();
+  }, []);
 
   useEffect(() => {
     if (visible) {
@@ -205,7 +216,11 @@ export function CheckinSheet({ visible, initial, onDone }: Props) {
 
   return (
     <Dialog open={visible} onOpenChange={(open) => !open && finish()}>
-      <SheetDialogContent desktopMaxWidth={520} aria-describedby={undefined}>
+      <SheetDialogContent
+        desktopMaxWidth={520}
+        aria-describedby={undefined}
+        {...(Platform.OS === "web" ? { onOpenAutoFocus: handleOpenAutoFocus } : {})}
+      >
         <View style={{ flexDirection: "row", alignItems: "flex-start", paddingHorizontal: 24, paddingTop: 20, gap: 8 }}>
           <View style={{ flex: 1 }}>
             <DialogTitle className="font-display text-[22px] leading-7 tracking-tight">Como foi?</DialogTitle>
@@ -223,7 +238,7 @@ export function CheckinSheet({ visible, initial, onDone }: Props) {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 16, gap: 18 }}
         >
-          <View>
+          <View ref={effortRef}>
             <Text className="font-sans text-ink-mute" style={{ fontSize: 10, fontWeight: "700", letterSpacing: 1.2, marginBottom: 6 }}>
               ESFORÇO DO TREINO
             </Text>
@@ -269,8 +284,8 @@ export function CheckinSheet({ visible, initial, onDone }: Props) {
               Dor ou lesão?
             </Text>
             <View accessibilityRole="radiogroup" accessibilityLabel="Dor ou lesão" style={{ flexDirection: "row", gap: 8 }}>
-              <FilterChip label="Não" active={pain === false} onPress={() => setPain(pain === false ? null : false)} />
-              <FilterChip label="Sim" active={pain === true} onPress={() => setPain(pain === true ? null : true)} />
+              <FilterChip radio label="Não" active={pain === false} onPress={() => setPain(pain === false ? null : false)} />
+              <FilterChip radio label="Sim" active={pain === true} onPress={() => setPain(pain === true ? null : true)} />
             </View>
             {pain === true && (
               <View style={{ gap: 8 }}>

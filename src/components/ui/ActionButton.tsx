@@ -77,15 +77,19 @@ export function FilterChip({
   label,
   active,
   onPress,
+  radio,
 }: {
   label: string;
   active: boolean;
   onPress: () => void;
+  /** One choice inside a radiogroup: announced as "checked" rather than "selected". */
+  radio?: boolean;
 }) {
   return (
     <Button
       accessibilityLabel={label}
-      accessibilityState={{ selected: active }}
+      {...(radio ? { accessibilityRole: "radio" as const } : {})}
+      accessibilityState={radio ? { checked: active } : { selected: active }}
       onPress={onPress}
       variant="plain"
       size="none"
