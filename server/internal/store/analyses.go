@@ -128,17 +128,33 @@ func (s *Store) ListAnalyses(ctx context.Context, userID string, f AnalysisFilte
 
 // SetAnalysisStatus changes the status (and clears any error) of the user's analysis.
 func (s *Store) SetAnalysisStatus(ctx context.Context, userID, id, status string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE analyses SET status = ?, error_code = NULL, error_message = NULL WHERE user_id = ? AND id = ?`, status, userID, id)
+	_, err := s.db.ExecContext(ctx, `UPDATE analyses SET status = ?, error_code = NULL, error_message = NULL
+		  WHERE user_id = ? AND id = ? AND status IN ('queued','running','needs_key','needs_model')`, status, userID, id)
 	return err
 }
 
 // StartAnalysis records what is about to be sent to the model and marks the
 // analysis running.
+// It returns ErrAnalysisClosed if the analysis is no longer queued or running.
 func (s *Store) StartAnalysis(ctx context.Context, userID, id string, contextJSON, requestJSON []byte, model string) error {
-	_, err := s.db.ExecContext(ctx,
+	return s.openAnalysisUpdate(ctx,
 		`UPDATE analyses SET status = 'running', context_json = ?, request_json = ?, model = ?, error_code = NULL, error_message = NULL
-		  WHERE user_id = ? AND id = ?`, string(contextJSON), string(requestJSON), model, userID, id)
-	return err
+		  WHERE user_id = ? AND id = ? AND status IN ('queued','running')`, string(contextJSON), string(requestJSON), model, userID, id)
+}
+
+// ErrAnalysisClosed means the analysis already ended (done, failed) or is
+// waiting for a key or model, so a late result must be dropped.
+var ErrAnalysisClosed = errors.New("store: analysis is closed")
+
+func (s *Store) openAnalysisUpdate(ctx context.Context, q string, args ...any) error {
+	res, err := s.db.ExecContext(ctx, q, args...)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrAnalysisClosed
+	}
+	return nil
 }
 
 // Usage is what a model call cost.
@@ -150,29 +166,29 @@ type Usage struct {
 }
 
 // FinishAnalysis stores the validated response and closes the analysis as done.
+// It returns ErrAnalysisClosed if the analysis was already closed meanwhile.
 func (s *Store) FinishAnalysis(ctx context.Context, userID, id string, response []byte, u Usage, now time.Time) error {
-	_, err := s.db.ExecContext(ctx,
+	return s.openAnalysisUpdate(ctx,
 		`UPDATE analyses SET status = 'done', response_json = ?, model = ?, prompt_tokens = ?, completion_tokens = ?, cost_usd = ?,
 		        error_code = NULL, error_message = NULL, finished_at = ?
-		  WHERE user_id = ? AND id = ?`,
+		  WHERE user_id = ? AND id = ? AND status IN ('queued','running')`,
 		string(response), u.Model, u.PromptTokens, u.CompletionTokens, u.CostUSD, FormatTime(now), userID, id)
-	return err
 }
 
 // FailAnalysis closes the analysis as failed with a code and a fixed message.
+// It returns ErrAnalysisClosed if the analysis was already closed.
 func (s *Store) FailAnalysis(ctx context.Context, userID, id, code, message string, u *Usage, now time.Time) error {
 	if u == nil {
-		_, err := s.db.ExecContext(ctx,
-			`UPDATE analyses SET status = 'failed', error_code = ?, error_message = ?, finished_at = ? WHERE user_id = ? AND id = ?`,
+		return s.openAnalysisUpdate(ctx,
+			`UPDATE analyses SET status = 'failed', error_code = ?, error_message = ?, finished_at = ?
+			  WHERE user_id = ? AND id = ? AND status IN ('queued','running')`,
 			code, message, FormatTime(now), userID, id)
-		return err
 	}
-	_, err := s.db.ExecContext(ctx,
+	return s.openAnalysisUpdate(ctx,
 		`UPDATE analyses SET status = 'failed', error_code = ?, error_message = ?, finished_at = ?,
 		        prompt_tokens = ?, completion_tokens = ?, cost_usd = ?
-		  WHERE user_id = ? AND id = ?`,
+		  WHERE user_id = ? AND id = ? AND status IN ('queued','running')`,
 		code, message, FormatTime(now), u.PromptTokens, u.CompletionTokens, u.CostUSD, userID, id)
-	return err
 }
 
 // pendingStatus is what a new or retried analysis becomes given the user's

@@ -135,7 +135,7 @@ func TestRetryInAndPermanent(t *testing.T) {
 	_ = st.EnqueueJob(context.Background(), "A", "session", "perm", clk.Now())
 	_ = st.EnqueueJob(context.Background(), "B", "session", "rl", clk.Now())
 	eventually(t, "perm failed at attempt 1", func() bool { s, a := jobStatus(t, st, "perm"); return s == "failed" && a == 1 })
-	eventually(t, "rl queued", func() bool { s, _ := jobStatus(t, st, "rl"); return s == "queued" })
+	eventually(t, "rl re-queued after its first attempt", func() bool { s, a := jobStatus(t, st, "rl"); return s == "queued" && a == 1 })
 	j, _ := st.JobByRef(context.Background(), "rl")
 	if want := clk.Now().Add(7 * time.Minute); !j.RunAfter.Equal(want) {
 		t.Fatalf("run_after = %v, want %v", j.RunAfter, want)
@@ -295,5 +295,33 @@ func TestOnGiveUpRunsOnlyWhenTheJobEndsForGood(t *testing.T) {
 	defer mu.Unlock()
 	if !gave["perm"] || !gave["panic"] || gave["ok"] || gave["retry"] {
 		t.Fatalf("gave up: %v", gave)
+	}
+}
+
+func TestRecoveryLeavesALiveJobAlone(t *testing.T) {
+	st, clk := setup(t)
+	ctx := context.Background()
+	_ = st.EnqueueJob(ctx, "A", "session", "slow", clk.Now())
+	var calls atomic.Int32
+	entered, release := make(chan struct{}), make(chan struct{})
+	r := &Runner{Store: st, Workers: 2, Now: clk.Now, Handle: func(ctx context.Context, j store.Job) error {
+		calls.Add(1)
+		entered <- struct{}{}
+		<-release
+		return nil
+	}}
+	start(t, r)
+	<-entered
+	// the machine slept: the wall clock is far past StuckAfter while the call is still alive
+	clk.Add(time.Hour)
+	r.recover(ctx)
+	time.Sleep(50 * time.Millisecond)
+	if s, _ := jobStatus(t, st, "slow"); s != "running" || calls.Load() != 1 {
+		t.Fatalf("status=%s calls=%d: a live job must not be recovered or run twice", s, calls.Load())
+	}
+	close(release)
+	eventually(t, "done", func() bool { s, _ := jobStatus(t, st, "slow"); return s == "done" })
+	if calls.Load() != 1 {
+		t.Fatalf("calls=%d", calls.Load())
 	}
 }

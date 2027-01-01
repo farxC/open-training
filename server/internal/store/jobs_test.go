@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -36,7 +37,7 @@ func TestClaimOrderPriorityAndOnePerUser(t *testing.T) {
 	if j3, _ := s.ClaimJob(ctx, now); j3 != nil {
 		t.Fatalf("3: nada deveria estar pronto, veio %+v", j3)
 	}
-	must(s.FinishJob(ctx, j1.ID, now))
+	must(s.FinishJob(ctx, *j1, now))
 	j4, _ := s.ClaimJob(ctx, now)
 	if j4 == nil || j4.RefID != "a-explain" {
 		t.Fatalf("4: %+v", j4)
@@ -49,7 +50,7 @@ func TestRetryReleaseFailAndRunAfter(t *testing.T) {
 	t0 := time.Date(2026, 12, 31, 10, 0, 0, 0, time.UTC)
 	_ = s.EnqueueJob(ctx, "A", "session", "x", t0)
 	j, _ := s.ClaimJob(ctx, t0)
-	if err := s.RetryJob(ctx, j.ID, t0.Add(30*time.Second), "openrouter_unavailable", t0); err != nil {
+	if err := s.RetryJob(ctx, *j, t0.Add(30*time.Second), "openrouter_unavailable", t0); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.ClaimJob(ctx, t0.Add(29*time.Second)); got != nil {
@@ -60,14 +61,14 @@ func TestRetryReleaseFailAndRunAfter(t *testing.T) {
 		t.Fatalf("%+v", j)
 	}
 	// shutdown: the interrupted run does not count
-	if err := s.ReleaseJob(ctx, j.ID, t0.Add(31*time.Second)); err != nil {
+	if err := s.ReleaseJob(ctx, *j, t0.Add(31*time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	j, _ = s.ClaimJob(ctx, t0.Add(31*time.Second))
 	if j == nil || j.Attempts != 2 {
 		t.Fatalf("attempts = %+v", j)
 	}
-	if err := s.FailJob(ctx, j.ID, "ai_invalid_output", t0); err != nil {
+	if err := s.FailJob(ctx, *j, "ai_invalid_output", t0); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.ClaimJob(ctx, t0.Add(time.Hour)); got != nil {
@@ -125,5 +126,100 @@ func TestRecoverStuck(t *testing.T) {
 	var as, code string
 	if err := s.db.QueryRow(`SELECT status, error_code FROM analyses WHERE id = 'exhausted'`).Scan(&as, &code); err != nil || as != "failed" || code != "internal" {
 		t.Fatalf("analysis: %s %s %v", as, code, err)
+	}
+}
+
+func TestStaleClaimCannotOverwriteANewerRun(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 31, 10, 0, 0, 0, time.UTC)
+	_ = s.EnqueueJob(ctx, "A", "session", "x", t0)
+	j1, _ := s.ClaimJob(ctx, t0)
+	// the first run is slow (or the machine slept); recovery re-queues it and another worker claims it
+	if n, err := s.RecoverStuck(ctx, t0.Add(6*time.Minute), 5*time.Minute, 3); err != nil || n != 1 {
+		t.Fatalf("%d %v", n, err)
+	}
+	j2, _ := s.ClaimJob(ctx, t0.Add(6*time.Minute))
+	if j2 == nil || j2.Attempts != 2 {
+		t.Fatalf("%+v", j2)
+	}
+	now := t0.Add(7 * time.Minute)
+	for name, err := range map[string]error{
+		"finish":  s.FinishJob(ctx, *j1, now),
+		"retry":   s.RetryJob(ctx, *j1, now, "x", now),
+		"fail":    s.FailJob(ctx, *j1, "x", now),
+		"release": s.ReleaseJob(ctx, *j1, now),
+	} {
+		if !errors.Is(err, ErrLeaseLost) {
+			t.Fatalf("%s by the old run: %v", name, err)
+		}
+	}
+	if st, _ := s.JobByRef(ctx, "x"); st.Status != "running" || st.Attempts != 2 {
+		t.Fatalf("%+v", st)
+	}
+	if err := s.FinishJob(ctx, *j2, now); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := s.JobByRef(ctx, "x"); st.Status != "done" {
+		t.Fatalf("%+v", st)
+	}
+}
+
+func TestRecoverStuckSkipsJobsThisProcessIsRunning(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 31, 10, 0, 0, 0, time.UTC)
+	_ = s.EnqueueJob(ctx, "A", "session", "live", t0)
+	_ = s.EnqueueJob(ctx, "B", "session", "dead", t0)
+	a, _ := s.ClaimJob(ctx, t0)
+	b, _ := s.ClaimJob(ctx, t0)
+	live, dead := a, b
+	if a.RefID != "live" {
+		live, dead = b, a
+	}
+	n, err := s.RecoverStuck(ctx, t0.Add(time.Hour), 5*time.Minute, 3, live.ID)
+	if err != nil || n != 1 {
+		t.Fatalf("%d %v", n, err)
+	}
+	if st, _ := s.JobByRef(ctx, "live"); st.Status != "running" {
+		t.Fatalf("live job was touched: %+v", st)
+	}
+	if st, _ := s.JobByRef(ctx, dead.RefID); st.Status != "queued" {
+		t.Fatalf("%+v", st)
+	}
+	// even out of attempts, a live job is not failed and its analysis is not closed
+	if _, err := s.db.Exec(`UPDATE jobs SET attempts = 3 WHERE id = ?`, live.ID); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := s.RecoverStuck(ctx, t0.Add(time.Hour), 5*time.Minute, 3, live.ID); n != 0 {
+		t.Fatalf("n=%d", n)
+	}
+}
+
+func TestClosedAnalysisIgnoresLateWrites(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 31, 10, 0, 0, 0, time.UTC)
+	if _, err := s.db.Exec(`INSERT INTO users (id, created_at) VALUES ('C', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`INSERT INTO analyses (id, user_id, kind, session_uuid, status, error_code, stale, rules_version, created_at)
+	                        VALUES ('a1', 'C', 'session', 's', 'failed', 'internal', 0, 1, 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.FinishAnalysis(ctx, "C", "a1", []byte(`{}`), Usage{}, now); !errors.Is(err, ErrAnalysisClosed) {
+		t.Fatalf("finish: %v", err)
+	}
+	if err := s.FailAnalysis(ctx, "C", "a1", "x", "y", nil, now); !errors.Is(err, ErrAnalysisClosed) {
+		t.Fatalf("fail: %v", err)
+	}
+	if err := s.StartAnalysis(ctx, "C", "a1", []byte(`{}`), []byte(`{}`), "m"); !errors.Is(err, ErrAnalysisClosed) {
+		t.Fatalf("start: %v", err)
+	}
+	_ = s.SetAnalysisStatus(ctx, "C", "a1", "queued")
+	var st, code string
+	_ = s.db.QueryRow(`SELECT status, error_code FROM analyses WHERE id = 'a1'`).Scan(&st, &code)
+	if st != "failed" || code != "internal" {
+		t.Fatalf("a closed analysis changed: %s %s", st, code)
 	}
 }

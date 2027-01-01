@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -108,7 +109,16 @@ type Job struct {
 	RefID    string
 	Priority int
 	Attempts int // including the current run
+	// LockedAt is the claim time. Together with Attempts it is the lease token
+	// that FinishJob, RetryJob, FailJob and ReleaseJob check, so a run that was
+	// recovered and claimed again cannot overwrite the newer run.
+	LockedAt string
 }
+
+// ErrLeaseLost means the job is no longer running under the claim the caller
+// holds (it was recovered, re-claimed or already closed). The caller must drop
+// its result.
+var ErrLeaseLost = errors.New("store: job lease lost")
 
 // ClaimJob takes the next ready job: lowest priority number first, then the
 // oldest run_after. A user with a running job is skipped, so at most one job
@@ -136,49 +146,65 @@ func (s *Store) ClaimJob(ctx context.Context, now time.Time) (*Job, error) {
 			FormatTime(now), j.Attempts, FormatTime(now), j.ID); err != nil {
 			return err
 		}
+		j.LockedAt = FormatTime(now)
 		job = &j
 		return nil
 	})
 	return job, err
 }
 
-// FinishJob marks a job done.
-func (s *Store) FinishJob(ctx context.Context, id string, now time.Time) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET status = 'done', locked_at = NULL, last_error = NULL, updated_at = ? WHERE id = ?`, FormatTime(now), id)
-	return err
+// leased runs an update that only applies while j's claim is still current.
+func (s *Store) leased(ctx context.Context, j Job, set string, args ...any) error {
+	args = append(args, j.ID, j.LockedAt, j.Attempts)
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE jobs SET `+set+` WHERE id = ? AND status = 'running' AND locked_at = ? AND attempts = ?`, args...)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrLeaseLost
+	}
+	return nil
+}
+
+// FinishJob marks a job done. It returns ErrLeaseLost if the claim is stale.
+func (s *Store) FinishJob(ctx context.Context, j Job, now time.Time) error {
+	return s.leased(ctx, j, `status = 'done', locked_at = NULL, last_error = NULL, updated_at = ?`, FormatTime(now))
 }
 
 // RetryJob puts a job back in the queue to run at runAfter. lastError is a
 // short code, never provider text.
-func (s *Store) RetryJob(ctx context.Context, id string, runAfter time.Time, lastError string, now time.Time) error {
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE jobs SET status = 'queued', locked_at = NULL, run_after = ?, last_error = ?, updated_at = ? WHERE id = ?`,
-		FormatTime(runAfter), lastError, FormatTime(now), id)
-	return err
+func (s *Store) RetryJob(ctx context.Context, j Job, runAfter time.Time, lastError string, now time.Time) error {
+	return s.leased(ctx, j, `status = 'queued', locked_at = NULL, run_after = ?, last_error = ?, updated_at = ?`,
+		FormatTime(runAfter), lastError, FormatTime(now))
 }
 
 // FailJob marks a job as permanently failed.
-func (s *Store) FailJob(ctx context.Context, id, lastError string, now time.Time) error {
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE jobs SET status = 'failed', locked_at = NULL, last_error = ?, updated_at = ? WHERE id = ?`,
-		lastError, FormatTime(now), id)
-	return err
+func (s *Store) FailJob(ctx context.Context, j Job, lastError string, now time.Time) error {
+	return s.leased(ctx, j, `status = 'failed', locked_at = NULL, last_error = ?, updated_at = ?`, lastError, FormatTime(now))
 }
 
 // ReleaseJob returns a job interrupted by a shutdown to the queue without
 // counting the interrupted run as an attempt.
-func (s *Store) ReleaseJob(ctx context.Context, id string, now time.Time) error {
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE jobs SET status = 'queued', locked_at = NULL, attempts = MAX(attempts - 1, 0), run_after = ?, updated_at = ?
-		  WHERE id = ? AND status = 'running'`, FormatTime(now), FormatTime(now), id)
-	return err
+func (s *Store) ReleaseJob(ctx context.Context, j Job, now time.Time) error {
+	return s.leased(ctx, j, `status = 'queued', locked_at = NULL, attempts = MAX(attempts - 1, 0), run_after = ?, updated_at = ?`,
+		FormatTime(now), FormatTime(now))
 }
 
 // RecoverStuck re-queues jobs that have been "running" for longer than
 // olderThan (the process died). Jobs that already used maxAttempts fail
-// instead. It returns the number of jobs touched.
-func (s *Store) RecoverStuck(ctx context.Context, now time.Time, olderThan time.Duration, maxAttempts int) (int, error) {
+// instead. Jobs in skip (the ones this process is running right now) are never
+// touched: a live call that is merely slow, or that straddled a sleep of the
+// machine, must not run twice. It returns the number of jobs touched.
+func (s *Store) RecoverStuck(ctx context.Context, now time.Time, olderThan time.Duration, maxAttempts int, skip ...string) (int, error) {
 	cutoff := FormatTime(now.Add(-olderThan))
+	notSkipped, skipArgs := "", []any(nil)
+	if len(skip) > 0 {
+		notSkipped = " AND id NOT IN (?" + strings.Repeat(",?", len(skip)-1) + ")"
+		for _, id := range skip {
+			skipArgs = append(skipArgs, id)
+		}
+	}
 	var n int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		// An analysis whose job gives up here would otherwise wait forever.
@@ -186,20 +212,22 @@ func (s *Store) RecoverStuck(ctx context.Context, now time.Time, olderThan time.
 			`UPDATE analyses SET status = 'failed', error_code = 'internal', error_message = 'Erro interno ao analisar. Tente reanalisar.', finished_at = ?
 			  WHERE status IN ('queued','running') AND EXISTS (
 			        SELECT 1 FROM jobs j WHERE j.user_id = analyses.user_id AND j.ref_id = analyses.id
-			           AND j.status = 'running' AND j.locked_at < ? AND j.attempts >= ?)`,
-			FormatTime(now), cutoff, maxAttempts); err != nil {
+			           AND j.status = 'running' AND j.locked_at < ? AND j.attempts >= ?`+strings.ReplaceAll(notSkipped, "id", "j.id")+`)`,
+			append([]any{FormatTime(now), cutoff, maxAttempts}, skipArgs...)...); err != nil {
 			return err
 		}
 		res, err := tx.ExecContext(ctx,
 			`UPDATE jobs SET status = 'failed', locked_at = NULL, last_error = 'stuck', updated_at = ?
-			  WHERE status = 'running' AND locked_at < ? AND attempts >= ?`, FormatTime(now), cutoff, maxAttempts)
+			  WHERE status = 'running' AND locked_at < ? AND attempts >= ?`+notSkipped,
+			append([]any{FormatTime(now), cutoff, maxAttempts}, skipArgs...)...)
 		if err != nil {
 			return err
 		}
 		a, _ := res.RowsAffected()
 		res, err = tx.ExecContext(ctx,
 			`UPDATE jobs SET status = 'queued', locked_at = NULL, run_after = ?, last_error = 'recovered', updated_at = ?
-			  WHERE status = 'running' AND locked_at < ?`, FormatTime(now), FormatTime(now), cutoff)
+			  WHERE status = 'running' AND locked_at < ?`+notSkipped,
+			append([]any{FormatTime(now), FormatTime(now), cutoff}, skipArgs...)...)
 		if err != nil {
 			return err
 		}

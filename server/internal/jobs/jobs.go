@@ -79,6 +79,32 @@ type Runner struct {
 
 	wakes []chan struct{}
 	wg    sync.WaitGroup
+
+	mu      sync.Mutex
+	running map[string]struct{} // ids of the jobs this process is running
+}
+
+func (r *Runner) track(id string, on bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.running == nil {
+		r.running = map[string]struct{}{}
+	}
+	if on {
+		r.running[id] = struct{}{}
+	} else {
+		delete(r.running, id)
+	}
+}
+
+func (r *Runner) runningIDs() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ids := make([]string, 0, len(r.running))
+	for id := range r.running {
+		ids = append(ids, id)
+	}
+	return ids
 }
 
 // Wake tells idle workers to look for work now instead of at the next poll.
@@ -135,7 +161,7 @@ func (r *Runner) Start(ctx context.Context) {
 func (r *Runner) Wait() { r.wg.Wait() }
 
 func (r *Runner) recover(ctx context.Context) {
-	n, err := r.Store.RecoverStuck(ctx, r.Now(), StuckAfter, MaxAttempts)
+	n, err := r.Store.RecoverStuck(ctx, r.Now(), StuckAfter, MaxAttempts, r.runningIDs()...)
 	if err != nil && ctx.Err() == nil {
 		r.Log.Error("jobs: recover stuck", slog.String("error", err.Error()))
 	}
@@ -167,6 +193,8 @@ func (r *Runner) worker(ctx context.Context, wake <-chan struct{}) {
 }
 
 func (r *Runner) run(ctx context.Context, job store.Job) {
+	r.track(job.ID, true)
+	defer r.track(job.ID, false)
 	err := r.call(ctx, job)
 	// The store calls below use a context that survives the shutdown signal.
 	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
@@ -176,22 +204,24 @@ func (r *Runner) run(ctx context.Context, job store.Job) {
 	var retry *retryError
 	switch {
 	case err == nil:
-		r.check(r.Store.FinishJob(sctx, job.ID, now))
+		r.check(job, r.Store.FinishJob(sctx, job, now))
 	case ctx.Err() != nil:
 		// shutting down: hand the job back untouched
-		r.check(r.Store.ReleaseJob(sctx, job.ID, now))
+		r.check(job, r.Store.ReleaseJob(sctx, job, now))
 	case errors.As(err, &perm):
-		r.check(r.Store.FailJob(sctx, job.ID, short(err), now))
-		r.giveUp(sctx, job, err)
+		if r.check(job, r.Store.FailJob(sctx, job, short(err), now)) {
+			r.giveUp(sctx, job, err)
+		}
 	case job.Attempts >= MaxAttempts:
-		r.check(r.Store.FailJob(sctx, job.ID, short(err), now))
-		r.giveUp(sctx, job, err)
+		if r.check(job, r.Store.FailJob(sctx, job, short(err), now)) {
+			r.giveUp(sctx, job, err)
+		}
 	default:
 		wait := Backoff(job.Attempts)
 		if errors.As(err, &retry) && retry.after > 0 {
 			wait = retry.after
 		}
-		r.check(r.Store.RetryJob(sctx, job.ID, now.Add(wait), short(err), now))
+		r.check(job, r.Store.RetryJob(sctx, job, now.Add(wait), short(err), now))
 	}
 }
 
@@ -211,10 +241,19 @@ func (r *Runner) call(ctx context.Context, job store.Job) (err error) {
 	return r.Handle(ctx, job)
 }
 
-func (r *Runner) check(err error) {
-	if err != nil {
+// check logs a failed job update and reports whether the update applied. A
+// lost lease (the job was recovered and claimed again) is not an error of this
+// run: its result is dropped and the newer run owns the job.
+func (r *Runner) check(job store.Job, err error) bool {
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, store.ErrLeaseLost):
+		r.Log.Warn("jobs: lease lost, result dropped", slog.String("job", job.ID), slog.String("kind", job.Kind))
+	default:
 		r.Log.Error("jobs: update job", slog.String("error", err.Error()))
 	}
+	return false
 }
 
 func short(err error) string {
