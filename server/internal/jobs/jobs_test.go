@@ -325,3 +325,19 @@ func TestRecoveryLeavesALiveJobAlone(t *testing.T) {
 		t.Fatalf("calls=%d", calls.Load())
 	}
 }
+
+func TestQuotaLimiterPersistsAcrossInstances(t *testing.T) {
+	st, _ := setup(t)
+	now := time.Date(2026, 12, 31, 10, 0, 0, 0, time.UTC)
+	l := &QuotaLimiter{Store: st, PerHour: 2}
+	if !l.Allow("A", now) || !l.Allow("A", now) {
+		t.Fatal("as duas primeiras deveriam passar")
+	}
+	l2 := &QuotaLimiter{Store: st, PerHour: 2} // "restart": new limiter, same database
+	if l2.Allow("A", now.Add(time.Minute)) {
+		t.Fatal("o limite precisa sobreviver ao reinício")
+	}
+	if !l2.Allow("A", now.Add(time.Hour+time.Second)) {
+		t.Fatal("deveria liberar depois de 1 h")
+	}
+}

@@ -25,7 +25,7 @@ func (s *Store) UserExists(ctx context.Context, userID string) (bool, error) {
 // first. Tables with a foreign key to users also cascade, but DELETE /v1/me
 // removes everything explicitly in one transaction (design §6).
 var userScopedTables = []string{
-	"proposals", "analyses", "jobs", "checkins", "sets", "session_exercises",
+	"coach_quota", "proposals", "analyses", "jobs", "checkins", "sets", "session_exercises",
 	"sessions", "exercises", "splits", "openrouter_keys", "user_settings",
 	"pairing_codes", "devices",
 }

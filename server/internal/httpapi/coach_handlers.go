@@ -50,6 +50,12 @@ func (s *Server) fail(w http.ResponseWriter, what string, err error) {
 }
 
 func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	// A bootstrap is up to 25 MB of JSON and rewrites the whole history: it
+	// has its own, much lower limit than the 120 requests/min of other routes.
+	if ok, wait := s.bootLimit.allow(p.DeviceID, s.now()); !ok {
+		tooManyRequests(w, wait)
+		return
+	}
 	rc := http.NewResponseController(w)
 	_ = rc.SetReadDeadline(time.Now().Add(bootstrapDeadline)) // not supported by every ResponseWriter (tests)
 	var in ingest.Payload

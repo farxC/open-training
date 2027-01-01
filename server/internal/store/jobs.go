@@ -198,12 +198,17 @@ func (s *Store) ReleaseJob(ctx context.Context, j Job, now time.Time) error {
 // machine, must not run twice. It returns the number of jobs touched.
 func (s *Store) RecoverStuck(ctx context.Context, now time.Time, olderThan time.Duration, maxAttempts int, skip ...string) (int, error) {
 	cutoff := FormatTime(now.Add(-olderThan))
-	notSkipped, skipArgs := "", []any(nil)
-	if len(skip) > 0 {
-		notSkipped = " AND id NOT IN (?" + strings.Repeat(",?", len(skip)-1) + ")"
-		for _, id := range skip {
-			skipArgs = append(skipArgs, id)
+	skipArgs := []any(nil)
+	for _, id := range skip {
+		skipArgs = append(skipArgs, id)
+	}
+	// notSkipped(col) is the clause that leaves the running jobs alone; col is
+	// the job id column as named in the statement that uses it.
+	notSkipped := func(col string) string {
+		if len(skip) == 0 {
+			return ""
 		}
+		return " AND " + col + " NOT IN (?" + strings.Repeat(",?", len(skip)-1) + ")"
 	}
 	var n int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
@@ -212,13 +217,13 @@ func (s *Store) RecoverStuck(ctx context.Context, now time.Time, olderThan time.
 			`UPDATE analyses SET status = 'failed', error_code = 'internal', error_message = 'Erro interno ao analisar. Tente reanalisar.', finished_at = ?
 			  WHERE status IN ('queued','running') AND EXISTS (
 			        SELECT 1 FROM jobs j WHERE j.user_id = analyses.user_id AND j.ref_id = analyses.id
-			           AND j.status = 'running' AND j.locked_at < ? AND j.attempts >= ?`+strings.ReplaceAll(notSkipped, "id", "j.id")+`)`,
+			           AND j.status = 'running' AND j.locked_at < ? AND j.attempts >= ?`+notSkipped("j.id")+`)`,
 			append([]any{FormatTime(now), cutoff, maxAttempts}, skipArgs...)...); err != nil {
 			return err
 		}
 		res, err := tx.ExecContext(ctx,
 			`UPDATE jobs SET status = 'failed', locked_at = NULL, last_error = 'stuck', updated_at = ?
-			  WHERE status = 'running' AND locked_at < ? AND attempts >= ?`+notSkipped,
+			  WHERE status = 'running' AND locked_at < ? AND attempts >= ?`+notSkipped("id"),
 			append([]any{FormatTime(now), cutoff, maxAttempts}, skipArgs...)...)
 		if err != nil {
 			return err
@@ -226,7 +231,7 @@ func (s *Store) RecoverStuck(ctx context.Context, now time.Time, olderThan time.
 		a, _ := res.RowsAffected()
 		res, err = tx.ExecContext(ctx,
 			`UPDATE jobs SET status = 'queued', locked_at = NULL, run_after = ?, last_error = 'recovered', updated_at = ?
-			  WHERE status = 'running' AND locked_at < ?`+notSkipped,
+			  WHERE status = 'running' AND locked_at < ?`+notSkipped("id"),
 			append([]any{FormatTime(now), FormatTime(now), cutoff}, skipArgs...)...)
 		if err != nil {
 			return err

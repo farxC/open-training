@@ -123,8 +123,10 @@ func ValidateSession(content string, f Facts) (SessionAnalysis, []string) {
 			if t.WeightKg != nil {
 				if *t.WeightKg < 0 {
 					c.add("exercício %s: nextTarget.weightKg não pode ser negativo", e.ExerciseUUID)
-				} else if ref := f.LastTop[e.ExerciseUUID]; ref > 0 && !f.Assisted[e.ExerciseUUID] && (*t.WeightKg < 0.5*ref || *t.WeightKg > 1.1*ref) {
-					c.add("exercício %s: nextTarget.weightKg deve ficar entre 50%% e 110%% da última carga de topo (%.1f kg)", e.ExerciseUUID, ref)
+				} else if ref := f.LastTop[e.ExerciseUUID]; ref > 0 && !f.Assisted[e.ExerciseUUID] && (*t.WeightKg < 0.5*ref || *t.WeightKg > max(1.1*ref, ref+2.5)) {
+					// +2.5 kg is the smallest plate step: with light loads 110% alone
+					// would reject the smallest real increase (10 → 12.5 kg).
+					c.add("exercício %s: nextTarget.weightKg deve ficar entre 50%% e 110%% (ou +2,5 kg) da última carga de topo (%.1f kg)", e.ExerciseUUID, ref)
 				}
 			}
 		}

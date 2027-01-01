@@ -410,7 +410,7 @@ stateDiagram-v2
   5. valida com o JSON Schema e as regras da §13;
   6. salva a análise e as propostas.
 - Timeout de 90 s por chamada ao OpenRouter. No máximo 1 job por usuário ao mesmo tempo.
-- **Rate limit (por aparelho, em memória):** 120 req/min no geral; 30 análises por hora por usuário.
+- **Rate limit:** 120 req/min por aparelho (em memória); `POST /v1/sync/bootstrap` tem limite próprio de 6 por hora por aparelho (em memória); 30 análises por hora por usuário, em janela deslizante guardada no banco (`coach_quota`, migração 0002), então um reinício não zera.
 
 ## 11. Contexto e prompt (`internal/coach/context.go`, `prompts/`)
 **Contexto (JSON, alvo ≤ 12 mil tokens estimados; corta do mais antigo para o mais novo):**

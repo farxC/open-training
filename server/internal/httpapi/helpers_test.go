@@ -61,7 +61,7 @@ func newEnv(t *testing.T, mods ...func(*Options)) *testEnv {
 	o := Options{
 		Store: st, Auth: svc, Logger: slog.New(slog.NewJSONHandler(logs, nil)),
 		CORSOrigins: []string{"http://localhost:8081"}, MaxBodyBytes: 4 << 10,
-		Version: "test", RulesVersion: 1, Now: clock.Now,
+		Version: "test", RulesVersion: 1, Now: clock.Now, BootstrapPerHour: 1000, // validation tests post many bootstraps
 	}
 	for _, m := range mods {
 		m(&o)

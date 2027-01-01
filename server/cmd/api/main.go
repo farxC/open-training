@@ -78,7 +78,7 @@ func run() error {
 	}
 
 	service := &coach.Service{
-		Store: st, Vault: vault, LLM: provider, Limiter: jobs.NewUserLimiter(coach.AnalysesPerHour), Log: log,
+		Store: st, Vault: vault, LLM: provider, Limiter: &jobs.QuotaLimiter{Store: st, PerHour: coach.AnalysesPerHour, Log: log}, Log: log,
 	}
 	runner := &jobs.Runner{Store: st, Handle: service.Handle, OnGiveUp: service.GiveUp, Workers: cfg.Workers, Log: log}
 	runCtx, cancelRun := context.WithCancel(ctx)
@@ -154,6 +154,9 @@ func purgeLoop(ctx context.Context, st *store.Store, log *slog.Logger) {
 	for {
 		if err := st.PurgePairingCodes(ctx, time.Now().Add(-24*time.Hour)); err != nil && ctx.Err() == nil {
 			log.Warn("purge pairing codes", slog.String("error", err.Error()))
+		}
+		if err := st.PurgeQuota(ctx, time.Now()); err != nil && ctx.Err() == nil {
+			log.Warn("purge coach quota", slog.String("error", err.Error()))
 		}
 		select {
 		case <-ctx.Done():

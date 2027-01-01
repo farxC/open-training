@@ -1,15 +1,18 @@
 package jobs
 
 import (
+	"context"
+	"log/slog"
 	"sync"
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"github.com/farxC/open-training/server/internal/store"
 )
 
-// UserLimiter caps how many analyses one user can trigger per hour. It lives
-// in memory, so a restart resets it (accepted: the cap protects the user's
-// OpenRouter credit from a client bug, it is not a security boundary).
+// UserLimiter is the in-memory hourly cap (a restart resets it). The server
+// uses QuotaLimiter, which persists the window; this one stays for tests.
 type UserLimiter struct {
 	mu      sync.Mutex
 	perHour int
@@ -44,4 +47,26 @@ func (l *UserLimiter) Allow(userID string, now time.Time) bool {
 	}
 	e.seen = now
 	return e.lim.AllowN(now, 1)
+}
+
+// QuotaLimiter is the persisted counterpart of UserLimiter: the same
+// per-user hourly cap, kept in the database so a restart does not reset it.
+type QuotaLimiter struct {
+	Store   *store.Store
+	PerHour int
+	Log     *slog.Logger
+}
+
+// Allow consumes one slot for the user at now. A database error lets the call
+// through (and is logged): the cap protects the user's credit from a client
+// bug, and a broken database fails the job on its own a moment later.
+func (l *QuotaLimiter) Allow(userID string, now time.Time) bool {
+	ok, err := l.Store.ConsumeQuota(context.Background(), userID, now, l.PerHour)
+	if err != nil {
+		if l.Log != nil {
+			l.Log.Warn("coach quota", slog.String("error", err.Error()))
+		}
+		return true
+	}
+	return ok
 }

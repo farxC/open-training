@@ -48,12 +48,18 @@ const (
 	AnalysesPerHour = 30
 )
 
+// Limiter caps the model calls per user per hour (jobs.QuotaLimiter in the
+// server, jobs.UserLimiter in tests).
+type Limiter interface {
+	Allow(userID string, now time.Time) bool
+}
+
 // Service runs analyze_session and explain_exercise jobs.
 type Service struct {
 	Store   *store.Store
 	Vault   *keyvault.Vault
 	LLM     llm.Provider
-	Limiter *jobs.UserLimiter
+	Limiter Limiter
 	Log     *slog.Logger
 	Now     func() time.Time
 }

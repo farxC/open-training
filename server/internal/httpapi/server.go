@@ -26,6 +26,7 @@ type Options struct {
 	MaxBodyBytes      int64
 	MaxBootstrapBytes int64 // limit of POST /v1/sync/bootstrap (default 25 MB)
 	RateLimitPerMin   int   // per device (or per IP when unauthenticated); default 120
+	BootstrapPerHour  int   // POST /v1/sync/bootstrap per device, on top of RateLimitPerMin; default 6
 	Version           string
 	RulesVersion      int
 	Now               func() time.Time
@@ -54,6 +55,7 @@ type Server struct {
 	now          func() time.Time
 	devLimit     *keyedLimiter
 	ipLimit      *keyedLimiter
+	bootLimit    *keyedLimiter
 	vault        *keyvault.Vault
 	llm          llm.Provider
 	waker        Waker
@@ -70,6 +72,9 @@ func New(o Options) *Server {
 	if o.RateLimitPerMin <= 0 {
 		o.RateLimitPerMin = 120
 	}
+	if o.BootstrapPerHour <= 0 {
+		o.BootstrapPerHour = 6
+	}
 	if o.MaxBodyBytes <= 0 {
 		o.MaxBodyBytes = 2 << 20
 	}
@@ -84,8 +89,9 @@ func New(o Options) *Server {
 		corsOrigins: o.CORSOrigins, proxies: o.TrustedProxies, maxBody: o.MaxBodyBytes, maxBootstrap: o.MaxBootstrapBytes,
 		version: o.Version, rulesVersion: o.RulesVersion, now: o.Now,
 		vault: o.Vault, llm: o.LLM, waker: o.Waker,
-		devLimit: newKeyedLimiter(o.RateLimitPerMin),
-		ipLimit:  newKeyedLimiter(o.RateLimitPerMin),
+		devLimit:  newKeyedLimiter(o.RateLimitPerMin),
+		ipLimit:   newKeyedLimiter(o.RateLimitPerMin),
+		bootLimit: newKeyedLimiterPer(o.BootstrapPerHour, time.Hour),
 	}
 }
 

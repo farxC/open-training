@@ -629,3 +629,32 @@ func TestPostSessionRefusesUnknownCheckinFields(t *testing.T) {
 	// the session itself stays lenient (app export types grow)
 	expect(t, e.do("POST", "/v1/sessions", a.Token, strings.Replace(sessionBody("s-d3c", "2026-12-30", "musculacao", 80, 6, 2, ""), `"modality"`, `"fitImport":{"x":1},"modality"`, 1)), 202, "")
 }
+
+// The bootstrap re-sends the whole history (up to 25 MB): it has its own,
+// much lower hourly limit per device (F2 review S1).
+func TestBootstrapHasItsOwnHourlyLimit(t *testing.T) {
+	e := newEnv(t, big, func(o *Options) { o.BootstrapPerHour = 3 })
+	a := e.pairNew("A")
+	b := e.pairNew("B")
+	for i := 0; i < 3; i++ {
+		expect(t, e.do("POST", "/v1/sync/bootstrap", a.Token, fixture(t)), 200, "")
+	}
+	rec := e.do("POST", "/v1/sync/bootstrap", a.Token, fixture(t))
+	expect(t, rec, 429, "rate_limited")
+	var body struct {
+		Error struct {
+			RetryAfterSec *int `json:"retryAfterSec"`
+		} `json:"error"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &body)
+	if body.Error.RetryAfterSec == nil || *body.Error.RetryAfterSec <= 0 {
+		t.Fatalf("faltou retryAfterSec: %s", rec.Body.String())
+	}
+	// other routes of the same device keep working; another device has its own budget
+	expect(t, e.do("GET", "/v1/devices", a.Token, ""), 200, "")
+	expect(t, e.do("POST", "/v1/sync/bootstrap", b.Token, fixture(t)), 200, "")
+	// one slot comes back every 20 minutes
+	e.clock.Advance(21 * time.Minute)
+	expect(t, e.do("POST", "/v1/sync/bootstrap", a.Token, fixture(t)), 200, "")
+	expect(t, e.do("POST", "/v1/sync/bootstrap", a.Token, fixture(t)), 429, "rate_limited")
+}

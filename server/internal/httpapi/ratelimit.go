@@ -13,6 +13,7 @@ type keyedLimiter struct {
 	mu        sync.Mutex
 	limit     rate.Limit
 	burst     int
+	idle      time.Duration // how long an untouched bucket is kept (it must outlast a full refill)
 	m         map[string]*limiterEntry
 	lastSweep time.Time
 }
@@ -23,9 +24,15 @@ type limiterEntry struct {
 }
 
 func newKeyedLimiter(perMinute int) *keyedLimiter {
+	return newKeyedLimiterPer(perMinute, time.Minute)
+}
+
+// newKeyedLimiterPer allows n requests per window, with a burst of n.
+func newKeyedLimiterPer(n int, window time.Duration) *keyedLimiter {
 	return &keyedLimiter{
-		limit: rate.Limit(float64(perMinute) / 60),
-		burst: perMinute,
+		limit: rate.Limit(float64(n) / window.Seconds()),
+		burst: n,
+		idle:  max(10*time.Minute, window),
 		m:     map[string]*limiterEntry{},
 	}
 }
@@ -36,7 +43,7 @@ func (k *keyedLimiter) allow(key string, now time.Time) (bool, time.Duration) {
 	defer k.mu.Unlock()
 	if now.Sub(k.lastSweep) > 5*time.Minute {
 		for key, e := range k.m {
-			if now.Sub(e.seen) > 10*time.Minute {
+			if now.Sub(e.seen) > k.idle {
 				delete(k.m, key)
 			}
 		}

@@ -86,7 +86,7 @@ func TestMigrationsAreIdempotent(t *testing.T) {
 	var users, migrations int
 	s2.db.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&users)
 	s2.db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&migrations)
-	if users != 1 || migrations != 1 {
+	if users != 1 || migrations != embeddedMigrations(t) {
 		t.Fatalf("users=%d migrations=%d", users, migrations)
 	}
 }
@@ -173,8 +173,8 @@ func TestConcurrentOpenOnFreshDatabase(t *testing.T) {
 	}
 	defer s.Close()
 	var n int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil || n != 1 {
-		t.Fatalf("schema_migrations = %d (%v), esperado 1", n, err)
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil || n != embeddedMigrations(t) {
+		t.Fatalf("schema_migrations = %d (%v), esperado %d", n, err, embeddedMigrations(t))
 	}
 }
 
@@ -277,4 +277,15 @@ func TestNewIDIsUUIDv4(t *testing.T) {
 	if len(id) != 36 || id[14] != '4' || id == NewID() {
 		t.Fatalf("id inesperado: %s", id)
 	}
+}
+
+// embeddedMigrations is how many migration files ship in the binary, so the
+// idempotence tests do not break each time a migration is added.
+func embeddedMigrations(t *testing.T) int {
+	t.Helper()
+	entries, err := migrationFS.ReadDir("migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(entries)
 }

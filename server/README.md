@@ -48,7 +48,7 @@ Environment:
 - `OT_MASTER_KEY` encrypts the users' OpenRouter keys (AES-256-GCM, the user id is bound as AAD). `OT_MASTER_KEY_PREVIOUS`
   holds the old key during a rotation: run `otctl rotate-key` (idempotent, can be resumed) and then drop the old one.
   A key that cannot be read makes its analyses `needs_key` (the person saves the key again).
-- `OT_WORKERS` (default 2): job workers. One job per user runs at a time; at most 30 model calls per user per hour (in memory, resets on restart; analyses waiting for a key or model and retries of a transient failure do not count). A job that is still running in this process is never recovered, so a slow call (or a laptop that slept) is not run twice; each job update carries the claim time and is dropped if another run took the job over.
+- `OT_WORKERS` (default 2): job workers. One job per user runs at a time; at most 30 model calls per user per hour (a sliding window kept in the database, so a restart does not reset it; analyses waiting for a key or model and retries of a transient failure do not count). A job that is still running in this process is never recovered, so a slow call (or a laptop that slept) is not run twice; each job update carries the claim time and is dropped if another run took the job over.
 - `OT_OPENROUTER_ALLOW_DATA_COLLECTION=1`: by default every call sends `provider.data_collection:"deny"`, so OpenRouter only routes
   to providers that do not store prompts; with it set, the flag is omitted. Some models are unavailable under `deny`.
 - `OT_LLM_FAKE=1`: no network at all. Answers come from a built-in generator that follows the same rules as the validator, marked as simulated.

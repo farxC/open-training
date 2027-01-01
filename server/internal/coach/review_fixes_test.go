@@ -84,3 +84,22 @@ func TestHourlyCapIgnoresWaitingAndRetries(t *testing.T) {
 		t.Fatalf("%v %+v", err, e2.get(id2))
 	}
 }
+
+// R1 of the F3 recheck: with light loads 110% alone would reject the smallest
+// real increase, so the ceiling is max(110%, +2.5 kg).
+func TestWeightBandAllowsTheSmallestPlateStepOnLightLoads(t *testing.T) {
+	f := facts(t, detect.StateStalled, 10)
+	if _, errs := ValidateSession(validSession(exUUID, "estagnado", 12.5), f); len(errs) != 0 {
+		t.Fatalf("10 → 12,5 kg deve passar: %v", errs)
+	}
+	if _, errs := ValidateSession(validSession(exUUID, "estagnado", 13), f); !has(errs, "50%") {
+		t.Fatalf("10 → 13 kg passa do degrau de 2,5 kg: %v", errs)
+	}
+	f2 := facts(t, detect.StateStalled, 100)
+	if _, errs := ValidateSession(validSession(exUUID, "estagnado", 110), f2); len(errs) != 0 {
+		t.Fatalf("100 → 110 kg deve passar: %v", errs)
+	}
+	if _, errs := ValidateSession(validSession(exUUID, "estagnado", 111), f2); !has(errs, "50%") {
+		t.Fatalf("100 → 111 kg deve falhar: %v", errs)
+	}
+}
