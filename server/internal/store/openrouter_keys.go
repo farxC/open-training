@@ -81,12 +81,13 @@ func (s *Store) SetKeyStatus(ctx context.Context, userID, status string, now tim
 	return err
 }
 
-// KeysToRotate lists the rows sealed with a version other than current, in
-// pages so a rotation can resume.
-func (s *Store) KeysToRotate(ctx context.Context, current int64, limit int) ([]KeyRow, error) {
+// KeysToRotate lists the rows sealed with a version other than current whose
+// user_id is greater than after, in user_id order. Paging by that cursor lets
+// a rotation walk past rows that cannot be opened.
+func (s *Store) KeysToRotate(ctx context.Context, current int64, after string, limit int) ([]KeyRow, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT user_id, ciphertext, nonce, key_version, last4 FROM openrouter_keys
-		  WHERE key_version <> ? ORDER BY user_id LIMIT ?`, current, limit)
+		  WHERE key_version <> ? AND user_id > ? ORDER BY user_id LIMIT ?`, current, after, limit)
 	if err != nil {
 		return nil, err
 	}

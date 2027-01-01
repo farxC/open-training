@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -36,7 +37,7 @@ func TestKeyCrudAndRotationHelpers(t *testing.T) {
 		t.Fatalf("%+v", k)
 	}
 
-	rows, err := s.KeysToRotate(ctx, 9, 10)
+	rows, err := s.KeysToRotate(ctx, 9, "", 10)
 	if err != nil || len(rows) != 1 || rows[0].UserID != "a" {
 		t.Fatalf("%+v %v", rows, err)
 	}
@@ -47,7 +48,7 @@ func TestKeyCrudAndRotationHelpers(t *testing.T) {
 	if ok, err := s.ReplaceKeyCiphertext(ctx, "a", 7, []byte{9}, []byte{8}, 9); err != nil || !ok {
 		t.Fatalf("%v %v", ok, err)
 	}
-	if rows, _ = s.KeysToRotate(ctx, 9, 10); len(rows) != 0 {
+	if rows, _ = s.KeysToRotate(ctx, 9, "", 10); len(rows) != 0 {
 		t.Fatalf("%+v", rows)
 	}
 
@@ -56,5 +57,37 @@ func TestKeyCrudAndRotationHelpers(t *testing.T) {
 	}
 	if ok, _ := s.DeleteKey(ctx, "a"); ok {
 		t.Fatal("deleted twice")
+	}
+}
+
+func TestKeysToRotateWalksPastRowsItCannotOpen(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 31, 10, 0, 0, 0, time.UTC)
+	for _, u := range []string{"a", "b", "c", "d", "e"} {
+		if _, err := s.db.Exec(`INSERT INTO users (id, created_at) VALUES (?, ?)`, u, FormatTime(now)); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.PutKey(ctx, u, []byte{1}, []byte{2}, 1, "wxyz", "ok", now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got []string
+	cursor := ""
+	for {
+		rows, err := s.KeysToRotate(ctx, 2, cursor, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) == 0 {
+			break
+		}
+		for _, r := range rows {
+			got = append(got, r.UserID)
+			cursor = r.UserID
+		}
+	}
+	if strings.Join(got, "") != "abcde" {
+		t.Fatalf("%v", got)
 	}
 }

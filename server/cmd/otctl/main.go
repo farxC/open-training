@@ -230,19 +230,17 @@ func cmdRotateKey(ctx context.Context, args []string, getenv func(string) string
 	defer st.Close()
 
 	var rotated, skipped, failed int
-	seen := map[string]bool{}
+	cursor := ""
 	for {
-		rows, err := st.KeysToRotate(ctx, box.CurrentVersion(), 100)
+		rows, err := st.KeysToRotate(ctx, box.CurrentVersion(), cursor, 100)
 		if err != nil {
 			return err
 		}
-		progress := false
+		if len(rows) == 0 {
+			break
+		}
 		for _, r := range rows {
-			if seen[r.UserID] {
-				continue
-			}
-			seen[r.UserID] = true
-			progress = true
+			cursor = r.UserID
 			plain, err := box.Open(r.UserID, r.Ciphertext, r.Nonce, r.KeyVersion)
 			if err != nil {
 				failed++
@@ -262,9 +260,6 @@ func cmdRotateKey(ctx context.Context, args []string, getenv func(string) string
 			} else {
 				skipped++
 			}
-		}
-		if !progress {
-			break
 		}
 	}
 	fmt.Fprintf(out, "Chaves recifradas: %d, ignoradas (mudaram durante a rotação): %d, com erro: %d.\n", rotated, skipped, failed)

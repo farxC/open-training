@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -211,5 +212,57 @@ func TestRotateKey(t *testing.T) {
 		if err != nil || string(pt) != "sk-or-"+u {
 			t.Fatalf("%s: %q %v", u, pt, err)
 		}
+	}
+}
+
+func TestRotateKeyWalksPastManyUnreadableKeys(t *testing.T) {
+	ctx := context.Background()
+	db := filepath.Join(t.TempDir(), "r.db")
+	st, err := store.Open(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldKey, lostKey, newKey := bytes.Repeat([]byte{1}, 32), bytes.Repeat([]byte{3}, 32), bytes.Repeat([]byte{2}, 32)
+	enc := func(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
+	oldBox, _ := secrets.New(oldKey, nil)
+	lostBox, _ := secrets.New(lostKey, nil)
+	svc := auth.NewService(st, fixedNow)
+	var good string
+	for i := 0; i < 103; i++ {
+		code, _, err := svc.CreateCode(ctx, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := svc.Pair(ctx, fmt.Sprintf("10.0.%d.%d", i/200, i%200+1), code, "Celular", "android")
+		if err != nil {
+			t.Fatal(err)
+		}
+		box := lostBox // sealed with a key nobody has any more
+		if i == 102 {
+			box, good = oldBox, res.UserID
+		}
+		ct, nonce, v, _ := box.Seal(res.UserID, []byte("sk-or-"+res.UserID))
+		if err := st.PutKey(ctx, res.UserID, ct, nonce, v, "abcd", "ok", fixedNow()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st.Close()
+	env := map[string]string{"OT_MASTER_KEY": enc(newKey), "OT_MASTER_KEY_PREVIOUS": enc(oldKey)}
+	var out, errb bytes.Buffer
+	c := run([]string{"rotate-key", "--db", db}, func(k string) string { return env[k] }, fixedNow, &out, &errb)
+	o := out.String() + errb.String()
+	// 103 rows, 102 unreadable: every readable one is rotated, whatever its position
+	if c == 0 || !strings.Contains(o, "recifradas: 1") || !strings.Contains(o, "com erro: 102") {
+		t.Fatalf("%d %s", c, o[len(o)-200:])
+	}
+	st, _ = store.Open(ctx, db)
+	defer st.Close()
+	newBox, _ := secrets.New(newKey, nil)
+	row, err := st.GetKey(ctx, good)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pt, err := newBox.Open(good, row.Ciphertext, row.Nonce, row.KeyVersion); err != nil || string(pt) != "sk-or-"+good {
+		t.Fatalf("%q %v", pt, err)
 	}
 }
