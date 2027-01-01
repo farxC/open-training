@@ -3,6 +3,7 @@ import { api, apiRequest } from "./client";
 import { clearConnection, saveConnection } from "./connection";
 import { enqueueBootstrap, flushOutbox } from "./outbox";
 import { clearCoachCache, clearOutbox, deleteMeta } from "../db/queries";
+import type { CoachProposal } from "../coach/proposalTypes";
 import type {
   AnalysesList,
   Analysis,
@@ -58,6 +59,14 @@ export const coach = {
     );
     return res.analyses[0] ?? null;
   },
+  proposeSwap: (input: { exerciseUuid: string; splitUuid: string; unitOrdinal: number; reason?: string }) =>
+    api.post<{ analysisId: string; status: string }>("/v1/coach/propose-swap", input),
+  proposeSplit: (input: { replaceSplitUuid?: string | null; reason?: string; keepExerciseUuids?: string[] }) =>
+    api.post<{ analysisId: string; status: string }>("/v1/coach/propose-split", input),
+  /** One analysis with its response, proposals and usage. */
+  analysis: (id: string) => api.get<Analysis>(`/v1/analyses/${encodeURIComponent(id)}`),
+  pendingProposals: async (): Promise<CoachProposal[]> =>
+    (await api.get<{ proposals: CoachProposal[] }>("/v1/proposals?status=pending")).proposals,
   analysisContext: (id: string) => api.get<unknown>(`/v1/analyses/${encodeURIComponent(id)}/context`),
 };
 

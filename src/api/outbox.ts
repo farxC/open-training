@@ -42,18 +42,43 @@ function tierOf(kind: OutboxKind): number {
   switch (kind) {
     case "bootstrap":
       return 0;
+    case "decision":
+      return 1; // before the routine PUT, which would expire the proposal it decides
     case "catalog":
     case "routine":
-      return 1;
-    case "session":
       return 2;
-    default:
+    case "session":
       return 3;
+    default:
+      return 4;
   }
 }
 
 export function enqueueBootstrap(now: Date = new Date()): void {
   upsertOutbox("bootstrap", ALL, "{}", now.toISOString());
+}
+
+/**
+ * Tells the server what was decided about a proposal, then (for an acceptance or
+ * an undo) that the routine changed. One row per decision: a later "reverted" never
+ * replaces an "accepted" that was not delivered yet, they go out in order.
+ */
+export function enqueueDecision(
+  proposalId: string,
+  decision: "accepted" | "rejected" | "reverted",
+  extra: { appliedSplitUuid?: string; createdExerciseUuids?: string[] },
+  now: Date = new Date()
+): void {
+  if (!isCoachConnected()) return;
+  const iso = now.toISOString();
+  const body: { decision: string; appliedSplitUuid?: string; createdExerciseUuids?: string[] } = { decision: decision };
+  if (extra.appliedSplitUuid) body.appliedSplitUuid = extra.appliedSplitUuid;
+  if (extra.createdExerciseUuids?.length) body.createdExerciseUuids = extra.createdExerciseUuids;
+  upsertOutbox("decision", `${proposalId}:${decision}`, JSON.stringify({ proposalId, ...body }), iso);
+  if (decision !== "rejected") {
+    upsertOutbox("catalog", ALL, "{}", iso);
+    upsertOutbox("routine", ALL, "{}", iso);
+  }
 }
 
 /** analyze is sticky while the item waits: a later edit never cancels a first analysis. */
@@ -147,8 +172,19 @@ async function sendItem(item: OutboxRow): Promise<void> {
       });
       return;
     }
+    case "decision": {
+      const { proposalId, ...body } = JSON.parse(item.payload_json) as { proposalId: string; decision: string };
+      try {
+        await api.post(`/v1/proposals/${encodeURIComponent(proposalId)}/decision`, body);
+      } catch (e) {
+        // The proposal is gone on the server, or it is no longer in a state that takes this
+        // decision (it expired while the phone was offline): nothing left to tell.
+        if (e instanceof ApiError && (e.code === "not_found" || e.code === "validation_failed")) return;
+        throw e;
+      }
+      return;
+    }
     default:
-      // No sender for this kind yet (F5 proposals): nothing to deliver.
       return;
   }
 }

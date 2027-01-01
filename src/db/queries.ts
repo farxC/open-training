@@ -907,15 +907,15 @@ interface SplitRow {
   rest_weekdays: string;
   order: number;
   uuid: string;
+  archived_at: string | null;
 }
 
 function parseRest(csv: string): number[] {
   return csv ? csv.split(",").map((s) => parseInt(s, 10)).filter((n) => !Number.isNaN(n)) : [];
 }
 
-export function getSplits(): RoutineSplit[] {
-  const rows = db.getAllSync<SplitRow>(`SELECT * FROM routine_splits ORDER BY "order"`);
-  return rows.map((r) => ({
+function toSplit(r: SplitRow): RoutineSplit {
+  return {
     id: r.id,
     name: r.name,
     mode: r.mode as SplitMode,
@@ -924,7 +924,40 @@ export function getSplits(): RoutineSplit[] {
     rest_weekdays: parseRest(r.rest_weekdays),
     order: r.order,
     uuid: r.uuid,
-  }));
+    archived_at: r.archived_at ?? null,
+  };
+}
+
+/**
+ * The splits on the schedule. Archived ones (replaced by an accepted Coach
+ * proposal) are left out, so Today, Week, the calendar and the history strip
+ * never see them; `getArchivedSplits` lists them.
+ */
+export function getSplits(): RoutineSplit[] {
+  return db
+    .getAllSync<SplitRow>(`SELECT * FROM routine_splits WHERE archived_at IS NULL ORDER BY "order"`)
+    .map(toSplit);
+}
+
+export function getArchivedSplits(): RoutineSplit[] {
+  return db
+    .getAllSync<SplitRow>(`SELECT * FROM routine_splits WHERE archived_at IS NOT NULL ORDER BY archived_at DESC, id DESC`)
+    .map(toSplit);
+}
+
+export function getSplitById(id: number): RoutineSplit | null {
+  const row = db.getFirstSync<SplitRow>("SELECT * FROM routine_splits WHERE id = ?", [id]);
+  return row ? toSplit(row) : null;
+}
+
+export function getSplitByUuid(uuid: string): RoutineSplit | null {
+  const row = db.getFirstSync<SplitRow>("SELECT * FROM routine_splits WHERE uuid = ?", [uuid]);
+  return row ? toSplit(row) : null;
+}
+
+/** Takes a split off the schedule (`iso`) or puts it back (`null`). */
+export function setSplitArchivedAt(id: number, iso: string | null): void {
+  db.runSync("UPDATE routine_splits SET archived_at = ? WHERE id = ?", [iso, id]);
 }
 
 export function createSplit(s: { name: string; mode: SplitMode; modality: Modality }): number {
@@ -953,7 +986,9 @@ export function deleteSplit(id: number): void {
 }
 
 export function moveSplit(id: number, direction: "up" | "down"): void {
-  const rows = db.getAllSync<{ id: number; order: number }>(`SELECT id, "order" FROM routine_splits ORDER BY "order"`);
+  const rows = db.getAllSync<{ id: number; order: number }>(
+    `SELECT id, "order" FROM routine_splits WHERE archived_at IS NULL ORDER BY "order"`
+  );
   const idx = rows.findIndex((r) => r.id === id);
   if (idx < 0) return;
   const swap = direction === "up" ? idx - 1 : idx + 1;
@@ -1866,10 +1901,10 @@ export function getOutboxItem(kind: OutboxKind, entityKey: string): OutboxRow | 
   );
 }
 
-const OUTBOX_TIER_SQL = `CASE kind WHEN 'bootstrap' THEN 0 WHEN 'catalog' THEN 1 WHEN 'routine' THEN 1
-                        WHEN 'session' THEN 2 ELSE 3 END`;
+const OUTBOX_TIER_SQL = `CASE kind WHEN 'bootstrap' THEN 0 WHEN 'decision' THEN 1 WHEN 'catalog' THEN 2 WHEN 'routine' THEN 2
+                        WHEN 'session' THEN 3 ELSE 4 END`;
 
-/** Pending items in send order: bootstrap, then catalog/routine, then sessions, then the rest. */
+/** Pending items in send order: bootstrap, decisions, catalog/routine, then sessions. */
 export function listPendingOutbox(): OutboxRow[] {
   return db.getAllSync<OutboxRow>(`SELECT * FROM api_outbox WHERE status = 'pending' ORDER BY ${OUTBOX_TIER_SQL}, id`);
 }
@@ -2102,4 +2137,163 @@ export function getExerciseUuidById(exerciseId: number): string | null {
 
 export function getExerciseIdByUuid(uuid: string): number | null {
   return db.getFirstSync<{ id: number }>("SELECT id FROM exercises WHERE uuid = ?", [uuid])?.id ?? null;
+}
+
+// ── Coach proposals: applying and undoing (F5.2) ─────────────────────────
+
+export interface CatalogEntry {
+  id: number;
+  uuid: string;
+  name: string;
+  modality: string;
+  is_archived: number;
+}
+
+/** Every exercise of the catalog, archived included (the caller filters). */
+export function listCatalogForCoach(): CatalogEntry[] {
+  return db.getAllSync<CatalogEntry>("SELECT id, uuid, name, modality, is_archived FROM exercises WHERE uuid IS NOT NULL");
+}
+
+export function getUnitByOrdinal(splitId: number, ordinal: number): RoutineUnit | null {
+  return (
+    db.getFirstSync<RoutineUnit>("SELECT * FROM routine_units WHERE split_id = ? AND ordinal = ?", [splitId, ordinal]) ??
+    null
+  );
+}
+
+export function getUnitById(unitId: number): RoutineUnit | null {
+  return db.getFirstSync<RoutineUnit>("SELECT * FROM routine_units WHERE id = ?", [unitId]) ?? null;
+}
+
+/** The plain row (all target columns) of an exercise inside a unit, or null. */
+export function getUnitExerciseRow(unitId: number, exerciseId: number): RoutineUnitExercise | null {
+  return (
+    db.getFirstSync<RoutineUnitExercise>(
+      "SELECT * FROM routine_unit_exercises WHERE unit_id = ? AND exercise_id = ? ORDER BY \"order\" LIMIT 1",
+      [unitId, exerciseId]
+    ) ?? null
+  );
+}
+
+export function getUnitExerciseRowById(id: number): RoutineUnitExercise | null {
+  return db.getFirstSync<RoutineUnitExercise>("SELECT * FROM routine_unit_exercises WHERE id = ?", [id]) ?? null;
+}
+
+export function setUnitExerciseExercise(id: number, exerciseId: number): void {
+  db.runSync("UPDATE routine_unit_exercises SET exercise_id = ? WHERE id = ?", [exerciseId, id]);
+}
+
+/** Program weeks that override a unit keep their own exercise list: the swap follows them. Returns the ids moved. */
+export function repointProgramEntries(unitId: number, fromExerciseId: number, toExerciseId: number): number[] {
+  const ids = db
+    .getAllSync<{ id: number }>("SELECT id FROM program_entries WHERE unit_id = ? AND exercise_id = ?", [unitId, fromExerciseId])
+    .map((r) => r.id);
+  for (const id of ids) db.runSync("UPDATE program_entries SET exercise_id = ? WHERE id = ?", [toExerciseId, id]);
+  return ids;
+}
+
+export function repointProgramEntriesByIds(ids: number[], exerciseId: number): void {
+  for (const id of ids) db.runSync("UPDATE program_entries SET exercise_id = ? WHERE id = ?", [exerciseId, id]);
+}
+
+export function countSessionsOfSplit(splitId: number): number {
+  return db.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM sessions WHERE split_id = ?", [splitId])?.n ?? 0;
+}
+
+/** True when anything still points at the exercise: history, a routine or a program. */
+export function isExerciseInUse(exerciseId: number): boolean {
+  const n = (sql: string) => db.getFirstSync<{ n: number }>(sql, [exerciseId])?.n ?? 0;
+  return (
+    n("SELECT COUNT(*) AS n FROM sets WHERE exercise_id = ?") +
+      n("SELECT COUNT(*) AS n FROM session_exercises WHERE exercise_id = ?") +
+      n("SELECT COUNT(*) AS n FROM routine_unit_exercises WHERE exercise_id = ?") +
+      n("SELECT COUNT(*) AS n FROM program_entries WHERE exercise_id = ?") +
+      n("SELECT COUNT(*) AS n FROM exercises WHERE parent_exercise_id = ?") >
+    0
+  );
+}
+
+export function deleteExerciseRow(exerciseId: number): void {
+  db.runSync("DELETE FROM exercises WHERE id = ?", [exerciseId]);
+}
+
+export function setExerciseMuscleFactor(exerciseId: number, group: string, factor: number): void {
+  db.runSync("UPDATE exercise_muscle_groups SET counting_factor = ? WHERE exercise_id = ? AND muscle_group = ?", [
+    factor,
+    exerciseId,
+    group,
+  ]);
+}
+
+export interface AppliedProposalRow {
+  proposal_id: string;
+  kind: string;
+  applied_at: string;
+  undo_json: string;
+  reverted_at: string | null;
+}
+
+export function insertAppliedProposal(row: { proposal_id: string; kind: string; applied_at: string; undo_json: string }): void {
+  db.runSync(
+    `INSERT INTO coach_applied_proposals (proposal_id, kind, applied_at, undo_json, reverted_at) VALUES (?, ?, ?, ?, NULL)
+     ON CONFLICT(proposal_id) DO UPDATE SET kind = excluded.kind, applied_at = excluded.applied_at,
+       undo_json = excluded.undo_json, reverted_at = NULL`,
+    [row.proposal_id, row.kind, row.applied_at, row.undo_json]
+  );
+}
+
+export function getAppliedProposal(proposalId: string): AppliedProposalRow | null {
+  return (
+    db.getFirstSync<AppliedProposalRow>("SELECT * FROM coach_applied_proposals WHERE proposal_id = ?", [proposalId]) ??
+    null
+  );
+}
+
+/** Newest first; undone ones included (they show as "desfeita"). */
+export function listAppliedProposals(limit: number): AppliedProposalRow[] {
+  return db.getAllSync<AppliedProposalRow>("SELECT * FROM coach_applied_proposals ORDER BY applied_at DESC, rowid DESC LIMIT ?", [
+    limit,
+  ]);
+}
+
+export function markAppliedProposalReverted(proposalId: string, iso: string): void {
+  db.runSync("UPDATE coach_applied_proposals SET reverted_at = ? WHERE proposal_id = ?", [iso, proposalId]);
+}
+
+/** The schedule as the Coach validates against it: active splits, their units and the exercises in each. */
+export function listRoutineSnapshot(): {
+  splitUuid: string;
+  mode: string;
+  name: string;
+  ordinal: number;
+  label: string;
+  exerciseUuid: string | null;
+}[] {
+  return db.getAllSync(
+    `SELECT rs.uuid AS splitUuid, rs.mode AS mode, rs.name AS name, ru.ordinal AS ordinal, ru.label AS label, e.uuid AS exerciseUuid
+     FROM routine_splits rs
+     JOIN routine_units ru ON ru.split_id = rs.id
+     LEFT JOIN routine_unit_exercises rue ON rue.unit_id = ru.id
+     LEFT JOIN exercises e ON e.id = rue.exercise_id
+     WHERE rs.archived_at IS NULL AND rs.modality = 'musculacao'
+     ORDER BY rs."order", ru.ordinal, rue."order"`,
+    []
+  );
+}
+
+/** Splits the Coach replaced, most recent first, with the proposal that archived each. */
+export function getSplitArchiveOrigin(splitUuid: string): { proposal_id: string; undo_json: string; reverted_at: string | null } | null {
+  const rows = db.getAllSync<{ proposal_id: string; undo_json: string; reverted_at: string | null }>(
+    "SELECT proposal_id, undo_json, reverted_at FROM coach_applied_proposals WHERE kind = 'split' ORDER BY applied_at DESC, rowid DESC",
+    []
+  );
+  for (const r of rows) {
+    try {
+      const undo = JSON.parse(r.undo_json) as { archivedSplitUuid?: string | null };
+      if (undo.archivedSplitUuid === splitUuid) return r;
+    } catch {
+      // Unreadable undo data: not a match.
+    }
+  }
+  return null;
 }

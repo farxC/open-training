@@ -1,3 +1,4 @@
+import type { CoachProposal, SplitProposal, SwapProposal } from "../coach/proposalTypes";
 // Wire types of the Coach API (design §8). The app decides by `error.code`,
 // never by HTTP status or message.
 
@@ -156,7 +157,7 @@ export interface ExplainResponse {
 
 export interface Analysis {
   id: string;
-  kind: "session" | "explain_exercise";
+  kind: "session" | "explain_exercise" | "propose_swap" | "propose_split";
   status: AnalysisStatus;
   stale: boolean;
   sessionUuid: string | null;
@@ -165,8 +166,10 @@ export interface Analysis {
   createdAt: string;
   finishedAt: string | null;
   error: { code: string; message: string } | null;
-  response?: SessionAnalysisResponse | ExplainResponse | null;
+  response?: SessionAnalysisResponse | ExplainResponse | SwapProposal | SplitProposal | null;
   detection?: Detection | null;
+  /** Proposals this analysis produced (propose_swap / propose_split). */
+  proposals?: CoachProposal[];
   usage?: {
     promptTokens: number | null;
     completionTokens: number | null;
@@ -179,7 +182,7 @@ export interface Analysis {
 
 export interface AnalysesList {
   analyses: Analysis[];
-  proposals?: unknown[];
+  proposals?: CoachProposal[];
 }
 
 /** Light shape the session POST returns under `analysis`. */
