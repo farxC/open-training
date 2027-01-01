@@ -1866,13 +1866,12 @@ export function getOutboxItem(kind: OutboxKind, entityKey: string): OutboxRow | 
   );
 }
 
+const OUTBOX_TIER_SQL = `CASE kind WHEN 'bootstrap' THEN 0 WHEN 'catalog' THEN 1 WHEN 'routine' THEN 1
+                        WHEN 'session' THEN 2 ELSE 3 END`;
+
 /** Pending items in send order: bootstrap, then catalog/routine, then sessions, then the rest. */
 export function listPendingOutbox(): OutboxRow[] {
-  return db.getAllSync<OutboxRow>(
-    `SELECT * FROM api_outbox WHERE status = 'pending'
-     ORDER BY CASE kind WHEN 'bootstrap' THEN 0 WHEN 'catalog' THEN 1 WHEN 'routine' THEN 1
-                        WHEN 'session' THEN 2 ELSE 3 END, id`
-  );
+  return db.getAllSync<OutboxRow>(`SELECT * FROM api_outbox WHERE status = 'pending' ORDER BY ${OUTBOX_TIER_SQL}, id`);
 }
 
 export function listDeadOutbox(): OutboxRow[] {
@@ -1947,22 +1946,54 @@ export function clearCoachCache(): void {
 }
 
 /**
- * Finished strength sessions that ended at/after `sinceIso` and were never
- * handed to the Coach (no outbox item, no cached send/analysis): the app was
- * closed between finishing and sending.
+ * Finished strength sessions with at least one set that were never handed to
+ * the Coach (no outbox item, no cached send/analysis). `recent` marks the ones
+ * that ended at/after `sinceIso` (the app was closed between finishing and
+ * sending: they deserve an analysis); the rest were registered later with an
+ * older date, or imported, and only need to reach the server as data.
  */
-export function listUnsentCoachSessions(sinceIso: string): string[] {
+export function listUnsentCoachSessions(sinceIso: string): { uuid: string; recent: boolean }[] {
   return db
-    .getAllSync<{ uuid: string }>(
-      `SELECT s.uuid FROM sessions s
-       WHERE s.modality = 'musculacao' AND s.uuid IS NOT NULL
-         AND s.end_time IS NOT NULL AND s.end_time >= ?
+    .getAllSync<{ uuid: string; recent: number }>(
+      `SELECT s.uuid AS uuid, (s.end_time IS NOT NULL AND s.end_time >= ?) AS recent
+       FROM sessions s
+       WHERE s.modality = 'musculacao' AND s.uuid IS NOT NULL AND s.end_time IS NOT NULL
+         AND EXISTS (SELECT 1 FROM sets st WHERE st.session_id = s.id)
          AND NOT EXISTS (SELECT 1 FROM coach_analyses_cache c WHERE c.session_uuid = s.uuid AND c.kind = 'session')
          AND NOT EXISTS (SELECT 1 FROM api_outbox o WHERE o.kind = 'session' AND o.entity_key = s.uuid)
        ORDER BY s.end_time`,
       [sinceIso]
     )
-    .map((r) => r.uuid);
+    .map((r) => ({ uuid: r.uuid, recent: !!r.recent }));
+}
+
+/**
+ * Records that these sessions reached the server (inside a bootstrap), so they
+ * are not queued again and an edit knows it has to be re-sent.
+ */
+export function markCoachSessionsSent(uuids: string[], nowIso: string): void {
+  for (const uuid of uuids) {
+    db.runSync(
+      `INSERT INTO coach_analyses_cache (id, session_uuid, kind, status, json, updated_at)
+       SELECT ?, ?, 'session', 'sent', '{}', ?
+       WHERE NOT EXISTS (SELECT 1 FROM coach_analyses_cache WHERE session_uuid = ? AND kind = 'session')`,
+      [`sent:${uuid}`, uuid, nowIso, uuid]
+    );
+  }
+}
+
+/**
+ * When the outbox should wake up next: the earliest retry time of the lowest
+ * kind still owed (a higher kind waits for it, so its own time is irrelevant).
+ */
+export function nextOutboxAttemptAt(): string | null {
+  return (
+    db.getFirstSync<{ at: string | null }>(
+      `SELECT MIN(next_attempt_at) AS at FROM api_outbox
+       WHERE status = 'pending' AND ${OUTBOX_TIER_SQL} = (
+         SELECT MIN(${OUTBOX_TIER_SQL}) FROM api_outbox WHERE status = 'pending')`
+    )?.at ?? null
+  );
 }
 
 /** The split/unit a session was started from, as the Coach API names them. */

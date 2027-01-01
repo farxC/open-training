@@ -48,6 +48,8 @@ const KNOWN_CODES: ReadonlySet<string> = new Set<ApiErrorCode>([
   "openrouter_budget_exceeded",
   "openrouter_rate_limited",
   "openrouter_unavailable",
+  "openrouter_model_unavailable",
+  "stale_analysis",
   "ai_invalid_output",
   "internal",
 ]);
@@ -58,6 +60,7 @@ function fallbackCode(status: number): ApiErrorCode {
   if (status === 413) return "payload_too_large";
   if (status === 429) return "rate_limited";
   if (status >= 500) return "internal";
+  if (status === 422) return "validation_failed";
   return "bad_request";
 }
 

@@ -7,7 +7,9 @@ import {
   getOutboxItem,
   listPendingOutbox,
   listUnsentCoachSessions,
+  markCoachSessionsSent,
   markOutboxDead,
+  nextOutboxAttemptAt,
   recordOutboxRetry,
   setMeta,
   upsertCoachCache,
@@ -15,7 +17,7 @@ import {
 } from "../db/queries";
 import type { OutboxKind, OutboxRow } from "../db/queries";
 import { api, ApiError, isTransientError } from "./client";
-import { getConnection, isCoachConnected, notifyCoachChange } from "./connection";
+import { getConnection, isCoachConnected, notifyCoachChange, subscribeCoach } from "./connection";
 import { buildBootstrapBody, buildCatalogBody, buildRoutineBody, buildSessionRequest, fingerprint } from "./payloads";
 import type { SessionPostResponse } from "./types";
 
@@ -76,7 +78,9 @@ export function enqueueSession(sessionUuid: string, opts: { analyze: boolean }, 
  */
 export function syncCoachState(now: Date = new Date()): void {
   if (!isCoachConnected()) return;
-  if (getOutboxItem("bootstrap", ALL)) return;
+  // A bootstrap that is waiting carries everything. A dead one (the server
+  // rejected it) must not freeze the rest: sessions still go one by one.
+  if (getOutboxItem("bootstrap", ALL)?.status === "pending") return;
   const iso = now.toISOString();
   // No baseline yet (the bootstrap never completed): it is what establishes it.
   const catalogSent = getMeta(CATALOG_HASH);
@@ -85,14 +89,26 @@ export function syncCoachState(now: Date = new Date()): void {
   if (routineSent && fingerprint(buildRoutineBody()) !== routineSent) upsertOutbox("routine", ALL, "{}", iso);
   const since = getConnection()?.connectedAt;
   if (since) {
-    for (const uuid of listUnsentCoachSessions(since)) enqueueSession(uuid, { analyze: true }, now);
+    // Without a baseline there is no bootstrap behind us, and "older" sessions
+    // would be the whole history: only what just ended is picked up.
+    const hasBaseline = !!catalogSent;
+    for (const { uuid, recent } of listUnsentCoachSessions(since)) {
+      if (recent) enqueueSession(uuid, { analyze: true }, now);
+      else if (hasBaseline) enqueueSession(uuid, { analyze: false }, now);
+    }
   }
 }
 
 async function sendItem(item: OutboxRow): Promise<void> {
   switch (item.kind) {
     case "bootstrap": {
-      await api.post("/v1/sync/bootstrap", buildBootstrapBody(), { timeoutMs: 120_000 });
+      const body = buildBootstrapBody();
+      await api.post("/v1/sync/bootstrap", body, { timeoutMs: 120_000 });
+      // The history went along: remember it, so an edit is re-sent and nothing is queued twice.
+      markCoachSessionsSent(
+        body.sessions.filter((s) => s.modality === "musculacao" && s.uuid).map((s) => s.uuid),
+        new Date().toISOString()
+      );
       setMeta(CATALOG_HASH, fingerprint(buildCatalogBody()));
       setMeta(ROUTINE_HASH, fingerprint(buildRoutineBody()));
       return;
@@ -214,32 +230,41 @@ export async function sendSessionNow(sessionUuid: string, opts: { analyze: boole
   return flushOutbox();
 }
 
-/** Starts the triggers (foreground, backoff timer). Returns the stop function. */
+/**
+ * Starts the triggers (foreground, backoff timer). Returns the stop function.
+ * The timer follows the queue, not just this runner's own passes: a send made
+ * by a screen (end of workout, pairing, edit) that fails also leaves a retry
+ * time, and `flushOutbox` announces every pass through `subscribeCoach`.
+ */
 export function startOutboxRunner(): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
 
-  const schedule = (res: FlushResult) => {
+  const reschedule = () => {
     if (timer) clearTimeout(timer);
     timer = null;
-    if (stopped || !res.nextAttemptAt) return;
-    const delay = Math.max(1000, new Date(res.nextAttemptAt).getTime() - Date.now());
-    timer = setTimeout(run, delay);
+    if (stopped || !isCoachConnected()) return;
+    const next = nextOutboxAttemptAt();
+    if (!next) return;
+    timer = setTimeout(run, Math.max(1000, new Date(next).getTime() - Date.now()));
   };
   const run = () => {
+    timer = null;
     if (stopped || !isCoachConnected()) return;
-    flushOutbox().then(schedule, () => undefined);
+    flushOutbox().then(reschedule, () => undefined);
   };
 
   const onChange = (state: AppStateStatus) => {
     if (state === "active") run();
   };
   const sub = AppState.addEventListener("change", onChange);
+  const unsubscribe = subscribeCoach(reschedule);
   run();
   return () => {
     stopped = true;
     if (timer) clearTimeout(timer);
     sub.remove();
+    unsubscribe();
   };
 }
 

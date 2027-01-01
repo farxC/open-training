@@ -263,12 +263,28 @@ const ERRORS: Record<string, NoticeSpec> = {
     id: "down", tone: "neutral", icon: "cloud-alert", title: "OpenRouter indisponível",
     text: "Tentamos de novo sozinhos (até 3 vezes).", action: { label: "Tentar agora", id: "retry" },
   },
+  openrouter_model_unavailable: {
+    id: "model_unavailable", tone: "amber", icon: "robot-confused-outline", title: "Modelo indisponível",
+    text: "O modelo escolhido não está disponível para esta chave ou não aceita saída estruturada.",
+    action: { label: "Escolher modelo", id: "choose_model" }, live: true,
+  },
+  stale_analysis: {
+    id: "stale_failed", tone: "amber", icon: "refresh", title: "Os dados mudaram durante a análise",
+    text: "A sessão foi alterada enquanto o Coach trabalhava. Reanalise para usar os dados novos.",
+    action: { label: "Reanalisar", id: "reanalyze" }, live: true,
+  },
   ai_invalid_output: {
     id: "bad_output", tone: "amber", icon: "code-braces", title: "A IA respondeu fora do formato",
     text: "Tente de novo ou escolha outro modelo.",
     action: { label: "Tentar de novo", id: "retry" }, secondary: { label: "Trocar modelo", id: "swap_model" }, live: true,
   },
 };
+
+/** The server's pt-BR sentence, unless it looks like a raw payload or an essay. */
+function serverMessage(message: string | undefined): string | null {
+  const m = message?.trim();
+  return m && m.length <= 200 && !/^[{[]/.test(m) ? m : null;
+}
 
 /** Notice for the state of an analysis (S4.1/S4.2), or null when it is ready and current. */
 export function analysisNotice(a: Pick<Analysis, "status" | "stale" | "error">, last4: string | null, elapsedMs = 0): NoticeSpec | null {
@@ -307,7 +323,9 @@ export function analysisNotice(a: Pick<Analysis, "status" | "stale" | "error">, 
     return (
       ERRORS[code] ?? {
         id: "internal", tone: "red", icon: "alert-circle-outline", title: "Algo deu errado no servidor",
-        text: "Tente de novo. Se continuar, veja os logs da API.", action: { label: "Tentar de novo", id: "retry" }, live: true,
+        // The server's own message is already in pt-BR; the fixed text is the last resort.
+        text: serverMessage(a.error?.message) ?? "Tente de novo. Se continuar, veja os logs da API.",
+        action: { label: "Tentar de novo", id: "retry" }, live: true,
       }
     );
   }

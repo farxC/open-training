@@ -16,6 +16,8 @@ export type ApiErrorCode =
   | "openrouter_budget_exceeded"
   | "openrouter_rate_limited"
   | "openrouter_unavailable"
+  | "openrouter_model_unavailable"
+  | "stale_analysis"
   | "ai_invalid_output"
   | "internal"
   // Client-side only: nothing came back from the server.

@@ -1,3 +1,5 @@
+// jest.mock calls must precede the imports that use them.
+/* eslint-disable import/first */
 import * as fs from "fs";
 import * as path from "path";
 import { createInMemoryDb } from "./testDb";
@@ -34,15 +36,18 @@ import {
   enqueueSession,
   flushOutbox,
   sendSessionNow,
+  startOutboxRunner,
   syncCoachState,
 } from "../../api/outbox";
 import { buildBootstrapBody, buildSessionRequest } from "../../api/payloads";
 import { applyImport } from "../importExportApply";
 import {
+  getCoachCache,
   getMeta,
   getOutboxItem,
   listDeadOutbox,
   listPendingOutbox,
+  nextOutboxAttemptAt,
   setMeta,
 } from "../queries";
 import type { ExportPayload } from "../importExport";
@@ -185,9 +190,15 @@ describe("no network without Coach", () => {
     expect(fetchMock()).not.toHaveBeenCalled();
   });
 
-  it("fetch is called from src/api/client.ts only", () => {
+  it("the network is reached from src/api/client.ts only (fetch, XMLHttpRequest, WebSocket, EventSource)", () => {
     const root = path.resolve(__dirname, "../../..");
     const offenders: string[] = [];
+    // Comments and string literals may talk about the network; only code counts.
+    const code = (text: string) =>
+      text
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/(^|[^:])\/\/.*$/gm, "$1")
+        .replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""');
     const walk = (dir: string) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
@@ -195,7 +206,9 @@ describe("no network without Coach", () => {
           if (entry.name === "node_modules" || entry.name === "__tests__") continue;
           walk(full);
         } else if (/\.(ts|tsx)$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
-          if (/(^|[^.\w])fetch\s*\(/.test(fs.readFileSync(full, "utf8"))) offenders.push(path.relative(root, full));
+          if (/\b(fetch|XMLHttpRequest|WebSocket|EventSource)\b/.test(code(fs.readFileSync(full, "utf8")))) {
+            offenders.push(path.relative(root, full));
+          }
         }
       }
     };
@@ -203,6 +216,31 @@ describe("no network without Coach", () => {
     walk(path.join(root, "app"));
     // importFile.web.ts reads the picked backup through its local blob: URI, not the network.
     expect(offenders.filter((f) => f !== "src/db/importFile.web.ts")).toEqual(["src/api/client.ts"]);
+  });
+
+  it("nothing in a disconnected run touches fetch, XMLHttpRequest or WebSocket", async () => {
+    const xhr = jest.fn();
+    const ws = jest.fn();
+    const g = globalThis as unknown as Record<string, unknown>;
+    const saved = { x: g.XMLHttpRequest, w: g.WebSocket };
+    g.XMLHttpRequest = xhr;
+    g.WebSocket = ws;
+    try {
+      seedSession("s-1", "2027-01-01T11:00:00.000Z");
+      enqueueSession("s-1", { analyze: true });
+      enqueueBootstrap();
+      await flushOutbox(T0);
+      await sendSessionNow("s-1", { analyze: true });
+      syncCoachState(T0);
+      const stop = startOutboxRunner();
+      stop();
+      expect(fetchMock()).not.toHaveBeenCalled();
+      expect(xhr).not.toHaveBeenCalled();
+      expect(ws).not.toHaveBeenCalled();
+    } finally {
+      g.XMLHttpRequest = saved.x;
+      g.WebSocket = saved.w;
+    }
   });
 });
 
@@ -223,6 +261,23 @@ describe("client", () => {
       code: "validation_failed",
       status: 422,
       message: "Peso fora da faixa.",
+    });
+  });
+
+  it("keeps the model-unavailable code on a 422 and never falls back to the status alone (D2)", async () => {
+    await connect();
+    responder = () => ({
+      status: 422,
+      body: { error: { code: "openrouter_model_unavailable", message: "Modelo indisponível. Escolha outro." } },
+    });
+    await expect(apiRequest("POST", "/v1/me/openrouter-key/test")).rejects.toMatchObject({
+      code: "openrouter_model_unavailable",
+      message: "Modelo indisponível. Escolha outro.",
+    });
+    responder = () => ({ status: 422, body: { error: { code: "algo_novo", message: "Outra coisa." } } });
+    await expect(apiRequest("POST", "/v1/coach/explain-exercise")).rejects.toMatchObject({
+      code: "validation_failed",
+      message: "Outra coisa.",
     });
   });
 
@@ -524,5 +579,86 @@ describe("outbox", () => {
     enqueueBootstrap(T0);
     syncCoachState(T0);
     expect(listPendingOutbox().map((i) => i.kind)).toEqual(["bootstrap"]);
+  });
+
+  it("a retry is scheduled even when the failed send came from a screen, not the runner (D1)", async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(T0);
+    try {
+      await connect();
+      const stop = startOutboxRunner(); // nothing owed yet: no timer
+      await jest.advanceTimersByTimeAsync(0);
+      seedSession("s-1", "2027-01-01T12:30:00.000Z");
+      responder = () => new Error("offline");
+      await sendSessionNow("s-1", { analyze: true }); // end of workout, gym without signal
+      const posts = () => calls.filter((c) => c.url.endsWith("/v1/sessions")).length;
+      expect(posts()).toBe(1);
+      expect(getOutboxItem("session", "s-1")?.attempts).toBe(1);
+      responder = ok;
+      await jest.advanceTimersByTimeAsync(29_000);
+      expect(posts()).toBe(1);
+      await jest.advanceTimersByTimeAsync(2_000);
+      expect(posts()).toBe(2);
+      expect(getOutboxItem("session", "s-1")).toBeNull();
+      stop();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("the timer waits for the lowest kind owed, not for a blocked one (no busy loop)", async () => {
+    await connect();
+    enqueueBootstrap(T0);
+    enqueueSession("s-1", { analyze: false }, T0); // due now, but waits behind the bootstrap
+    mockDb.runSync("UPDATE api_outbox SET next_attempt_at = ? WHERE kind = 'bootstrap'", [later(60_000).toISOString()]);
+    expect(nextOutboxAttemptAt()).toBe(later(60_000).toISOString());
+  });
+
+  it("a dead bootstrap does not freeze the rest: new sessions still reach the server (S1)", async () => {
+    await connect();
+    enqueueBootstrap(T0);
+    responder = (c) => (c.url.endsWith("/v1/sync/bootstrap") ? { status: 413, body: { error: { code: "payload_too_large", message: "Histórico grande demais." } } } : ok(c));
+    await flushOutbox(T0);
+    expect(listDeadOutbox().map((i) => i.kind)).toEqual(["bootstrap"]);
+    seedSession("s-1", "2027-01-01T12:30:00.000Z");
+    await flushOutbox(later(1000));
+    expect(calls.some((c) => c.url.endsWith("/v1/sessions"))).toBe(true);
+    // Without a baseline the older history is NOT pushed one session at a time.
+    seedSession("old", "2026-11-01T10:00:00.000Z");
+    syncCoachState(later(2000));
+    expect(getOutboxItem("session", "old")).toBeNull();
+  });
+
+  it("the bootstrap marks the sessions it carried, so editing one re-sends it and nothing is queued twice (S2)", async () => {
+    seedSession("old", "2026-12-01T11:00:00.000Z");
+    await connect();
+    responder = ok;
+    enqueueBootstrap(T0);
+    await flushOutbox(T0);
+    expect(getCoachCache("session", "old")?.status).toBe("sent");
+    calls.length = 0;
+    await flushOutbox(later(1000));
+    expect(calls).toHaveLength(0);
+  });
+
+  it("a session logged after connecting with an older date is sent as data only (S2)", async () => {
+    await connect();
+    responder = ok;
+    enqueueBootstrap(T0);
+    await flushOutbox(T0); // baseline
+    seedSession("backdated", "2026-11-01T10:00:00.000Z");
+    calls.length = 0;
+    await flushOutbox(later(1000));
+    const post = calls.find((c) => c.url.endsWith("/v1/sessions"));
+    expect(post).toBeDefined();
+    expect((post?.body as { analyze: boolean }).analyze).toBe(false);
+  });
+
+  it("a session with no sets is never queued on its own (S3)", async () => {
+    await connect();
+    seedSession("empty", "2027-01-01T12:30:00.000Z");
+    mockDb.runSync("DELETE FROM sets", []);
+    syncCoachState(later(1000));
+    expect(getOutboxItem("session", "empty")).toBeNull();
   });
 });

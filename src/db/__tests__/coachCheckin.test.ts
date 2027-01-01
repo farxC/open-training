@@ -1,3 +1,5 @@
+// jest.mock calls must precede the imports that use them.
+/* eslint-disable import/first */
 import { createInMemoryDb } from "./testDb";
 import { CREATE_INDEXES, CREATE_TABLES } from "../schema";
 import type { DbHandle } from "../dbHandle";

@@ -53,7 +53,6 @@ import { useTheme } from "@/theme";
 import { CoachSessionCard } from "@/components/coach/CoachSessionCard";
 import { isCoachConnected } from "@/api/connection";
 import { enqueueSession, flushOutbox } from "@/api/outbox";
-import { getCoachCache } from "@/db/queries";
 
 /** The stat strip wants a bare number (its unit sits on the line below), so it
  *  can't use formatDistanceValue — that one carries the unit with it. */
@@ -162,8 +161,9 @@ export default function SessionDetailScreen() {
   const exitEdit = () => {
     setEditing(false);
     refresh();
-    // An edited session that Coach already has is sent again (no new analysis): the server marks it stale.
-    if (isCoachConnected() && session.uuid && getCoachCache("session", session.uuid)) {
+    // An edited strength session is sent again (no new analysis): the server marks the analysis stale.
+    // This includes sessions the Coach only got inside the first history upload.
+    if (isCoachConnected() && session.uuid && session.modality === "musculacao") {
       enqueueSession(session.uuid, { analyze: false });
       void flushOutbox();
     }

@@ -108,6 +108,16 @@ describe("coachView text", () => {
 describe("coachView notices", () => {
   it("maps each analysis state to a notice with title and action", () => {
     expect(analysisNotice({ status: "done", stale: false, error: null }, null)).toBeNull();
+    expect(
+      analysisNotice({ status: "failed", stale: false, error: { code: "openrouter_model_unavailable", message: "x" } }, null)?.action
+    ).toEqual({ label: "Escolher modelo", id: "choose_model" });
+    expect(
+      analysisNotice({ status: "failed", stale: true, error: { code: "stale_analysis", message: "x" } }, null)?.action
+    ).toEqual({ label: "Reanalisar", id: "reanalyze" });
+    // Unknown code: the server's own pt-BR message, not a fixed "see the logs".
+    expect(
+      analysisNotice({ status: "failed", stale: false, error: { code: "outra_coisa", message: "Mensagem do servidor." } }, null)?.text
+    ).toBe("Mensagem do servidor.");
     expect(analysisNotice({ status: "queued", stale: false, error: null }, null)?.title).toBe("Analisando…");
     expect(analysisNotice({ status: "running", stale: false, error: null }, null, 121_000)?.title).toBe("Ainda analisando");
     expect(analysisNotice({ status: "needs_key", stale: false, error: null }, null)?.action?.id).toBe("add_key");
