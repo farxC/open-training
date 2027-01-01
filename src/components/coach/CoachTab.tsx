@@ -4,6 +4,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { router } from "expo-router";
 import { ActionButton, FilterChip } from "@/components/ui/ActionButton";
 import { CARD, CoachStatusNotice, Spinner } from "@/components/coach/CoachUi";
+import { AppliedChanges, NewSplitEntry, PendingProposals } from "@/components/coach/ProposalsSection";
 import { CoachVerdictBadge } from "@/components/coach/CoachVerdictBadge";
 import { coach } from "@/api/coach";
 import {
@@ -188,6 +189,8 @@ export function CoachTab({ filter, onFilter }: { filter: CoachFilter; onFilter: 
         />
       )}
 
+      {!state.needsRepair && <PendingProposals enabled={connected} />}
+
       {list.rows.length > 0 && (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {FILTERS.map((f) => (
@@ -235,6 +238,9 @@ export function CoachTab({ filter, onFilter }: { filter: CoachFilter; onFilter: 
           )}
         </View>
       )}
+
+      <AppliedChanges />
+      <NewSplitEntry />
     </View>
   );
 }

@@ -163,7 +163,7 @@ export default function ExerciseDetailScreen() {
           <ExerciseStatBand stats={stats} />
         </View>
 
-        {!isDistance && exercise.uuid ? <ExerciseCoachSection exerciseUuid={exercise.uuid} /> : null}
+        {!isDistance && exercise.uuid ? <ExerciseCoachSection exerciseUuid={exercise.uuid} exerciseName={exercise.name} /> : null}
 
         <SectionHeader title={`Histórico de sets · ${history.setCount}`} />
         <ExerciseSetHistory

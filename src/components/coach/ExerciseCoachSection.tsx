@@ -6,6 +6,7 @@ import { confirmAction } from "@/components/AppModal";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { CARD, CoachStatusNotice, SectionLabel, Spinner } from "@/components/coach/CoachUi";
+import { SwapSheet } from "@/components/coach/SwapSheet";
 import { CoachVerdictBadge } from "@/components/coach/CoachVerdictBadge";
 import { EvidenceTable } from "@/components/coach/ExerciseResultCard";
 import { coach } from "@/api/coach";
@@ -90,13 +91,14 @@ function Explanation({ analysis, state }: { analysis: Analysis; state: string })
 }
 
 /** S6 / S6.1 · "Coach" section of the exercise detail: rules state, numbers and "Explicar". */
-export function ExerciseCoachSection({ exerciseUuid }: { exerciseUuid: string }) {
+export function ExerciseCoachSection({ exerciseUuid, exerciseName }: { exerciseUuid: string; exerciseName?: string }) {
   const { colors } = useTheme();
   const state = useCoachState();
   const connected = !!state.connection;
   const status = useApiResource<ExerciseStatus>(() => coach.exerciseStatus(exerciseUuid), connected);
   const explain = useExerciseExplanation(exerciseUuid, connected);
   const [numbers, setNumbers] = useState(false);
+  const [swapOpen, setSwapOpen] = useState(false);
 
   if (!connected) return null;
   const s = status.data ?? (status.error ? cachedExerciseStatus(exerciseUuid) : null);
@@ -212,16 +214,20 @@ export function ExerciseCoachSection({ exerciseUuid }: { exerciseUuid: string })
         )}
         {hasAnswer && !explain.working && s && <Explanation analysis={a!} state={s.state} />}
 
-        {canAsk && !explain.working && (
-          <View style={{ alignSelf: "flex-start" }}>
-            <ActionButton
-              variant="secondary"
-              icon="message-text-outline"
-              label={hasAnswer ? "Explicar de novo" : "Explicar"}
-              onPress={() => void ask()}
-            />
+        {!!s && !explain.working && (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {canAsk && (
+              <ActionButton
+                variant="secondary"
+                icon="message-text-outline"
+                label={hasAnswer ? "Explicar de novo" : "Explicar"}
+                onPress={() => void ask()}
+              />
+            )}
+            <ActionButton variant="secondary" icon="swap-horizontal" label="Trocar exercício" onPress={() => setSwapOpen(true)} />
           </View>
         )}
+        <SwapSheet visible={swapOpen} exerciseUuid={exerciseUuid} exerciseName={exerciseName ?? "Exercício"} onClose={() => setSwapOpen(false)} />
       </View>
     </View>
   );
