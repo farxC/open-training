@@ -6,6 +6,10 @@ package detect
 
 // RulesVersion is stored with every analysis. Bump it whenever a threshold or
 // rule changes, so old analyses can be told apart from new ones.
+//
+// Version 1 is the performance-based classification (F3.0). The reserve-credited
+// rule of the first F2 draft was never deployed or released, so it has no
+// version of its own: bump this before the first release only if v1 changes again.
 const RulesVersion = 1
 
 // Thresholds calibrated by the F0 research (design §7). They are conventions,

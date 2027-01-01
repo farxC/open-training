@@ -416,7 +416,7 @@ func TestHourlyLimit(t *testing.T) {
 	if err := e.svc.Handle(context.Background(), j1); err != nil || e.get(id1).Status != "done" {
 		t.Fatalf("%v %+v", err, e.get(id1))
 	}
-	if err := e.st.FinishJob(context.Background(), j1.ID, t0); err != nil {
+	if err := e.st.FinishJob(context.Background(), j1, t0); err != nil {
 		t.Fatal(err)
 	}
 	e.put("s-3", "2026-12-31", 80, 6, 2, nil)
@@ -527,7 +527,7 @@ func TestGiveUpClosesPendingAnalysesOnly(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 	// a finished analysis is left alone
-	if err := e.st.FinishJob(context.Background(), job.ID, t0); err != nil {
+	if err := e.st.FinishJob(context.Background(), job, t0); err != nil {
 		t.Fatal(err)
 	}
 	id2, job2 := e.analysis("s-prev", detect.StateStalled)

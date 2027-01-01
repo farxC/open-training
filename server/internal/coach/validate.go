@@ -19,6 +19,9 @@ type Facts struct {
 	State map[string]string
 	// LastTop is the last top load of each exercise (0 = no reference).
 	LastTop map[string]float64
+	// Assisted marks exercises whose load is assistance: lower is progress, so
+	// the 50-110% band around the last load does not apply.
+	Assisted map[string]bool
 }
 
 // FactsFromDetection reads the stored detection JSON.
@@ -27,10 +30,11 @@ func FactsFromDetection(raw json.RawMessage) (Facts, error) {
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return Facts{}, fmt.Errorf("detecção ilegível: %w", err)
 	}
-	f := Facts{State: map[string]string{}, LastTop: map[string]float64{}}
+	f := Facts{State: map[string]string{}, LastTop: map[string]float64{}, Assisted: map[string]bool{}}
 	for _, e := range out.Exercises {
 		f.Order = append(f.Order, e.ExerciseUUID)
 		f.State[e.ExerciseUUID] = e.State
+		f.Assisted[e.ExerciseUUID] = e.LoadMode == detect.LoadModeAssisted
 		if n := len(e.Evidence); n > 0 {
 			f.LastTop[e.ExerciseUUID] = e.Evidence[n-1].TopLoad
 		}
@@ -119,7 +123,7 @@ func ValidateSession(content string, f Facts) (SessionAnalysis, []string) {
 			if t.WeightKg != nil {
 				if *t.WeightKg < 0 {
 					c.add("exercício %s: nextTarget.weightKg não pode ser negativo", e.ExerciseUUID)
-				} else if ref := f.LastTop[e.ExerciseUUID]; ref > 0 && (*t.WeightKg < 0.5*ref || *t.WeightKg > 1.1*ref) {
+				} else if ref := f.LastTop[e.ExerciseUUID]; ref > 0 && !f.Assisted[e.ExerciseUUID] && (*t.WeightKg < 0.5*ref || *t.WeightKg > 1.1*ref) {
 					c.add("exercício %s: nextTarget.weightKg deve ficar entre 50%% e 110%% da última carga de topo (%.1f kg)", e.ExerciseUUID, ref)
 				}
 			}

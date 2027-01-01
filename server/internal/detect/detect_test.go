@@ -310,6 +310,9 @@ func TestBodyweight(t *testing.T) {
 	if r.State != StateProgressing || r.Evidence[0].E1RM != nil || r.Evidence[3].TopLoad != 30 {
 		t.Fatalf("assisted progress: %s", dump(r))
 	}
+	if r.LoadMode != LoadModeAssisted {
+		t.Fatalf("result must carry the load mode: %q", r.LoadMode)
+	}
 	r = Analyze(in(weekly([]Set{rir(30, 6, 1)}, []Set{rir(30, 6, 1)}, []Set{rir(40, 6, 1)}, []Set{rir(45, 6, 1)}), bw(LoadModeAssisted)))
 	if r.State == StateProgressing || r.State == StateStalled {
 		t.Fatalf("assisted going backwards: %s", dump(r))

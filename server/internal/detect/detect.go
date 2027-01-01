@@ -78,6 +78,7 @@ type Result struct {
 	ExerciseUUID  string        `json:"exerciseUuid"`
 	Name          string        `json:"name"`
 	State         string        `json:"state"`
+	LoadMode      string        `json:"loadMode,omitempty"`   // total | added | assisted (from the exercise)
 	MetricKind    string        `json:"metricKind,omitempty"` // perf | perf_added | reps (what perf measures)
 	Severity      string        `json:"severity,omitempty"`   // only for stalled_effort_rising: moderate | strong
 	DefaultAction string        `json:"defaultAction,omitempty"`
@@ -115,6 +116,7 @@ type exposure struct {
 // Analyze runs the rules for one exercise.
 func Analyze(in Input) Result {
 	res := Result{ExerciseUUID: in.ExerciseUUID, Name: in.Name, State: StateInsufficient, Evidence: []Evidence{}, EffortSignals: EffortSignals{Flags: []string{}}}
+	res.LoadMode = in.LoadMode
 
 	sess := append([]Session(nil), in.Sessions...)
 	sort.SliceStable(sess, func(i, j int) bool { return sess[i].Date.Before(sess[j].Date) })
