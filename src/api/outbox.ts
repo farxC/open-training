@@ -1,0 +1,243 @@
+import { AppState } from "react-native";
+import type { AppStateStatus } from "react-native";
+import {
+  countPendingOutbox,
+  deleteOutbox,
+  getMeta,
+  getOutboxItem,
+  listPendingOutbox,
+  listUnsentCoachSessions,
+  markOutboxDead,
+  recordOutboxRetry,
+  setMeta,
+  upsertCoachCache,
+  upsertOutbox,
+} from "../db/queries";
+import type { OutboxKind, OutboxRow } from "../db/queries";
+import { api, ApiError, isTransientError } from "./client";
+import { getConnection, isCoachConnected } from "./connection";
+import { buildBootstrapBody, buildCatalogBody, buildRoutineBody, buildSessionRequest, fingerprint } from "./payloads";
+import type { SessionPostResponse } from "./types";
+
+// Outbox: what the app owes the Coach API, sent in order and retried with
+// backoff. Workout logging never waits for it. Payloads are built when an item
+// is SENT (the outbox row only holds flags), so coalescing by (kind, entity_key)
+// always sends the latest state and a deleted session simply drops out.
+
+export const BACKOFF_MS = [30_000, 2 * 60_000, 10 * 60_000, 60 * 60_000] as const;
+
+export function backoffMs(attempts: number): number {
+  return BACKOFF_MS[Math.min(Math.max(attempts, 1), BACKOFF_MS.length) - 1];
+}
+
+const CATALOG_HASH = "coach.catalog_hash";
+const ROUTINE_HASH = "coach.routine_hash";
+const ALL = "all";
+
+/** Lower tiers go first and block higher ones while they are not delivered. */
+function tierOf(kind: OutboxKind): number {
+  switch (kind) {
+    case "bootstrap":
+      return 0;
+    case "catalog":
+    case "routine":
+      return 1;
+    case "session":
+      return 2;
+    default:
+      return 3;
+  }
+}
+
+export function enqueueBootstrap(now: Date = new Date()): void {
+  upsertOutbox("bootstrap", ALL, "{}", now.toISOString());
+}
+
+/** analyze is sticky while the item waits: a later edit never cancels a first analysis. */
+export function enqueueSession(sessionUuid: string, opts: { analyze: boolean }, now: Date = new Date()): void {
+  const existing = getOutboxItem("session", sessionUuid);
+  let analyze = opts.analyze;
+  if (existing && existing.status === "pending") {
+    try {
+      analyze = analyze || (JSON.parse(existing.payload_json) as { analyze?: boolean }).analyze === true;
+    } catch {
+      // Unreadable flags: keep the new one.
+    }
+  }
+  upsertOutbox("session", sessionUuid, JSON.stringify({ analyze }), now.toISOString());
+}
+
+/**
+ * Queues the catalog / routine when they differ from what the server last
+ * received, and the finished strength sessions that were never handed over
+ * (app closed during the check-in). Nothing to do while a bootstrap is waiting:
+ * it carries all of it.
+ */
+export function syncCoachState(now: Date = new Date()): void {
+  if (!isCoachConnected()) return;
+  if (getOutboxItem("bootstrap", ALL)) return;
+  const iso = now.toISOString();
+  // No baseline yet (the bootstrap never completed): it is what establishes it.
+  const catalogSent = getMeta(CATALOG_HASH);
+  const routineSent = getMeta(ROUTINE_HASH);
+  if (catalogSent && fingerprint(buildCatalogBody()) !== catalogSent) upsertOutbox("catalog", ALL, "{}", iso);
+  if (routineSent && fingerprint(buildRoutineBody()) !== routineSent) upsertOutbox("routine", ALL, "{}", iso);
+  const since = getConnection()?.connectedAt;
+  if (since) {
+    for (const uuid of listUnsentCoachSessions(since)) enqueueSession(uuid, { analyze: true }, now);
+  }
+}
+
+async function sendItem(item: OutboxRow): Promise<void> {
+  switch (item.kind) {
+    case "bootstrap": {
+      await api.post("/v1/sync/bootstrap", buildBootstrapBody(), { timeoutMs: 120_000 });
+      setMeta(CATALOG_HASH, fingerprint(buildCatalogBody()));
+      setMeta(ROUTINE_HASH, fingerprint(buildRoutineBody()));
+      return;
+    }
+    case "catalog": {
+      const body = buildCatalogBody();
+      await api.put("/v1/catalog", body);
+      setMeta(CATALOG_HASH, fingerprint(body));
+      return;
+    }
+    case "routine": {
+      const body = buildRoutineBody();
+      await api.put("/v1/routine", body);
+      setMeta(ROUTINE_HASH, fingerprint(body));
+      return;
+    }
+    case "session": {
+      let analyze = false;
+      try {
+        analyze = (JSON.parse(item.payload_json) as { analyze?: boolean }).analyze === true;
+      } catch {
+        // Flags unreadable: send without triggering an analysis.
+      }
+      const body = buildSessionRequest(item.entity_key, analyze);
+      if (!body) return; // deleted locally before it was sent
+      const res = await api.post<SessionPostResponse>("/v1/sessions", body);
+      // Remembers the hand-over (and the analysis, when there is one) so the
+      // session card works offline and the session is never queued again.
+      upsertCoachCache({
+        id: res.analysis?.id ?? `sent:${item.entity_key}`,
+        session_uuid: item.entity_key,
+        kind: "session",
+        status: res.analysis?.status ?? "sent",
+        json: JSON.stringify(res.analysis ?? {}),
+        updated_at: new Date().toISOString(),
+      });
+      return;
+    }
+    default:
+      // No sender for this kind yet (F5 proposals): nothing to deliver.
+      return;
+  }
+}
+
+export interface FlushResult {
+  sent: number;
+  failed: number;
+  dead: number;
+  /** When to try again, if anything is still waiting. */
+  nextAttemptAt: string | null;
+}
+
+const EMPTY: FlushResult = { sent: 0, failed: 0, dead: 0, nextAttemptAt: null };
+let inFlight: Promise<FlushResult> | null = null;
+
+/** One pass over the queue. Concurrent calls share the same pass. */
+export function flushOutbox(now: Date = new Date()): Promise<FlushResult> {
+  if (!isCoachConnected()) return Promise.resolve(EMPTY);
+  if (inFlight) return inFlight;
+  inFlight = runFlush(now).finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
+}
+
+async function runFlush(now: Date): Promise<FlushResult> {
+  syncCoachState(now);
+  const result: FlushResult = { sent: 0, failed: 0, dead: 0, nextAttemptAt: null };
+  const nowIso = now.toISOString();
+  let blockedTier = Infinity;
+  const note = (iso: string) => {
+    if (!result.nextAttemptAt || iso < result.nextAttemptAt) result.nextAttemptAt = iso;
+  };
+
+  for (const item of listPendingOutbox()) {
+    const tier = tierOf(item.kind);
+    if (tier > blockedTier) break; // an earlier kind is still owed
+    if (item.next_attempt_at > nowIso) {
+      blockedTier = Math.min(blockedTier, tier);
+      note(item.next_attempt_at);
+      continue;
+    }
+    try {
+      await sendItem(item);
+      deleteOutbox(item.id);
+      result.sent++;
+    } catch (e) {
+      const err = e instanceof ApiError ? e : new ApiError("network", e instanceof Error ? e.message : "Falha de rede.");
+      if (err.code === "unauthorized") {
+        // client.ts already disconnected; the queue stays for the next pairing.
+        return result;
+      }
+      if (isTransientError(err)) {
+        const attempts = item.attempts + 1;
+        const wait = Math.max(backoffMs(attempts), err.retryAfterSec * 1000);
+        const next = new Date(now.getTime() + wait).toISOString();
+        recordOutboxRetry(item.id, attempts, next, err.message);
+        result.failed++;
+        blockedTier = Math.min(blockedTier, tier);
+        note(next);
+        // No network / timeout / throttled: further requests would fail the same way.
+        if (err.code === "network" || err.code === "timeout" || err.code === "rate_limited") break;
+      } else {
+        // The server rejected the payload itself (4xx): retrying cannot help.
+        markOutboxDead(item.id, err.message);
+        result.dead++;
+      }
+    }
+  }
+  return result;
+}
+
+/** Enqueue a finished session and send right away, outside the backoff timer. */
+export async function sendSessionNow(sessionUuid: string, opts: { analyze: boolean }): Promise<FlushResult> {
+  if (!isCoachConnected()) return EMPTY;
+  enqueueSession(sessionUuid, opts);
+  return flushOutbox();
+}
+
+/** Starts the triggers (foreground, backoff timer). Returns the stop function. */
+export function startOutboxRunner(): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let stopped = false;
+
+  const schedule = (res: FlushResult) => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (stopped || !res.nextAttemptAt) return;
+    const delay = Math.max(1000, new Date(res.nextAttemptAt).getTime() - Date.now());
+    timer = setTimeout(run, delay);
+  };
+  const run = () => {
+    if (stopped || !isCoachConnected()) return;
+    flushOutbox().then(schedule, () => undefined);
+  };
+
+  const onChange = (state: AppStateStatus) => {
+    if (state === "active") run();
+  };
+  const sub = AppState.addEventListener("change", onChange);
+  run();
+  return () => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+    sub.remove();
+  };
+}
+
+export { countPendingOutbox };

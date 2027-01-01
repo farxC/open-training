@@ -1819,3 +1819,161 @@ export function setMeta(key: string, value: string): void {
   db.runSync("INSERT OR REPLACE INTO user_meta (key, value) VALUES (?, ?)", [key, value]);
 }
 
+
+export function deleteMeta(key: string): void {
+  db.runSync("DELETE FROM user_meta WHERE key = ?", [key]);
+}
+
+// ─── Coach: outbox, analysis cache, unsent sessions ─────────────────────────────
+
+export type OutboxKind = "session" | "catalog" | "routine" | "bootstrap" | "decision";
+
+export interface OutboxRow {
+  id: number;
+  kind: OutboxKind;
+  entity_key: string;
+  payload_json: string;
+  status: "pending" | "dead";
+  attempts: number;
+  next_attempt_at: string;
+  last_error: string | null;
+  created_at: string;
+}
+
+/**
+ * Queues (or replaces) the one pending item of a `(kind, entity_key)`: a newer
+ * request for the same entity overwrites the older one and resets its retry
+ * state, even when the older one was dead (the user fixed the data and edited).
+ */
+export function upsertOutbox(kind: OutboxKind, entityKey: string, payloadJson: string, nowIso: string): void {
+  db.runSync(
+    `INSERT INTO api_outbox (kind, entity_key, payload_json, status, attempts, next_attempt_at, last_error, created_at)
+     VALUES (?, ?, ?, 'pending', 0, ?, NULL, ?)
+     ON CONFLICT(kind, entity_key) DO UPDATE SET
+       payload_json = excluded.payload_json,
+       status = 'pending',
+       attempts = 0,
+       next_attempt_at = excluded.next_attempt_at,
+       last_error = NULL`,
+    [kind, entityKey, payloadJson, nowIso, nowIso]
+  );
+}
+
+export function getOutboxItem(kind: OutboxKind, entityKey: string): OutboxRow | null {
+  return (
+    db.getFirstSync<OutboxRow>("SELECT * FROM api_outbox WHERE kind = ? AND entity_key = ?", [kind, entityKey]) ??
+    null
+  );
+}
+
+/** Pending items in send order: bootstrap, then catalog/routine, then sessions, then the rest. */
+export function listPendingOutbox(): OutboxRow[] {
+  return db.getAllSync<OutboxRow>(
+    `SELECT * FROM api_outbox WHERE status = 'pending'
+     ORDER BY CASE kind WHEN 'bootstrap' THEN 0 WHEN 'catalog' THEN 1 WHEN 'routine' THEN 1
+                        WHEN 'session' THEN 2 ELSE 3 END, id`
+  );
+}
+
+export function listDeadOutbox(): OutboxRow[] {
+  return db.getAllSync<OutboxRow>("SELECT * FROM api_outbox WHERE status = 'dead' ORDER BY id");
+}
+
+export function countPendingOutbox(): number {
+  return db.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM api_outbox WHERE status = 'pending'")?.n ?? 0;
+}
+
+export function deleteOutbox(id: number): void {
+  db.runSync("DELETE FROM api_outbox WHERE id = ?", [id]);
+}
+
+export function clearOutbox(): void {
+  db.runSync("DELETE FROM api_outbox");
+}
+
+export function recordOutboxRetry(id: number, attempts: number, nextAttemptAt: string, error: string): void {
+  db.runSync("UPDATE api_outbox SET attempts = ?, next_attempt_at = ?, last_error = ? WHERE id = ?", [
+    attempts,
+    nextAttemptAt,
+    error,
+    id,
+  ]);
+}
+
+export function markOutboxDead(id: number, error: string): void {
+  db.runSync("UPDATE api_outbox SET status = 'dead', last_error = ? WHERE id = ?", [error, id]);
+}
+
+/** Puts a dead item back in the queue (the user chose to retry it). */
+export function reviveOutbox(id: number, nowIso: string): void {
+  db.runSync(
+    "UPDATE api_outbox SET status = 'pending', attempts = 0, next_attempt_at = ?, last_error = NULL WHERE id = ?",
+    [nowIso, id]
+  );
+}
+
+export interface CoachCacheRow {
+  id: string;
+  session_uuid: string | null;
+  kind: "session" | "explain_exercise" | "proposal" | "exercise_status";
+  status: string;
+  json: string;
+  updated_at: string;
+}
+
+export function upsertCoachCache(row: CoachCacheRow): void {
+  db.runSync(
+    `INSERT INTO coach_analyses_cache (id, session_uuid, kind, status, json, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET session_uuid = excluded.session_uuid, kind = excluded.kind,
+       status = excluded.status, json = excluded.json, updated_at = excluded.updated_at`,
+    [row.id, row.session_uuid, row.kind, row.status, row.json, row.updated_at]
+  );
+}
+
+/** Newest cached row of a kind for a session (or, for explain_exercise, for the uuid stored in session_uuid). */
+export function getCoachCache(kind: CoachCacheRow["kind"], key: string): CoachCacheRow | null {
+  return (
+    db.getFirstSync<CoachCacheRow>(
+      `SELECT * FROM coach_analyses_cache WHERE kind = ? AND session_uuid = ?
+       ORDER BY updated_at DESC, rowid DESC LIMIT 1`,
+      [kind, key]
+    ) ?? null
+  );
+}
+
+export function clearCoachCache(): void {
+  db.runSync("DELETE FROM coach_analyses_cache");
+}
+
+/**
+ * Finished strength sessions that ended at/after `sinceIso` and were never
+ * handed to the Coach (no outbox item, no cached send/analysis): the app was
+ * closed between finishing and sending.
+ */
+export function listUnsentCoachSessions(sinceIso: string): string[] {
+  return db
+    .getAllSync<{ uuid: string }>(
+      `SELECT s.uuid FROM sessions s
+       WHERE s.modality = 'musculacao' AND s.uuid IS NOT NULL
+         AND s.end_time IS NOT NULL AND s.end_time >= ?
+         AND NOT EXISTS (SELECT 1 FROM coach_analyses_cache c WHERE c.session_uuid = s.uuid AND c.kind = 'session')
+         AND NOT EXISTS (SELECT 1 FROM api_outbox o WHERE o.kind = 'session' AND o.entity_key = s.uuid)
+       ORDER BY s.end_time`,
+      [sinceIso]
+    )
+    .map((r) => r.uuid);
+}
+
+/** The split/unit a session was started from, as the Coach API names them. */
+export function getSessionRoutineRef(sessionUuid: string): { splitUuid: string; unitOrdinal: number } | null {
+  const row = db.getFirstSync<{ split_uuid: string; ordinal: number }>(
+    `SELECT rs.uuid AS split_uuid, ru.ordinal AS ordinal
+     FROM sessions s
+     JOIN routine_splits rs ON rs.id = s.split_id
+     JOIN routine_units ru ON ru.id = s.unit_id
+     WHERE s.uuid = ?`,
+    [sessionUuid]
+  );
+  return row ? { splitUuid: row.split_uuid, unitOrdinal: row.ordinal } : null;
+}

@@ -34,7 +34,131 @@ import type {
 // side effect, which crashes in the test environment. See the implementation plan's
 // "Testing strategy" note for why buildExportPayload/applyImport have no automated tests.
 
-export function buildExportPayload(): ExportPayload {
+interface SessionRow {
+  id: number;
+  uuid: string;
+  date: string;
+  name: string | null;
+  notes: string | null;
+  duration_seconds: number | null;
+  start_time: string | null;
+  end_time: string | null;
+  modality: Modality;
+}
+
+const SESSION_ROW_COLUMNS =
+  "id, uuid, date, name, notes, duration_seconds, start_time, end_time, modality";
+
+function exportSession(s: SessionRow, exerciseUuidById: Map<number, string>): ExportedSession {
+  const sessionExerciseRows = db.getAllSync<
+    { id: number; exercise_id: number; order: number } & ConfigRow
+  >(
+    `SELECT se.id, se.exercise_id, se."order", ${configColumnsOf("sec")}
+     FROM session_exercises se
+     LEFT JOIN session_exercise_config sec ON sec.session_exercise_id = se.id
+     WHERE se.session_id = ?
+     ORDER BY se."order"`,
+    [s.id]
+  );
+  // Snapshot muscle groups for this session's exercises, batched per session.
+  const sessionMuscleGroupRows = db.getAllSync<{
+    session_exercise_id: number;
+    muscle_group: string;
+    counting_factor: number;
+  }>(
+    `SELECT sm.session_exercise_id, sm.muscle_group, sm.counting_factor
+     FROM session_exercise_muscle_groups sm
+     JOIN session_exercises se ON se.id = sm.session_exercise_id
+     WHERE se.session_id = ?`,
+    [s.id]
+  );
+  const snapshotGroupsBySessionExerciseId = new Map<number, ExportedExerciseMuscleGroup[]>();
+  for (const { session_exercise_id, muscle_group, counting_factor } of sessionMuscleGroupRows) {
+    const groups = snapshotGroupsBySessionExerciseId.get(session_exercise_id);
+    const entry = { muscle_group, counting_factor };
+    if (groups) groups.push(entry);
+    else snapshotGroupsBySessionExerciseId.set(session_exercise_id, [entry]);
+  }
+  const sets = db.getAllSync<{
+    exercise_id: number;
+    set_number: number;
+    reps: number;
+    weight_kg: number;
+    rpe: number | null;
+    rir: number | null;
+    notes: string | null;
+    distance_km: number | null;
+    duration_sec: number | null;
+    pace_sec: number | null;
+    failure: 0 | 1;
+  }>(
+    `SELECT exercise_id, set_number, reps, weight_kg, rpe, rir, notes, distance_km, duration_sec, pace_sec, failure
+     FROM sets WHERE session_id = ?`,
+    [s.id]
+  );
+  const checkinRow = db.getFirstSync<ExportedCheckin>(
+    `SELECT session_rpe, sleep, readiness, soreness, stress, pain_region, pain_text, notes, created_at
+     FROM session_checkins WHERE session_id = ?`,
+    [s.id]
+  );
+  return {
+    uuid: s.uuid,
+    healthConnect: getHealthImport(s.id) ?? undefined,
+    fitImport: getFitImport(s.id) ?? undefined,
+    date: s.date,
+    name: s.name,
+    notes: s.notes,
+    duration_seconds: s.duration_seconds,
+    start_time: s.start_time,
+    end_time: s.end_time,
+    modality: s.modality,
+    sets: sets.map((st) => ({
+      exercise_uuid: exerciseUuidById.get(st.exercise_id) ?? "",
+      set_number: st.set_number,
+      reps: st.reps,
+      weight_kg: st.weight_kg,
+      rpe: st.rpe,
+      rir: st.rir,
+      notes: st.notes,
+      distance_km: st.distance_km,
+      duration_sec: st.duration_sec,
+      pace_sec: st.pace_sec,
+      failure: st.failure,
+    })),
+    exercises: sessionExerciseRows.map((se) => ({
+      exercise_uuid: exerciseUuidById.get(se.exercise_id) ?? "",
+      order: se.order,
+      config: rowToConfig(se),
+      muscle_groups: snapshotGroupsBySessionExerciseId.get(se.id) ?? [],
+    })),
+    checkin: checkinRow ?? null,
+  };
+}
+
+/** Every session in export shape. */
+export function buildExportedSessions(exerciseUuidById: Map<number, string>): ExportedSession[] {
+  const rows = db.getAllSync<SessionRow>(`SELECT ${SESSION_ROW_COLUMNS} FROM sessions`);
+  return rows.map((r) => exportSession(r, exerciseUuidById));
+}
+
+/** One session in export shape (sets, snapshots, check-in); null when unknown. */
+export function buildExportedSession(sessionUuid: string): ExportedSession | null {
+  const row = db.getFirstSync<SessionRow>(
+    `SELECT ${SESSION_ROW_COLUMNS} FROM sessions WHERE uuid = ?`,
+    [sessionUuid]
+  );
+  if (!row) return null;
+  const uuids = new Map(
+    db.getAllSync<{ id: number; uuid: string }>("SELECT id, uuid FROM exercises").map((e) => [e.id, e.uuid])
+  );
+  return exportSession(row, uuids);
+}
+
+/** Every exercise in export shape, plus the id → uuid map the other sections reference. */
+export function buildExportedExercises(): {
+  exercises: ExportedExercise[];
+  exerciseUuidById: Map<number, string>;
+} {
   const exerciseRows = db.getAllSync<{
     id: number;
     uuid: string;
@@ -84,105 +208,11 @@ export function buildExportPayload(): ExportPayload {
     parent_exercise_uuid: e.parent_exercise_id != null ? exerciseUuidById.get(e.parent_exercise_id) ?? null : null,
     is_default_variation: e.is_default_variation as 0 | 1,
   }));
+  return { exercises, exerciseUuidById };
+}
 
-  const sessionRows = db.getAllSync<{
-    id: number;
-    uuid: string;
-    date: string;
-    name: string | null;
-    notes: string | null;
-    duration_seconds: number | null;
-    start_time: string | null;
-    end_time: string | null;
-    modality: Modality;
-  }>("SELECT id, uuid, date, name, notes, duration_seconds, start_time, end_time, modality FROM sessions");
-
-  const sessions: ExportedSession[] = sessionRows.map((s) => {
-    const sessionExerciseRows = db.getAllSync<
-      { id: number; exercise_id: number; order: number } & ConfigRow
-    >(
-      `SELECT se.id, se.exercise_id, se."order", ${configColumnsOf("sec")}
-       FROM session_exercises se
-       LEFT JOIN session_exercise_config sec ON sec.session_exercise_id = se.id
-       WHERE se.session_id = ?
-       ORDER BY se."order"`,
-      [s.id]
-    );
-    // Snapshot muscle groups for this session's exercises, batched per session.
-    const sessionMuscleGroupRows = db.getAllSync<{
-      session_exercise_id: number;
-      muscle_group: string;
-      counting_factor: number;
-    }>(
-      `SELECT sm.session_exercise_id, sm.muscle_group, sm.counting_factor
-       FROM session_exercise_muscle_groups sm
-       JOIN session_exercises se ON se.id = sm.session_exercise_id
-       WHERE se.session_id = ?`,
-      [s.id]
-    );
-    const snapshotGroupsBySessionExerciseId = new Map<number, ExportedExerciseMuscleGroup[]>();
-    for (const { session_exercise_id, muscle_group, counting_factor } of sessionMuscleGroupRows) {
-      const groups = snapshotGroupsBySessionExerciseId.get(session_exercise_id);
-      const entry = { muscle_group, counting_factor };
-      if (groups) groups.push(entry);
-      else snapshotGroupsBySessionExerciseId.set(session_exercise_id, [entry]);
-    }
-    const sets = db.getAllSync<{
-      exercise_id: number;
-      set_number: number;
-      reps: number;
-      weight_kg: number;
-      rpe: number | null;
-      rir: number | null;
-      notes: string | null;
-      distance_km: number | null;
-      duration_sec: number | null;
-      pace_sec: number | null;
-      failure: 0 | 1;
-    }>(
-      `SELECT exercise_id, set_number, reps, weight_kg, rpe, rir, notes, distance_km, duration_sec, pace_sec, failure
-       FROM sets WHERE session_id = ?`,
-      [s.id]
-    );
-    const checkinRow = db.getFirstSync<ExportedCheckin>(
-      `SELECT session_rpe, sleep, readiness, soreness, stress, pain_region, pain_text, notes, created_at
-       FROM session_checkins WHERE session_id = ?`,
-      [s.id]
-    );
-    return {
-      uuid: s.uuid,
-      healthConnect: getHealthImport(s.id) ?? undefined,
-      fitImport: getFitImport(s.id) ?? undefined,
-      date: s.date,
-      name: s.name,
-      notes: s.notes,
-      duration_seconds: s.duration_seconds,
-      start_time: s.start_time,
-      end_time: s.end_time,
-      modality: s.modality,
-      sets: sets.map((st) => ({
-        exercise_uuid: exerciseUuidById.get(st.exercise_id) ?? "",
-        set_number: st.set_number,
-        reps: st.reps,
-        weight_kg: st.weight_kg,
-        rpe: st.rpe,
-        rir: st.rir,
-        notes: st.notes,
-        distance_km: st.distance_km,
-        duration_sec: st.duration_sec,
-        pace_sec: st.pace_sec,
-        failure: st.failure,
-      })),
-      exercises: sessionExerciseRows.map((se) => ({
-        exercise_uuid: exerciseUuidById.get(se.exercise_id) ?? "",
-        order: se.order,
-        config: rowToConfig(se),
-        muscle_groups: snapshotGroupsBySessionExerciseId.get(se.id) ?? [],
-      })),
-      checkin: checkinRow ?? null,
-    };
-  });
-
+/** Every routine split (archived ones included) in export shape. */
+export function buildExportedSplits(exerciseUuidById: Map<number, string>): ExportedSplit[] {
   const splitRows = db.getAllSync<{
     id: number;
     uuid: string;
@@ -257,8 +287,19 @@ export function buildExportPayload(): ExportPayload {
       }),
     };
   });
+  return routineSplits;
+}
 
-  const splitUuidById = new Map(splitRows.map((sp) => [sp.id, sp.uuid]));
+export function buildExportPayload(): ExportPayload {
+  const { exercises, exerciseUuidById } = buildExportedExercises();
+
+  const sessions = buildExportedSessions(exerciseUuidById);
+
+  const routineSplits = buildExportedSplits(exerciseUuidById);
+
+  const splitUuidById = new Map(
+    db.getAllSync<{ id: number; uuid: string }>("SELECT id, uuid FROM routine_splits").map((sp) => [sp.id, sp.uuid])
+  );
 
   const programRows = db.getAllSync<{
     id: number;
