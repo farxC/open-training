@@ -20,6 +20,7 @@ const (
 	CodeInvalidOutput = "ai_invalid_output"
 	CodeRateLimited   = "rate_limited" // the per-user hourly cap, not OpenRouter's
 	CodeStale         = "stale_analysis"
+	CodeInternal      = "internal"
 )
 
 // Fixed messages (pt-BR). Upstream text is never stored.
@@ -33,6 +34,7 @@ var messages = map[string]string{
 	CodeInvalidOutput:          "A IA devolveu uma resposta fora das regras duas vezes. Tente reanalisar.",
 	CodeRateLimited:            "Limite de análises por hora atingido. Tente de novo mais tarde.",
 	CodeStale:                  "Os dados da sessão mudaram. Reanalise.",
+	CodeInternal:               "Erro interno ao analisar. Tente reanalisar.",
 }
 
 // Message returns the fixed message of an error code.
@@ -266,4 +268,17 @@ func correctionMessage(problems []string) string {
 		sb.WriteString("\n")
 	}
 	return sb.String()
+}
+
+// GiveUp is jobs.Runner.OnGiveUp: when a job ends for good (panic, database
+// errors on the last attempt) an analysis still queued or running is closed as
+// failed, so the app never waits on it forever. It does nothing otherwise.
+func (s *Service) GiveUp(ctx context.Context, job store.Job, _ error) {
+	a, err := s.Store.GetAnalysis(ctx, job.UserID, job.RefID)
+	if err != nil || (a.Status != "queued" && a.Status != "running") {
+		return
+	}
+	if err := s.fail(ctx, job, CodeInternal, nil); err != nil {
+		s.log().Error("coach: close analysis", "analysis", job.RefID)
+	}
 }

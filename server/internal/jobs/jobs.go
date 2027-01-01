@@ -72,6 +72,10 @@ type Runner struct {
 	Log     *slog.Logger
 	Now     func() time.Time
 	Poll    time.Duration // default 1 s
+	// OnGiveUp, if set, is called after a job is failed for good (permanent
+	// error, panic or attempts exhausted) so the owner can close what the job
+	// was working on. It must be idempotent.
+	OnGiveUp func(ctx context.Context, job store.Job, err error)
 
 	wakes []chan struct{}
 	wg    sync.WaitGroup
@@ -178,14 +182,22 @@ func (r *Runner) run(ctx context.Context, job store.Job) {
 		r.check(r.Store.ReleaseJob(sctx, job.ID, now))
 	case errors.As(err, &perm):
 		r.check(r.Store.FailJob(sctx, job.ID, short(err), now))
+		r.giveUp(sctx, job, err)
 	case job.Attempts >= MaxAttempts:
 		r.check(r.Store.FailJob(sctx, job.ID, short(err), now))
+		r.giveUp(sctx, job, err)
 	default:
 		wait := Backoff(job.Attempts)
 		if errors.As(err, &retry) && retry.after > 0 {
 			wait = retry.after
 		}
 		r.check(r.Store.RetryJob(sctx, job.ID, now.Add(wait), short(err), now))
+	}
+}
+
+func (r *Runner) giveUp(ctx context.Context, job store.Job, err error) {
+	if r.OnGiveUp != nil {
+		r.OnGiveUp(ctx, job, err)
 	}
 }
 

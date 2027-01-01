@@ -262,3 +262,38 @@ func TestUserLimiter(t *testing.T) {
 		t.Fatal("deveria liberar 1 vaga a cada 2 min")
 	}
 }
+
+func TestOnGiveUpRunsOnlyWhenTheJobEndsForGood(t *testing.T) {
+	st, clk := setup(t)
+	var mu sync.Mutex
+	gave := map[string]bool{}
+	r := &Runner{Store: st, Workers: 3, Now: clk.Now,
+		OnGiveUp: func(_ context.Context, j store.Job, _ error) { mu.Lock(); gave[j.RefID] = true; mu.Unlock() },
+		Handle: func(ctx context.Context, j store.Job) error {
+			switch j.RefID {
+			case "ok":
+				return nil
+			case "perm":
+				return Permanent(errors.New("x"))
+			case "panic":
+				panic("boom")
+			}
+			return RetryIn(time.Hour, errors.New("later")) // retried, not given up
+		}}
+	start(t, r)
+	for i, ref := range []string{"ok", "perm", "panic", "retry"} {
+		_ = st.EnqueueJob(context.Background(), string(rune('A'+i)), "session", ref, clk.Now())
+	}
+	eventually(t, "jobs settled", func() bool {
+		a, _ := jobStatus(t, st, "perm")
+		b, _ := jobStatus(t, st, "panic")
+		c, _ := jobStatus(t, st, "retry")
+		d, _ := jobStatus(t, st, "ok")
+		return a == "failed" && b == "failed" && c == "queued" && d == "done"
+	})
+	mu.Lock()
+	defer mu.Unlock()
+	if !gave["perm"] || !gave["panic"] || gave["ok"] || gave["retry"] {
+		t.Fatalf("gave up: %v", gave)
+	}
+}

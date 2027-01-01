@@ -517,3 +517,25 @@ func TestUnknownJobKindIsPermanent(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 }
+
+func TestGiveUpClosesPendingAnalysesOnly(t *testing.T) {
+	e := newEnv(t, nil)
+	e.ready()
+	id, job := e.newSession(detect.StateStalled)
+	e.svc.GiveUp(context.Background(), job, errors.New("boom"))
+	if a := e.get(id); a.Status != "failed" || *a.ErrorCode != CodeInternal || *a.ErrorMessage != Message(CodeInternal) {
+		t.Fatalf("%+v", a)
+	}
+	// a finished analysis is left alone
+	if err := e.st.FinishJob(context.Background(), job.ID, t0); err != nil {
+		t.Fatal(err)
+	}
+	id2, job2 := e.analysis("s-prev", detect.StateStalled)
+	if err := e.svc.Handle(context.Background(), job2); err != nil || e.get(id2).Status != "done" {
+		t.Fatalf("%v", err)
+	}
+	e.svc.GiveUp(context.Background(), job2, errors.New("late"))
+	if e.get(id2).Status != "done" {
+		t.Fatal("GiveUp reopened a finished analysis")
+	}
+}

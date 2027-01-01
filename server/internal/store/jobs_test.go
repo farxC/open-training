@@ -102,6 +102,13 @@ func TestRecoverStuck(t *testing.T) {
 	if _, err := s.db.Exec(`UPDATE jobs SET locked_at = ? WHERE ref_id = 'fresh'`, FormatTime(t0.Add(4*time.Minute))); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := s.db.Exec(`INSERT INTO users (id, created_at) VALUES ('C', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`INSERT INTO analyses (id, user_id, kind, session_uuid, status, stale, rules_version, created_at)
+	                        VALUES ('exhausted', 'C', 'session', 's', 'running', 0, 1, 'x')`); err != nil {
+		t.Fatal(err)
+	}
 	n, err := s.RecoverStuck(ctx, t0.Add(6*time.Minute), 5*time.Minute, 3)
 	if err != nil || n != 2 {
 		t.Fatalf("n=%d err=%v", n, err)
@@ -113,5 +120,10 @@ func TestRecoverStuck(t *testing.T) {
 	}
 	if status("fresh") != "running" || status("stuck") != "queued" || status("exhausted") != "failed" {
 		t.Fatalf("%s %s %s", status("fresh"), status("stuck"), status("exhausted"))
+	}
+	// the analysis of a job that gave up does not wait forever
+	var as, code string
+	if err := s.db.QueryRow(`SELECT status, error_code FROM analyses WHERE id = 'exhausted'`).Scan(&as, &code); err != nil || as != "failed" || code != "internal" {
+		t.Fatalf("analysis: %s %s %v", as, code, err)
 	}
 }

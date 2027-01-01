@@ -181,6 +181,15 @@ func (s *Store) RecoverStuck(ctx context.Context, now time.Time, olderThan time.
 	cutoff := FormatTime(now.Add(-olderThan))
 	var n int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		// An analysis whose job gives up here would otherwise wait forever.
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE analyses SET status = 'failed', error_code = 'internal', error_message = 'Erro interno ao analisar. Tente reanalisar.', finished_at = ?
+			  WHERE status IN ('queued','running') AND EXISTS (
+			        SELECT 1 FROM jobs j WHERE j.user_id = analyses.user_id AND j.ref_id = analyses.id
+			           AND j.status = 'running' AND j.locked_at < ? AND j.attempts >= ?)`,
+			FormatTime(now), cutoff, maxAttempts); err != nil {
+			return err
+		}
 		res, err := tx.ExecContext(ctx,
 			`UPDATE jobs SET status = 'failed', locked_at = NULL, last_error = 'stuck', updated_at = ?
 			  WHERE status = 'running' AND locked_at < ? AND attempts >= ?`, FormatTime(now), cutoff, maxAttempts)
