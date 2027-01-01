@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/farxC/open-training/server/internal/auth"
@@ -44,7 +45,7 @@ type analysisItem struct {
 	Response     json.RawMessage `json:"response,omitempty"`
 	Detection    json.RawMessage `json:"detection,omitempty"`
 	Usage        *usageDTO       `json:"usage,omitempty"`
-	Proposals    *[]any          `json:"proposals,omitempty"`
+	Proposals    *[]proposalDTO  `json:"proposals,omitempty"`
 }
 
 func rfc3339(t time.Time) string { return t.UTC().Format(time.RFC3339) }
@@ -77,7 +78,8 @@ func toItem(a store.AnalysisRow, full bool) analysisItem {
 	return it
 }
 
-func withUsage(it analysisItem, a store.AnalysisRow) analysisItem {
+// withUsage adds the usage block and the proposals of the analysis.
+func withUsage(it analysisItem, a store.AnalysisRow, proposals []store.ProposalRow) analysisItem {
 	var req struct {
 		PromptVersion *string `json:"promptVersion"`
 	}
@@ -86,8 +88,8 @@ func withUsage(it analysisItem, a store.AnalysisRow) analysisItem {
 		PromptTokens: a.PromptTokens, CompletionTokens: a.CompletionTk, CostUSD: a.CostUSD,
 		Model: a.Model, PromptVersion: req.PromptVersion, RulesVersion: a.RulesVersion,
 	}
-	empty := []any{}
-	it.Proposals = &empty // proposals arrive in F5
+	list := toProposalDTOs(proposals)
+	it.Proposals = &list
 	return it
 }
 
@@ -95,7 +97,9 @@ func withUsage(it analysisItem, a store.AnalysisRow) analysisItem {
 func (s *Server) handleListAnalyses(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 	q := r.URL.Query()
 	f := store.AnalysisFilter{SessionUUID: q.Get("session"), Kind: q.Get("kind"), ExerciseUUID: q.Get("exercise")}
-	if f.Kind != "" && f.Kind != "session" && f.Kind != "explain_exercise" {
+	switch f.Kind {
+	case "", "session", "explain_exercise", "propose_swap", "propose_split":
+	default:
 		validationFailed(w, "kind inválido.")
 		return
 	}
@@ -107,28 +111,49 @@ func (s *Server) handleListAnalyses(w http.ResponseWriter, r *http.Request, p au
 		}
 		f.Limit = n
 	}
+	full := f.SessionUUID != "" || f.ExerciseUUID != "" || strings.HasPrefix(f.Kind, "propose_")
+	if full {
+		s.expireProposals(r.Context(), p.UserID)
+	}
 	rows, err := s.store.ListAnalyses(r.Context(), p.UserID, f)
 	if err != nil {
 		s.fail(w, "list analyses", err)
 		return
 	}
-	full := f.SessionUUID != "" || f.ExerciseUUID != ""
+	var byAnalysis map[string][]store.ProposalRow
+	if full {
+		ids := make([]string, len(rows))
+		for i, a := range rows {
+			ids[i] = a.ID
+		}
+		if byAnalysis, err = s.store.ProposalsForAnalyses(r.Context(), p.UserID, ids); err != nil {
+			s.fail(w, "list analyses proposals", err)
+			return
+		}
+	}
 	items := make([]analysisItem, 0, len(rows))
 	for _, a := range rows {
 		it := toItem(a, full)
 		if full {
-			it = withUsage(it, a)
+			it = withUsage(it, a, byAnalysis[a.ID])
 		}
 		items = append(items, it)
 	}
 	out := map[string]any{"analyses": items}
 	if f.SessionUUID != "" {
-		out["proposals"] = []any{} // proposals arrive in F5
+		// The pending proposals of the person: what the session screen offers next.
+		pending, err := s.store.ListProposals(r.Context(), p.UserID, "pending")
+		if err != nil {
+			s.fail(w, "list analyses proposals", err)
+			return
+		}
+		out["proposals"] = toProposalDTOs(pending)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) handleGetAnalysis(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	s.expireProposals(r.Context(), p.UserID)
 	a, err := s.store.GetAnalysis(r.Context(), p.UserID, r.PathValue("id"))
 	if errors.Is(err, store.ErrNotFound) {
 		notFound(w)
@@ -138,7 +163,12 @@ func (s *Server) handleGetAnalysis(w http.ResponseWriter, r *http.Request, p aut
 		s.fail(w, "get analysis", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, withUsage(toItem(a, true), a))
+	props, err := s.store.ProposalsForAnalyses(r.Context(), p.UserID, []string{a.ID})
+	if err != nil {
+		s.fail(w, "get analysis proposals", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, withUsage(toItem(a, true), a, props[a.ID]))
 }
 
 // GET /v1/analyses/{id}/context returns exactly what was sent to the model.
@@ -204,6 +234,8 @@ func (s *Server) handleRetryAnalysis(w http.ResponseWriter, r *http.Request, p a
 				det, err = json.Marshal(out)
 			}
 		}
+	case (a.Kind == "propose_swap" || a.Kind == "propose_split") && a.Status != "done":
+		det = a.Detection // the request is in request_json; only a failed proposal is redone
 	default:
 		validationFailed(w, "Esta análise não pode ser refeita.")
 		return

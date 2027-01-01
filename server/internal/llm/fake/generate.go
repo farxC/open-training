@@ -15,6 +15,12 @@ import (
 // simulated response. It follows the same rules the validator enforces, so a
 // full run works without a key or the network.
 func Generate(r llm.Request) (string, error) {
+	switch r.SchemaName {
+	case "swap_proposal":
+		return swapAnswer(contextJSON(r))
+	case "split_proposal":
+		return splitAnswer(contextJSON(r))
+	}
 	var ctx struct {
 		Detection json.RawMessage `json:"detection"`
 	}

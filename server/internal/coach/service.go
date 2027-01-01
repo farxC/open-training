@@ -81,14 +81,18 @@ func (s *Service) log() *slog.Logger {
 // Handle is the jobs.Handler.
 func (s *Service) Handle(ctx context.Context, job store.Job) error {
 	switch job.Kind {
-	case "analyze_session", "explain_exercise":
+	case "analyze_session", "explain_exercise", "propose_swap", "propose_split":
 		return s.run(ctx, job)
 	}
 	return jobs.Permanent(fmt.Errorf("unknown job kind %q", job.Kind))
 }
 
 func (s *Service) fail(ctx context.Context, job store.Job, code string, u *store.Usage) error {
-	err := s.Store.FailAnalysis(context.WithoutCancel(ctx), job.UserID, job.RefID, code, messages[code], u, s.now())
+	return s.failWith(ctx, job, code, messages[code], u)
+}
+
+func (s *Service) failWith(ctx context.Context, job store.Job, code, msg string, u *store.Usage) error {
+	err := s.Store.FailAnalysis(context.WithoutCancel(ctx), job.UserID, job.RefID, code, msg, u, s.now())
 	if errors.Is(err, store.ErrAnalysisClosed) {
 		return nil // already closed (recovery or a newer run): keep what is there
 	}
@@ -143,6 +147,8 @@ func (s *Service) run(ctx context.Context, job store.Job) error {
 		name    string
 		tokens  int
 		check   func(content string) (any, []string)
+		// done stores the validated answer; nil means FinishAnalysis.
+		done func(value any, u store.Usage) error
 	)
 	switch job.Kind {
 	case "analyze_session":
@@ -158,6 +164,43 @@ func (s *Service) run(ctx context.Context, job store.Job) error {
 		}
 		system, schema, name, tokens = systemPrompt("session"), SessionSchema(), schemaSession, maxTokensSession
 		check = func(c string) (any, []string) { v, e := ValidateSession(c, facts); return v, e }
+	case "propose_swap", "propose_split":
+		facts, ferr := LoadProposalFacts(ctx, s.Store, job.UserID)
+		if ferr != nil {
+			return s.contextError(ctx, job, ferr)
+		}
+		kind := strings.TrimPrefix(job.Kind, "propose_")
+		if job.Kind == "propose_swap" {
+			var req SwapRequest
+			if json.Unmarshal(a.Request, &req) != nil || req.ExerciseUUID == "" {
+				return s.permanent(ctx, job, CodeInvalidOutput, nil)
+			}
+			if !facts.SwapRequestOK(req) {
+				return s.failWith(ctx, job, CodeStale, staleProposalMessage, nil)
+			}
+			if ctxJSON, err = b.Swap(ctx, job.UserID, req, a.Detection, facts); err != nil {
+				return s.contextError(ctx, job, err)
+			}
+			system, schema, name, tokens = systemPrompt("swap"), SwapSchema(), schemaSwap, maxTokensSwap
+			check = func(c string) (any, []string) { v, e := ValidateSwap(c, facts, req); return v, e }
+		} else {
+			var req SplitRequest
+			if json.Unmarshal(a.Request, &req) != nil {
+				return s.permanent(ctx, job, CodeInvalidOutput, nil)
+			}
+			if !facts.SplitRequestOK(req) {
+				return s.failWith(ctx, job, CodeStale, staleProposalMessage, nil)
+			}
+			if ctxJSON, err = b.Split(ctx, job.UserID, req, a.Detection, facts); err != nil {
+				return s.contextError(ctx, job, err)
+			}
+			system, schema, name, tokens = systemPrompt("split"), SplitSchema(), schemaSplit, maxTokensSplit
+			check = func(c string) (any, []string) { v, e := ValidateSplit(c, facts, req); return v, e }
+		}
+		done = func(v any, u store.Usage) error {
+			_, err := s.Store.FinishProposal(context.WithoutCancel(ctx), job.UserID, job.RefID, kind, canonical(v), facts.Hash, u, s.now())
+			return err
+		}
 	default:
 		if a.ExerciseUUID == nil {
 			return s.permanent(ctx, job, CodeInvalidOutput, nil)
@@ -170,7 +213,7 @@ func (s *Service) run(ctx context.Context, job store.Job) error {
 		check = func(c string) (any, []string) { v, e := ValidateExplain(c, exercise); return v, e }
 	}
 
-	reqJSON, _ := json.Marshal(map[string]any{
+	reqJSON := requestWithMeta(a.Request, map[string]any{
 		"promptVersion": PromptVersion, "schema": name, "maxTokens": tokens, "model": model,
 	})
 	if err := s.Store.StartAnalysis(ctx, job.UserID, job.RefID, ctxJSON, reqJSON, model); err != nil {
@@ -205,7 +248,15 @@ func (s *Service) run(ctx context.Context, job store.Job) error {
 
 		value, problems := check(resp.Content)
 		if len(problems) == 0 {
-			err := s.Store.FinishAnalysis(context.WithoutCancel(ctx), job.UserID, job.RefID, canonical(value), used, s.now())
+			var err error
+			if done != nil {
+				err = done(value, used)
+			} else {
+				err = s.Store.FinishAnalysis(context.WithoutCancel(ctx), job.UserID, job.RefID, canonical(value), used, s.now())
+			}
+			if errors.Is(err, store.ErrRoutineChanged) {
+				return s.failWith(ctx, job, CodeStale, staleProposalMessage, &used)
+			}
 			if errors.Is(err, store.ErrAnalysisClosed) {
 				s.log().Warn("coach: result dropped, analysis already closed", "analysis", job.RefID)
 				return nil
@@ -219,6 +270,20 @@ func (s *Service) run(ctx context.Context, job store.Job) error {
 		)
 	}
 	return s.permanent(ctx, job, CodeInvalidOutput, &used)
+}
+
+// requestWithMeta adds the call parameters to the request the analysis was
+// created with (the proposals keep what the person asked for there).
+func requestWithMeta(existing json.RawMessage, meta map[string]any) []byte {
+	m := map[string]any{}
+	if len(existing) > 0 {
+		_ = json.Unmarshal(existing, &m)
+	}
+	for k, v := range meta {
+		m[k] = v
+	}
+	b, _ := json.Marshal(m)
+	return b
 }
 
 // contextError handles a failure while reading the user's data.

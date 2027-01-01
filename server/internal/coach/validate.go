@@ -237,15 +237,22 @@ func toSet(l []string) map[string]bool {
 	return m
 }
 
-// forbidden are phrases (accent- and case-insensitive) that the product never
-// suggests: deload under any name, and changing the split (design D7).
-var forbidden = []string{
+// forbiddenDeload are phrases (accent- and case-insensitive) that the product
+// never suggests: deload under any name. forbiddenSplit are the phrases that
+// change the split, which a session analysis or a swap never suggests (design
+// D7); a split proposal, asked for explicitly, may talk about splits.
+var forbiddenDeload = []string{
 	"deload", "de-load", "de load", "descarga", "semana leve", "semana mais leve",
 	"reduzir volume para recuperar", "reduzir o volume para recuperar", "reduzir volume pra recuperar",
 	"reduza o volume para recuperar", "reduza volume para recuperar", "diminuir o volume para recuperar",
+}
+
+var forbiddenSplit = []string{
 	"trocar de split", "trocar o split", "mudar de split", "mudar o split", "novo split", "outro split",
 	"trocar de divisao", "trocar a divisao", "mudar de divisao", "mudar a divisao", "nova divisao de treino",
 }
+
+var forbidden = append(append([]string{}, forbiddenDeload...), forbiddenSplit...)
 
 func checkForbidden(c *collector, texts []string) {
 	for _, t := range texts {
@@ -256,10 +263,21 @@ func checkForbidden(c *collector, texts []string) {
 	}
 }
 
-func forbiddenIn(s string) string {
-	n := normalize(s)
-	for _, p := range forbidden {
-		if strings.Contains(n, p) {
+// checkDeload is checkForbidden for a split proposal: only deload is banned.
+func checkDeload(c *collector, texts []string) {
+	for _, t := range texts {
+		if containsAny(normalize(t), forbiddenDeload) != "" {
+			c.add("o texto não pode sugerir deload (nem com outro nome: semana leve, semana de descarga); remova esse trecho")
+			return
+		}
+	}
+}
+
+func forbiddenIn(s string) string { return containsAny(normalize(s), forbidden) }
+
+func containsAny(normalized string, list []string) string {
+	for _, p := range list {
+		if strings.Contains(normalized, p) {
 			return p
 		}
 	}

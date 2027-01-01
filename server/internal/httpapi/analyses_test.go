@@ -117,7 +117,7 @@ func TestAnalysisEndToEnd(t *testing.T) {
 		t.Fatalf("%+v", light)
 	}
 	expect(t, e.do("GET", "/v1/analyses?limit=0", a.Token, ""), 422, "validation_failed")
-	expect(t, e.do("GET", "/v1/analyses?kind=propose_swap", a.Token, ""), 422, "validation_failed")
+	expect(t, e.do("GET", "/v1/analyses?kind=bogus", a.Token, ""), 422, "validation_failed")
 
 	// the context is what was sent, and never holds the key
 	rec = e.do("GET", "/v1/analyses/"+id+"/context", a.Token, "")

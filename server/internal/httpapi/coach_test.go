@@ -237,8 +237,8 @@ func TestRoutineReplaceAndProposalExpiry(t *testing.T) {
 	db := e.rawDB()
 	for _, q := range []string{
 		`INSERT INTO analyses (id,user_id,kind,status,rules_version,created_at) VALUES ('an1','%[1]s','propose_swap','done',1,'2026-12-31T00:00:00.000Z')`,
-		fmt.Sprintf(`INSERT INTO proposals VALUES ('p-same','%%[1]s','an1','swap','{}','pending','%s','2026-12-31T00:00:00.000Z',NULL)`, hash),
-		`INSERT INTO proposals VALUES ('p-old','%[1]s','an1','swap','{}','pending','other','2026-12-31T00:00:00.000Z',NULL)`,
+		fmt.Sprintf(`INSERT INTO proposals (id,user_id,analysis_id,kind,payload_json,status,routine_hash,created_at,decided_at) VALUES ('p-same','%%[1]s','an1','swap','{}','pending','%s','2026-12-31T00:00:00.000Z',NULL)`, hash),
+		`INSERT INTO proposals (id,user_id,analysis_id,kind,payload_json,status,routine_hash,created_at,decided_at) VALUES ('p-old','%[1]s','an1','swap','{}','pending','other','2026-12-31T00:00:00.000Z',NULL)`,
 	} {
 		if _, err := db.Exec(strings.ReplaceAll(q, "%[1]s", a.UserID)); err != nil {
 			t.Fatal(err)
