@@ -106,7 +106,7 @@ sequenceDiagram
   API-->>App: código para o novo aparelho
 ```
 
-- **Código:** 8 caracteres base32 sem ambíguos (`ABCD-EFGH`), uso único, expira em 15 min, guardado só como SHA-256. 5 tentativas erradas por IP a cada 15 min.
+- **Código:** 8 caracteres de um alfabeto de 31 símbolos sem ambíguos (sem I, L, O, 0, 1; `ABCD-EFGH`, ~39,6 bits), uso único, expira em 15 min, guardado só como SHA-256. 5 tentativas erradas por IP a cada 15 min.
 - **Token do aparelho:** 32 bytes aleatórios, base64url, prefixo `otd_`. O banco guarda só o SHA-256. Sem expiração automática, mas revogável (`DELETE /v1/devices/{id}` ou `otctl devices revoke`). `last_seen_at` é atualizado no máximo 1×/hora.
 - **Dev local:** com `OT_DEV=1` e banco sem usuários, a API imprime um código de pareamento no boot.
 - **Limitação aceita:** dois aparelhos do mesmo usuário enviam para o mesmo espelho (uuids não colidem), mas o banco local de cada aparelho não é sincronizado. Sync bidirecional fica fora do escopo.
@@ -124,7 +124,8 @@ sequenceDiagram
 | `OT_LLM_FAKE` | `0` | `1` usa `llm/fake` (dev/E2E sem custo) |
 | `OT_WORKERS` | `2` | workers de jobs |
 | `OT_MAX_BODY_MB` / `OT_MAX_BOOTSTRAP_MB` | `2` / `25` | limites de corpo |
-| `OT_DEV` | `0` | logs legíveis, código de pareamento no boot |
+| `OT_TRUSTED_PROXIES` | vazio | IPs/CIDRs de proxies confiáveis (Caddy); só deles vale `X-Forwarded-For`. IPv6 agrupado por /64 no limite de tentativas |
+| `OT_DEV` | `0` | logs legíveis, código de pareamento no boot; recusado quando `OT_PUBLIC_URL` é https |
 
 O boot falha com mensagem clara se uma variável obrigatória faltar ou for inválida.
 
@@ -227,6 +228,7 @@ CREATE TABLE proposals (
 - `effort` = média de `rpe` (ou `10 − rirEff`) **só das séries de trabalho**: `effort ≥ 6` ou a série de `topLoad`; aquecimento e séries leves ficam fora (a estimativa de RIR longe da falha é ruim). Sem dado: nulo.
 - `order` = posição do exercício na sessão; `orderChanged` = variou ≥ 2 posições dentro da janela (só metadado para a IA; não zera a janela).
 - `volumeLoad` = Σ `weight_kg × reps`.
+- **`perf` (desempenho, sem reserva; decisão de 2026-12-31):** maior `weight_kg × (1 + reps/30)` entre as séries (1 rep = carga; reps até 30). É um **índice relativo** do que foi feito, usado para dizer se o exercício ficou plano, subiu ou caiu. Não aparece como e1RM. O `e1rm` com reserva continua como **capacidade estimada** para a IA e para o eixo de esforço. Motivo: com reserva no e1RM, mudar 1 RIR na mesma carga movia o e1RM ~2,6%, saía da faixa plana e escondia `stalled_effort_rising`/`effortDropping`; e acima de 10 reps não havia métrica para detectar regressão. Peso corporal/assistido: `perf` = reps no topo (assistido com carga invertida).
 - **Peso corporal** (`uses_bodyweight=1` e carga 0, ou `load_mode` `added`/`assisted`): usa `repsAtTop` e a carga adicional/assistência como sinal; e1RM só quando `load_mode=added` com carga > 0. A carga assistida é invertida (menos assistência = progresso).
 - **Configuração mudou** (snapshot diferente do da exposição anterior, ex.: pegada ou inclinação do banco): a janela recomeça a partir dali, e o estado traz `configChanged: true`.
 
@@ -235,20 +237,20 @@ CREATE TABLE proposals (
 **Regras (calibradas pela pesquisa da F0, `thresholds.go`, `RulesVersion = 1`; fontes na pesquisa §5.1):**
 ```
 if !janelaValida                                  → insufficient_data
-Δe1rm   = mediana(e1rm das 2 últimas) / mediana(e1rm das 2 primeiras) − 1
+Δperf   = mediana(perf das 2 últimas) / mediana(perf das 2 primeiras) − 1   (classificação usa Δperf; Δe1rm vai à IA como contexto)
 Δeffort = média(effort 2 últimas) − média(effort 2 primeiras)   (se houver; só séries de trabalho)
 topLoadFlat  = |mediana(topLoad 2 últimas) − mediana(topLoad 2 primeiras)| ≤ max(0,5 kg, 1%)
 repsFlat     = mediana(repsAtTop 2 últimas) ≤ mediana(repsAtTop 2 primeiras)
-regressão    = e1rm ≥ 5% abaixo da mediana das anteriores (mín. 2) em 2 exposições seguidas:
+regressão    = perf ≥ 5% abaixo da mediana das anteriores (mín. 2) em 2 exposições seguidas:
     Δeffort ≤ −1,5                                → consolidating + flag deloadLikely   (treino leve intencional; o flag só informa, o Coach não sugere deload)
     senão                                         → regressing
-topLoadFlat && repsFlat && |Δe1rm| ≤ 2,5% && span ≥ spanMínimo:
+topLoadFlat && repsFlat && |Δperf| ≤ 2,5% && span ≥ spanMínimo:
     effortLogged < 50% nas exposições da janela   → stalled_effort_unknown   (não dá para separar platô de sobra)
     Δeffort ≤ −1,0                                → consolidating + flag effortDropping   (mesma carga custando menos: adaptação)
     mediana(rirTop) ≥ 3                           → stalled_with_reserve     (carga parada, mas sobrando margem: falta progredir, não é platô)
     Δeffort ≥ +1 ou rirTop caiu ≥ 2               → stalled_effort_rising    (mesma carga custando mais: fadiga; +1,0..1,4 moderado, ≥ +1,5 forte)
     senão (perto da falha, rirTop ≤ 2)            → stalled                  (platô real)
-Δe1rm ≥ +2,5% || topLoad subiu || repsAtTop subiu na mesma carga:
+Δperf ≥ +2,5% || topLoad subiu || repsAtTop subiu na mesma carga:
     Δeffort ≥ +1,5                                → consolidating + flag effortSpike   (o ganho pode ser só ir mais perto da falha)
     senão                                         → progressing
 senão                                               → consolidating
@@ -272,7 +274,7 @@ senão                                               → consolidating
       { "date": "2026-11-20", "topLoad": 80, "repsAtTop": 6, "rirTop": 1, "failureSets": 0, "e1rm": 98.7, "effort": 9 },
       { "date": "2026-12-29", "topLoad": 80, "repsAtTop": 6, "rirTop": 0, "failureSets": 2, "e1rm": 96.0, "effort": 10 }
     ],
-    "deltas": { "e1rmPct": -2.7, "effort": 1.0, "rirTop": -1 },
+    "deltas": { "perfPct": 0.0, "e1rmPct": -2.7, "effort": 1.0, "rirTop": -1 },
     "effortSignals": { "failureRate": 0.4, "effortLogged": 1.0, "flags": [] }   // flags: frequent_failure, under_effort, effort_not_logged, effortDropping, effortSpike, deloadLikely
   }]
 }
@@ -284,6 +286,8 @@ Testes em tabela, com séries sintéticas para cada estado (incluindo os 4 tipos
 ```json
 { "error": { "code": "openrouter_insufficient_credits", "message": "Sem créditos na chave do OpenRouter.", "retryAfterSec": null } }
 ```
+Status HTTP por código: `bad_request` 400, `pairing_invalid` 400, `unauthorized` 401, `not_found` 404, `payload_too_large` 413, `validation_failed` 422, `rate_limited` 429, `internal` 500; códigos da IA (`needs_key`, `needs_model`, `openrouter_*`, `ai_invalid_output`) aparecem como `status`/`error_code` da análise, não como status HTTP. **O app decide por `error.code`, nunca pelo status.**
+
 Códigos: `bad_request`, `unauthorized`, `not_found`, `payload_too_large`, `rate_limited`, `pairing_invalid`, `validation_failed`, `needs_key`, `needs_model`, `openrouter_invalid_key`, `openrouter_insufficient_credits`, `openrouter_budget_exceeded`, `openrouter_rate_limited`, `openrouter_unavailable`, `ai_invalid_output`, `internal`.
 
 | Método e rota | Corpo → resposta |
@@ -328,7 +332,8 @@ Códigos: `bad_request`, `unauthorized`, `not_found`, `payload_too_large`, `rate
 ```
 - Upsert idempotente por `uuid`, com `payload_hash` = SHA-256 do JSON canônico.
 - **Novo:** grava tudo, e se `analyze && modality == "musculacao"` roda a detecção da §7 **na hora** (síncrona, alvo < 300 ms), cria a análise `session` + job com prioridade alta → `202 {sessionUuid, analysis: {id, status, detection}}`. O app mostra a parte das regras na mesma hora (§9.1).
-- **Mesmo hash:** → `200 {sessionUuid, analysis}` (não duplica).
+- **Nova sem análise pedida** (`analyze=false` ou aeróbio): → `201 {sessionUuid, analysis: null}`.
+- **Mesmo hash:** → `200 {sessionUuid, analysis}` (não duplica; se `analyze=true` e não havia análise, cria).
 - **Hash diferente** (o check-in entra no hash): atualiza os dados, marca as análises da sessão como `stale=1` e não reanalisa sozinha (o app oferece "Reanalisar").
 - Sem chave ou sem modelo: a análise fica `needs_key`/`needs_model`, mas `detection_json` já sai preenchido. O app mostra a parte determinística mesmo assim.
 

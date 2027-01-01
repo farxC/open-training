@@ -8,7 +8,7 @@ make server-pair    # print a pairing code that creates a new user
 make server-test    # gofmt check + go vet + go test -race (same as CI)
 ```
 
-`otctl` (admin CLI, talks to the SQLite file directly): `pair --new-user | --user <id>`, `devices list|revoke`, `backup`.
+`otctl` (admin CLI, talks to the SQLite file directly): `pair --new-user | --user <id>`, `devices list|revoke`, `backup`, `rotate-key`.
 
 ## Environment
 
@@ -35,5 +35,49 @@ The app mirrors its data to the server and asks for the deterministic stagnation
 | `GET /v1/exercises/{uuid}/status` | Detection for one exercise, computed on the spot. |
 
 `internal/detect` is pure (no database, no clock): thresholds and rules live in `thresholds.go` and `detect.go`; change a threshold only together with `RulesVersion`.
-Until the workers of F3 exist, a new session's analysis is `needs_key`/`needs_model` (or `queued` when both are set), with `detection_json` already filled.
+A new session's analysis is `needs_key`/`needs_model` (or `queued` when both are set), with `detection_json` already filled.
 `testdata/export_v9.json` is a small anonymised export used by the tests.
+
+## OpenRouter and the AI analysis (F3)
+
+The rules decide; the model explains. Each session (and each "explain this exercise" request) becomes a job; a worker
+builds the context, calls OpenRouter with a strict JSON schema, and validates the answer against the stored detection.
+
+Environment:
+
+- `OT_MASTER_KEY` encrypts the users' OpenRouter keys (AES-256-GCM, the user id is bound as AAD). `OT_MASTER_KEY_PREVIOUS`
+  holds the old key during a rotation: run `otctl rotate-key` (idempotent, can be resumed) and then drop the old one.
+  A key that cannot be read makes its analyses `needs_key` (the person saves the key again).
+- `OT_WORKERS` (default 2): job workers. One job per user runs at a time; at most 30 model calls per user per hour (in memory, resets on restart).
+- `OT_OPENROUTER_ALLOW_DATA_COLLECTION=1`: by default every call sends `provider.data_collection:"deny"`, so OpenRouter only routes
+  to providers that do not store prompts; with it set, the flag is omitted. Some models are unavailable under `deny`.
+- `OT_LLM_FAKE=1`: no network at all. Answers come from a built-in generator that follows the same rules as the validator, marked as simulated.
+  Use it with `OT_DEV=1` to try the whole flow without a key (any key except `invalid` is accepted).
+
+Routes (all per user; another user's id is a `404`):
+
+| Route | What it does |
+|---|---|
+| `GET` `PUT` `DELETE /v1/me/openrouter-key` | Status (`last4`, never the key) / validate with `GET /key` and save / delete. Saving a key re-queues analyses that waited for one (last 7 days). |
+| `POST /v1/me/openrouter-key/test` | Re-checks the saved key (`label`, `limitRemaining`, `usage`, `isFreeTier`). |
+| `GET /v1/coach/models` | Plain array `[{id, name, contextLength, promptPricePerMTok, completionPricePerMTok}]`, cached for 1 h. |
+| `GET /v1/analyses?session=` | `{analyses, proposals: []}` for the session, full items. |
+| `GET /v1/analyses?kind=explain_exercise&exercise=&limit=1` | Last explanation of an exercise. |
+| `GET /v1/analyses?limit=30` | Light list (no `response`/`detection`). |
+| `GET /v1/analyses/{id}` | Analysis + `detection` + `usage {promptTokens, completionTokens, costUsd, model, promptVersion, rulesVersion}` + `proposals: []`. |
+| `GET /v1/analyses/{id}/context` | Exactly the JSON that was sent to the model. |
+| `POST /v1/analyses/{id}/retry` | `202 {analysisId, status, stale}` for `failed`, `needs_key`, `needs_model` or stale analyses; recomputes the detection. Queued/running: same `202`, nothing new. Done and current: `422`. |
+| `POST /v1/coach/explain-exercise` | `{exerciseUuid}` → `202 {analysisId, status}` (reuses one already queued/running). `404` if not a strength exercise of the user, `422` without training in the last 42 days. |
+
+Analysis `status`: `queued`, `running`, `done`, `failed`, `needs_key`, `needs_model`. A failed analysis carries `error {code, message}`
+with a fixed pt-BR message (provider text is never stored): `openrouter_invalid_key`, `openrouter_insufficient_credits`,
+`openrouter_budget_exceeded`, `openrouter_rate_limited`, `openrouter_unavailable`, `openrouter_model_unavailable`, `ai_invalid_output`,
+`rate_limited` (hourly cap), `stale_analysis`, `internal`. Rate limits and outages are retried with back-off (30 s, 2 min, 10 min; `Retry-After` is honoured), 3 attempts.
+
+Validation of the model output (`internal/coach/validate.go`): the verdict of each exercise must equal the one the rules imply, the
+exercise list must match the detection exactly, the next target must be within 50–110 % of the last top load, enums are closed, and any
+text that suggests a deload (under any name) or changing the split is rejected. One correction attempt, then `ai_invalid_output`.
+Free text written by the person (notes, pain, limitations) goes only in the user message, flagged as data; the system prompt (`internal/coach/prompts/v1`) never contains it.
+The OpenRouter key is never logged, stored in `context_json`, or returned.
+
+`OT_LARGE_TESTS=1 go test ./internal/httpapi -run Latency` runs the `POST /v1/sessions` latency check on ~50k sessions (default ~10k).
