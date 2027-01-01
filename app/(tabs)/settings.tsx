@@ -12,6 +12,7 @@ import { ActionButton } from "@/components/ui/ActionButton";
 import { useTheme } from "@/theme";
 import { pluralize } from "@/utils/plural";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
+import { CoachSection } from "@/components/coach/CoachSection";
 
 function SectionLabel({ children }: { children: string }) {
   return (
@@ -72,6 +73,8 @@ export default function SettingsScreen() {
       {desktop ? null : <ScreenHeader title="Ajustes" showBack={false} />}
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
       <ScreenContainer title={desktop ? "Ajustes" : undefined} style={desktop ? undefined : { paddingTop: 4 }}>
+        <CoachSection />
+
         <SectionLabel>APARÊNCIA</SectionLabel>
         <View className={card} style={{ marginBottom: 24 }}>
           <Text className="font-sans text-ink font-semibold text-base">Tema</Text>

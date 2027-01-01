@@ -46,22 +46,25 @@ export interface CoachSettings {
 }
 
 export interface OpenRouterKeyStatus {
+  configured: boolean;
   last4: string | null;
   status: string | null;
+  lastCheckedAt: string | null;
 }
 
 export interface OpenRouterKeyTest {
-  label: string | null;
+  limit: number | null;
   limitRemaining: number | null;
-  usage: number | null;
-  isFreeTier: boolean | null;
+  usage: number;
+  isFreeTier: boolean;
 }
 
 export interface CoachModel {
   id: string;
   name: string;
-  promptPricePerMTok: number | null;
-  completionPricePerMTok: number | null;
+  contextLength: number;
+  promptPricePerMTok: number;
+  completionPricePerMTok: number;
 }
 
 export interface CoachDevice {
@@ -163,12 +166,12 @@ export interface Analysis {
   response?: SessionAnalysisResponse | ExplainResponse | null;
   detection?: Detection | null;
   usage?: {
-    promptTokens: number;
-    completionTokens: number;
+    promptTokens: number | null;
+    completionTokens: number | null;
     costUsd: number | null;
-    model: string;
-    promptVersion: string;
-    rulesVersion: string;
+    model: string | null;
+    promptVersion: string | null;
+    rulesVersion: number;
   } | null;
 }
 
@@ -198,4 +201,7 @@ export interface ExerciseStatus {
   evidence?: DetectionEvidence[];
   deltas?: ExerciseDetection["deltas"];
   configChanged?: boolean;
+  severity?: string;
+  defaultAction?: string;
+  flags?: string[];
 }

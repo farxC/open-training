@@ -15,7 +15,7 @@ import {
 } from "../db/queries";
 import type { OutboxKind, OutboxRow } from "../db/queries";
 import { api, ApiError, isTransientError } from "./client";
-import { getConnection, isCoachConnected } from "./connection";
+import { getConnection, isCoachConnected, notifyCoachChange } from "./connection";
 import { buildBootstrapBody, buildCatalogBody, buildRoutineBody, buildSessionRequest, fingerprint } from "./payloads";
 import type { SessionPostResponse } from "./types";
 
@@ -32,6 +32,7 @@ export function backoffMs(attempts: number): number {
 
 const CATALOG_HASH = "coach.catalog_hash";
 const ROUTINE_HASH = "coach.routine_hash";
+const LAST_SYNC = "coach.last_sync";
 const ALL = "all";
 
 /** Lower tiers go first and block higher ones while they are not delivered. */
@@ -153,6 +154,7 @@ export function flushOutbox(now: Date = new Date()): Promise<FlushResult> {
   if (inFlight) return inFlight;
   inFlight = runFlush(now).finally(() => {
     inFlight = null;
+    notifyCoachChange();
   });
   return inFlight;
 }
@@ -178,6 +180,7 @@ async function runFlush(now: Date): Promise<FlushResult> {
       await sendItem(item);
       deleteOutbox(item.id);
       result.sent++;
+      setMeta(LAST_SYNC, nowIso);
     } catch (e) {
       const err = e instanceof ApiError ? e : new ApiError("network", e instanceof Error ? e.message : "Falha de rede.");
       if (err.code === "unauthorized") {

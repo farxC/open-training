@@ -1977,3 +1977,11 @@ export function getSessionRoutineRef(sessionUuid: string): { splitUuid: string; 
   );
   return row ? { splitUuid: row.split_uuid, unitOrdinal: row.ordinal } : null;
 }
+
+/** What the history upload carries, for the "248 sessões · 72 exercícios" line. */
+export function getCoachUploadCounts(): { sessions: number; exercises: number } {
+  return {
+    sessions: db.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM sessions")?.n ?? 0,
+    exercises: db.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM exercises")?.n ?? 0,
+  };
+}

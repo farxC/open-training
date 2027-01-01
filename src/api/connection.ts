@@ -12,23 +12,22 @@ const CONNECTED_KEY = "coach.connected";
 const CONNECTED_AT_KEY = "coach.connected_at";
 const AUTH_ERROR_KEY = "coach.auth_error";
 
+const listeners = new Set<() => void>();
+
+/** Screens re-read the Coach state when it changes (connect, disconnect, a flush ended). */
+export function subscribeCoach(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function notifyCoachChange(): void {
+  listeners.forEach((l) => l());
+}
+
 export interface Connection {
   url: string;
   deviceId: string | null;
   connectedAt: string | null;
-}
-
-/** "  http://host:8080/ " → "http://host:8080"; null when it is not an http(s) URL. */
-export function normalizeApiUrl(input: string): string | null {
-  const trimmed = input.trim().replace(/\/+$/, "");
-  if (!/^https?:\/\/[^\s/?#]+/i.test(trimmed)) return null;
-  try {
-    const u = new URL(trimmed);
-    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
-  } catch {
-    return null;
-  }
-  return trimmed;
 }
 
 export function isCoachConnected(): boolean {
@@ -61,6 +60,7 @@ export async function saveConnection(url: string, deviceId: string, token: strin
   setMeta(CONNECTED_AT_KEY, nowIso);
   setMeta(CONNECTED_KEY, "1");
   deleteMeta(AUTH_ERROR_KEY);
+  notifyCoachChange();
 }
 
 /**
@@ -73,6 +73,7 @@ export async function clearConnection(opts: { authError?: boolean } = {}): Promi
   deleteMeta(DEVICE_KEY);
   if (opts.authError) setMeta(AUTH_ERROR_KEY, "1");
   else deleteMeta(AUTH_ERROR_KEY);
+  notifyCoachChange();
 }
 
 export { getToken };
