@@ -19,6 +19,7 @@ import {
   planSessionMerge,
 } from "./importExport";
 import type {
+  ExportedCheckin,
   ExportedExercise,
   ExportedExerciseMuscleGroup,
   ExportedSession,
@@ -143,6 +144,11 @@ export function buildExportPayload(): ExportPayload {
        FROM sets WHERE session_id = ?`,
       [s.id]
     );
+    const checkinRow = db.getFirstSync<ExportedCheckin>(
+      `SELECT session_rpe, sleep, readiness, soreness, stress, pain_region, pain_text, notes, created_at
+       FROM session_checkins WHERE session_id = ?`,
+      [s.id]
+    );
     return {
       uuid: s.uuid,
       healthConnect: getHealthImport(s.id) ?? undefined,
@@ -173,6 +179,7 @@ export function buildExportPayload(): ExportPayload {
         config: rowToConfig(se),
         muscle_groups: snapshotGroupsBySessionExerciseId.get(se.id) ?? [],
       })),
+      checkin: checkinRow ?? null,
     };
   });
 
@@ -185,6 +192,7 @@ export function buildExportPayload(): ExportPayload {
     anchor_date: string | null;
     rest_weekdays: string;
     order: number;
+    archived_at: string | null;
   }>(`SELECT * FROM routine_splits`);
 
   const routineSplits: ExportedSplit[] = splitRows.map((sp) => {
@@ -202,6 +210,7 @@ export function buildExportPayload(): ExportPayload {
         ? sp.rest_weekdays.split(",").map(Number).filter((n) => !Number.isNaN(n))
         : [],
       order: sp.order,
+      archived_at: sp.archived_at ?? null,
       units: units.map((u) => {
         const unitExercises = db.getAllSync<{
           exercise_id: number;
@@ -418,8 +427,8 @@ export function applyImport(payload: ExportPayload): ImportSummary {
       if (splitIdByUuid.has(split.uuid)) continue;
 
       const result = db.runSync(
-        `INSERT INTO routine_splits (name, mode, modality, anchor_date, rest_weekdays, "order", uuid) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [split.name, split.mode, split.modality, split.anchor_date, split.rest_weekdays.join(","), split.order, split.uuid]
+        `INSERT INTO routine_splits (name, mode, modality, anchor_date, rest_weekdays, "order", uuid, archived_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [split.name, split.mode, split.modality, split.anchor_date, split.rest_weekdays.join(","), split.order, split.uuid, split.archived_at ?? null]
       );
       const splitId = result.lastInsertRowId;
       splitIdByUuid.set(split.uuid, splitId);
@@ -464,6 +473,19 @@ export function applyImport(payload: ExportPayload): ImportSummary {
         [session.date, session.name, session.notes, session.modality, session.uuid, session.start_time, session.end_time, session.duration_seconds ?? null]
       );
       const sessionId = result.lastInsertRowId;
+      if (session.checkin) {
+        const c = session.checkin;
+        db.runSync(
+          `INSERT INTO session_checkins
+             (session_id, session_rpe, sleep, readiness, soreness, stress, pain_region, pain_text, notes, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            sessionId, c.session_rpe ?? null, c.sleep ?? null, c.readiness ?? null, c.soreness ?? null,
+            c.stress ?? null, c.pain_region ?? null, c.pain_text ?? null, c.notes ?? null,
+            c.created_at ?? new Date().toISOString(),
+          ]
+        );
+      }
       if (session.healthConnect) writeHealthImport(sessionId, session.healthConnect);
       if (session.fitImport) writeFitImport(sessionId, session.fitImport);
       for (const set of session.sets) {

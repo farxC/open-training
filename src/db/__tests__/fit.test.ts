@@ -77,7 +77,7 @@ it("restores snapshots, summaries, samples and source identities through portabl
   const id = importFitActivity(activity());
   const original = getFitImport(id);
   const payload = validateExportPayload(JSON.parse(JSON.stringify(buildExportPayload())));
-  expect(payload.exportFormatVersion).toBe(9);
+  expect(payload.exportFormatVersion).toBe(10);
   mockDb = await createInMemoryDb(); runMigrations(mockDb);
   applyImport(payload); applyImport(payload);
   const restored = mockDb.getFirstSync<{ id: number }>("SELECT id FROM sessions", [])!.id;
