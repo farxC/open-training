@@ -17,6 +17,9 @@ import { MonthCalendar } from "@/components/MonthCalendar";
 import { ExercisePickerModal } from "@/components/ExercisePickerModal";
 import { SessionRecording } from "@/components/SessionRecording";
 import { SessionFinishModal, type FinishSummary } from "@/components/SessionFinishModal";
+import { CheckinSheet } from "@/components/coach/CheckinSheet";
+import { sendSessionNow } from "@/api/outbox";
+import { isCoachConnected } from "@/api/connection";
 import { NewSessionContent } from "@/components/NewSessionContent";
 import { useStartSession } from "@/hooks/useStartSession";
 import {
@@ -26,6 +29,8 @@ import {
 } from "@/data/modalities";
 import {
   getSessionById,
+  saveSessionCheckin,
+  type SessionCheckin,
   updateSession,
   getSessionPhotos,
   addSessionPhoto,
@@ -181,6 +186,7 @@ export default function NewSessionScreen() {
   const [finishInitialDuration, setFinishInitialDuration] = useState(0);
   const [finishSummary, setFinishSummary] = useState<FinishSummary>(EMPTY_FINISH_SUMMARY);
   const [finishSaving, setFinishSaving] = useState(false);
+  const [checkinFor, setCheckinFor] = useState<{ id: number; uuid: string } | null>(null);
   const [finishError, setFinishError] = useState<string | null>(null);
 
   const split =
@@ -378,6 +384,7 @@ export default function NewSessionScreen() {
   const handleConfirmFinish = (durationSeconds: number) => {
     setFinishSaving(true);
     setFinishError(null);
+    const savedId = recorder.sessionId;
     // Let the "Salvando…" state paint before the synchronous write.
     setTimeout(() => {
       try {
@@ -389,8 +396,28 @@ export default function NewSessionScreen() {
       }
       setFinishModalVisible(false);
       setFinishSaving(false);
+      // With the Coach connected, a strength session with sets asks for the
+      // optional check-in first. Without the Coach the flow is unchanged.
+      if (savedId != null && modality === "musculacao" && finishSummary.setCount > 0 && isCoachConnected()) {
+        const uuid = getSessionById(savedId)?.uuid;
+        if (uuid) {
+          setCheckinFor({ id: savedId, uuid });
+          return;
+        }
+      }
       router.replace("/");
     }, 0);
+  };
+
+  // Save, Skip, Back, Escape and the scrim all end the check-in: keep what was
+  // answered, hand the session to the Coach and open its analysis.
+  const handleCheckinDone = (answers: SessionCheckin | null) => {
+    const target = checkinFor;
+    setCheckinFor(null);
+    if (!target) return;
+    if (answers) saveSessionCheckin(target.id, answers, new Date().toISOString());
+    void sendSessionNow(target.uuid, { analyze: true });
+    router.replace(`/coach/analysis/session/${target.uuid}`);
   };
 
   const handleDiscard = () => {
@@ -419,6 +446,8 @@ export default function NewSessionScreen() {
         onConfirm={(exs) => recorder.addExercisesToSession(exs)}
         onClose={() => setPickerVisible(false)}
       />
+
+      <CheckinSheet visible={checkinFor != null} initial={null} onDone={handleCheckinDone} />
 
       <SessionFinishModal
         visible={finishModalVisible}

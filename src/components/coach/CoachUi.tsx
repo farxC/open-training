@@ -31,7 +31,7 @@ export function FieldLabel({ children }: { children: string }) {
   );
 }
 
-export type Tone = "neutral" | "amber" | "red" | "green";
+export type Tone = "neutral" | "amber" | "red" | "green" | "blue";
 
 /** Token pairs (text / background) of each tone, from the SPEC's contrast table. */
 export function toneColors(colors: Record<string, string>, tone: Tone) {
@@ -42,6 +42,8 @@ export function toneColors(colors: Record<string, string>, tone: Tone) {
       return { fg: colors["accent-red-ink"], bg: colors["accent-red-soft"] };
     case "green":
       return { fg: colors["accent-green"], bg: colors["accent-green-soft"] };
+    case "blue":
+      return { fg: colors["secondary"], bg: colors["secondary-soft"] };
     default:
       return { fg: colors["ink-soft"], bg: colors["surface-tint"] };
   }

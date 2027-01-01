@@ -5,9 +5,11 @@ import { enqueueBootstrap, flushOutbox } from "./outbox";
 import { clearCoachCache, clearOutbox, deleteMeta } from "../db/queries";
 import type {
   AnalysesList,
+  Analysis,
   CoachDevice,
   CoachModel,
   CoachSettings,
+  ExerciseStatus,
   HealthResponse,
   OpenRouterKeyStatus,
   OpenRouterKeyTest,
@@ -40,6 +42,22 @@ export const coach = {
   newPairingCode: () => api.post<PairingCode>("/v1/pairing-codes"),
 
   analyses: (query: string) => api.get<AnalysesList>(`/v1/analyses${query}`),
+  retryAnalysis: (id: string) => api.post<Analysis>(`/v1/analyses/${encodeURIComponent(id)}/retry`),
+  /** Newest analysis of a session, with response, detection and usage. */
+  sessionAnalysis: async (sessionUuid: string): Promise<Analysis | null> => {
+    const res = await api.get<AnalysesList>(`/v1/analyses?session=${encodeURIComponent(sessionUuid)}&kind=session&limit=1`);
+    return res.analyses[0] ?? null;
+  },
+  exerciseStatuses: () => api.get<ExerciseStatus[]>("/v1/exercises/status"),
+  exerciseStatus: (uuid: string) => api.get<ExerciseStatus>(`/v1/exercises/${encodeURIComponent(uuid)}/status`),
+  explainExercise: (exerciseUuid: string) =>
+    api.post<{ analysisId: string; status: string }>("/v1/coach/explain-exercise", { exerciseUuid }),
+  latestExplanation: async (exerciseUuid: string): Promise<Analysis | null> => {
+    const res = await api.get<AnalysesList>(
+      `/v1/analyses?kind=explain_exercise&exercise=${encodeURIComponent(exerciseUuid)}&limit=1`
+    );
+    return res.analyses[0] ?? null;
+  },
   analysisContext: (id: string) => api.get<unknown>(`/v1/analyses/${encodeURIComponent(id)}/context`),
 };
 

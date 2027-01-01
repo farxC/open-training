@@ -1985,3 +1985,90 @@ export function getCoachUploadCounts(): { sessions: number; exercises: number } 
     exercises: db.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM exercises")?.n ?? 0,
   };
 }
+
+// ── Coach: post-session check-in and cached analyses (F4.4) ──────────────
+
+export interface SessionCheckin {
+  session_rpe: number | null;
+  sleep: number | null;
+  readiness: number | null;
+  soreness: number | null;
+  stress: number | null;
+  pain_region: string | null;
+  pain_text: string | null;
+  notes: string | null;
+}
+
+export const EMPTY_CHECKIN: SessionCheckin = {
+  session_rpe: null,
+  sleep: null,
+  readiness: null,
+  soreness: null,
+  stress: null,
+  pain_region: null,
+  pain_text: null,
+  notes: null,
+};
+
+export function isCheckinEmpty(c: SessionCheckin): boolean {
+  return Object.values(c).every((v) => v == null || (typeof v === "string" && v.trim() === ""));
+}
+
+export function getSessionCheckin(sessionId: number): SessionCheckin | null {
+  return (
+    db.getFirstSync<SessionCheckin>(
+      `SELECT session_rpe, sleep, readiness, soreness, stress, pain_region, pain_text, notes
+       FROM session_checkins WHERE session_id = ?`,
+      [sessionId]
+    ) ?? null
+  );
+}
+
+/** Saves the check-in; an empty one removes the row (skipping saves nothing). Returns whether a row exists. */
+export function saveSessionCheckin(sessionId: number, c: SessionCheckin, nowIso: string): boolean {
+  if (isCheckinEmpty(c)) {
+    db.runSync("DELETE FROM session_checkins WHERE session_id = ?", [sessionId]);
+    return false;
+  }
+  db.runSync(
+    `INSERT INTO session_checkins (session_id, session_rpe, sleep, readiness, soreness, stress, pain_region, pain_text, notes, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(session_id) DO UPDATE SET session_rpe = excluded.session_rpe, sleep = excluded.sleep,
+       readiness = excluded.readiness, soreness = excluded.soreness, stress = excluded.stress,
+       pain_region = excluded.pain_region, pain_text = excluded.pain_text, notes = excluded.notes`,
+    [
+      sessionId,
+      c.session_rpe,
+      c.sleep,
+      c.readiness,
+      c.soreness,
+      c.stress,
+      c.pain_region,
+      c.pain_text?.trim() || null,
+      c.notes?.trim() || null,
+      nowIso,
+    ]
+  );
+  return true;
+}
+
+export function getSessionByUuid(uuid: string): Session | null {
+  return db.getFirstSync<Session>("SELECT * FROM sessions WHERE uuid = ?", [uuid]) ?? null;
+}
+
+/** Cached AI analyses (done) of the last days, newest first: source of the "Coach:" target line. */
+export function listDoneSessionAnalyses(sinceIso: string): CoachCacheRow[] {
+  return db.getAllSync<CoachCacheRow>(
+    `SELECT * FROM coach_analyses_cache WHERE kind = 'session' AND status = 'done' AND updated_at >= ?
+     ORDER BY updated_at DESC`,
+    [sinceIso]
+  );
+}
+
+export function getExerciseUuidById(exerciseId: number): string | null {
+  return db.getFirstSync<{ uuid: string }>("SELECT uuid FROM exercises WHERE id = ?", [exerciseId])?.uuid ?? null;
+}
+
+export function getExerciseIdByUuid(uuid: string): number | null {
+  return db.getFirstSync<{ id: number }>("SELECT id FROM exercises WHERE uuid = ?", [uuid])?.id ?? null;
+}
